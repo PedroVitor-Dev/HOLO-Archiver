@@ -34,7 +34,7 @@ A recuperação depende dos símbolos válidos disponíveis em cada grupo. Na am
 | [Arquitetura](docs/architecture.md) | Como o formato funciona, estrutura do código e custo da proteção. |
 | [Especificação v0.4](docs/format-v0.4.md) | Codecs, roteamento e formato .hdict. |
 | [Especificação v0.3](docs/format-v0.3.md) | Layout de recuperação e matriz de danos. |
-| [Viabilidade do modelo próprio](docs/model-evaluation.md) | Resultados do preditor estatístico e proposta para a Etapa 5. |
+| [Viabilidade do modelo próprio](docs/model-evaluation.md) | Treino INT8, comparação de tamanho e velocidade e testes contra RAR. |
 | [Roadmap até a 1.0.0](docs/roadmap.md) | Marcos, dependências, critérios de aceite e meta de compactação. |
 | [Registro de decisões](docs/decisions.md) | Alternativas, motivos e condições para rever decisões. |
 | [Histórico](CHANGELOG.md) | Evolução do formato e da CLI por versão experimental. |

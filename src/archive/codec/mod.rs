@@ -255,3 +255,6 @@ impl BlockDecoder {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod neural_experiment;
