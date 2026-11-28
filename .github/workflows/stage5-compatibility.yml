@@ -1,0 +1,52 @@
+name: Stage 5 compatibility
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  produce:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: windows
+            runner: windows-2022
+          - id: linux
+            runner: ubuntu-24.04
+          - id: macos-arm
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain
+      - run: cargo test --release --locked
+      - run: cargo test --release --locked stage5_export_exchange -- --ignored --nocapture
+        env:
+          HOLO_STAGE5_EXPORT: ${{ runner.temp }}/stage5-export
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: stage5-${{ matrix.id }}
+          path: ${{ runner.temp }}/stage5-export/stage5-v1.holo
+          if-no-files-found: error
+
+  cross-read:
+    needs: produce
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: stage5-*
+          path: ${{ runner.temp }}/stage5-import
+      - run: cargo test --release --locked stage5_import_exchange -- --ignored --nocapture
+        env:
+          HOLO_STAGE5_IMPORT: ${{ runner.temp }}/stage5-import

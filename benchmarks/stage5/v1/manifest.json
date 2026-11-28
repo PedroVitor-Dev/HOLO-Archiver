@@ -1,0 +1,299 @@
+[
+  {
+    "split": "train",
+    "domain": "code",
+    "name": "sqlite/where.c",
+    "source": "sqlite/sqlite@8ed5e7365e6f12f427910188bbf6b254daad2ef6:src/where.c",
+    "license": "Public domain (SQLite dedication)",
+    "bytes": 290343,
+    "blake3": "a84d4d87a3760c48e0418696d39128597ae1f2d18ac3a6f4826d481007a91aa3"
+  },
+  {
+    "split": "train",
+    "domain": "code",
+    "name": "sqlite/select.c",
+    "source": "sqlite/sqlite@8ed5e7365e6f12f427910188bbf6b254daad2ef6:src/select.c",
+    "license": "Public domain (SQLite dedication)",
+    "bytes": 329145,
+    "blake3": "e53437e8066a9fd7ea030ea4f8713b14b7bff09de4da3042816070dc435a1080"
+  },
+  {
+    "split": "validation",
+    "domain": "code",
+    "name": "sqlite/btree.c",
+    "source": "sqlite/sqlite@8ed5e7365e6f12f427910188bbf6b254daad2ef6:src/btree.c",
+    "license": "Public domain (SQLite dedication)",
+    "bytes": 402387,
+    "blake3": "ca872773c364524409b3a88d27a3620a41bc6339b54ced6434e86b36c0ed489a"
+  },
+  {
+    "split": "validation",
+    "domain": "code",
+    "name": "sqlite/pager.c",
+    "source": "sqlite/sqlite@8ed5e7365e6f12f427910188bbf6b254daad2ef6:src/pager.c",
+    "license": "Public domain (SQLite dedication)",
+    "bytes": 302431,
+    "blake3": "e8a4188f96f9a6e349406d93c940e5f298dcff7adc638137367f23b64008113a"
+  },
+  {
+    "split": "test",
+    "domain": "code",
+    "name": "sqlite/expr.c",
+    "source": "sqlite/sqlite@8ed5e7365e6f12f427910188bbf6b254daad2ef6:src/expr.c",
+    "license": "Public domain (SQLite dedication)",
+    "bytes": 257897,
+    "blake3": "c58347fbe94b4fac4e61b12e02c974a9098999cdcd5bbac073ee33ecadece463"
+  },
+  {
+    "split": "test",
+    "domain": "code",
+    "name": "sqlite/printf.c",
+    "source": "sqlite/sqlite@8ed5e7365e6f12f427910188bbf6b254daad2ef6:src/printf.c",
+    "license": "Public domain (SQLite dedication)",
+    "bytes": 47078,
+    "blake3": "4f1ab4efe3c3728f60c08e24c1a006f277a1a1f81d25f1ca2568cb39039e19d7"
+  },
+  {
+    "split": "train",
+    "domain": "code",
+    "name": "holo/manifest.rs",
+    "source": "HOLO Archiver@98f3042:src/archive/manifest.rs",
+    "license": "GPL-3.0-only",
+    "bytes": 7737,
+    "blake3": "155035d63b1629f1ce41d43b8aa7ad753292ad94fc2ab380546801de31e64d86"
+  },
+  {
+    "split": "validation",
+    "domain": "code",
+    "name": "holo/protection.rs",
+    "source": "HOLO Archiver@98f3042:src/archive/protection.rs",
+    "license": "GPL-3.0-only",
+    "bytes": 7464,
+    "blake3": "0cb5f598cc33aadd752a08401f8c232f287d215d4be7a04bf5675540aeb8cb1b"
+  },
+  {
+    "split": "test",
+    "domain": "code",
+    "name": "holo/recovery.rs",
+    "source": "HOLO Archiver@98f3042:src/archive/recovery.rs",
+    "license": "GPL-3.0-only",
+    "bytes": 8258,
+    "blake3": "22cf515901608f8964e897ba6ebf64408d7f38180bddbd0d7f721fbd9a59dcef"
+  },
+  {
+    "split": "test",
+    "domain": "code",
+    "name": "holo/writer.rs",
+    "source": "HOLO Archiver@98f3042:src/archive/writer.rs",
+    "license": "GPL-3.0-only",
+    "bytes": 11437,
+    "blake3": "ada11cb2145bb130752bbdef6e4329f82d5399571f143f249c1af044f256275c"
+  },
+  {
+    "split": "train",
+    "domain": "text-pt",
+    "name": "holo/format-v0.2.md",
+    "source": "HOLO Archiver@98f3042:docs/format-v0.2.md",
+    "license": "GPL-3.0-only",
+    "bytes": 7050,
+    "blake3": "fb8bcdbcbeafe8d68373ac2d19ec2eed0bbb346d7d18028137160e2c6fa3bbd4"
+  },
+  {
+    "split": "validation",
+    "domain": "text-pt",
+    "name": "holo/format-v0.3.md",
+    "source": "HOLO Archiver@98f3042:docs/format-v0.3.md",
+    "license": "GPL-3.0-only",
+    "bytes": 7790,
+    "blake3": "181ee2b99eb2d6448962a7d0d8567ce4b41b9f0189301cd86c977bdb608ba91c"
+  },
+  {
+    "split": "test",
+    "domain": "text-pt",
+    "name": "holo/format-v0.4.md",
+    "source": "HOLO Archiver@98f3042:docs/format-v0.4.md",
+    "license": "GPL-3.0-only",
+    "bytes": 5930,
+    "blake3": "79b8a306db276dab1c82cbe88a18e8f9562ab56f74972411ce76c40da179ad7c"
+  },
+  {
+    "split": "test",
+    "domain": "text-pt",
+    "name": "holo/format-v0.5.md",
+    "source": "HOLO Archiver@98f3042:docs/format-v0.5.md",
+    "license": "GPL-3.0-only",
+    "bytes": 4772,
+    "blake3": "054199afd836a484c158f70171fc8a489133071a98a825e282b6b39baa3f4d71"
+  },
+  {
+    "split": "test",
+    "domain": "text-en",
+    "name": "sqlite/README.md",
+    "source": "sqlite/sqlite@8ed5e7365e6f12f427910188bbf6b254daad2ef6:README.md",
+    "license": "Public domain (SQLite dedication)",
+    "bytes": 21506,
+    "blake3": "79dcb6556d1f46e9ada3963b58fb5cd24b9072b2b521cde9add4e48fdf3d537a"
+  },
+  {
+    "split": "train",
+    "domain": "json",
+    "name": "synthetic/json.jsonl",
+    "source": "HOLO corpus v1 generator; seed=1; rows=4200",
+    "license": "GPL-3.0-only",
+    "bytes": 530454,
+    "blake3": "90dfd420f4faf9fe6db18be2568d03ccaa77c41633a55cdbb172fbc7316e3888"
+  },
+  {
+    "split": "train",
+    "domain": "sql",
+    "name": "synthetic/sql.sql",
+    "source": "HOLO corpus v1 generator; seed=1; rows=4200",
+    "license": "GPL-3.0-only",
+    "bytes": 808218,
+    "blake3": "9b0e3efe529a4338925721cab166d30070ae2ff2bcedef1a6dd92a67358f290d"
+  },
+  {
+    "split": "train",
+    "domain": "logs",
+    "name": "synthetic/logs.log",
+    "source": "HOLO corpus v1 generator; seed=1; rows=4200",
+    "license": "GPL-3.0-only",
+    "bytes": 480618,
+    "blake3": "a4c3b34a88e2983ff9f0076bd1ecc6eea03d8c5f199877f9468dbe932ac6b0b6"
+  },
+  {
+    "split": "train",
+    "domain": "text-en",
+    "name": "synthetic/text-en.txt",
+    "source": "HOLO corpus v1 generator; seed=1; rows=4200",
+    "license": "GPL-3.0-only",
+    "bytes": 895128,
+    "blake3": "673807f1da4a12bef696c6c04e095957d5e13a109030c74a43eb53c8a190bfaf"
+  },
+  {
+    "split": "train",
+    "domain": "text-pt",
+    "name": "synthetic/text-pt.txt",
+    "source": "HOLO corpus v1 generator; seed=1; rows=4200",
+    "license": "GPL-3.0-only",
+    "bytes": 973427,
+    "blake3": "db5748d0f936684b3a9c0b22182cd5718f7b5c65fe6ee320bf7e9e20f13a0175"
+  },
+  {
+    "split": "validation",
+    "domain": "json",
+    "name": "synthetic/json.jsonl",
+    "source": "HOLO corpus v1 generator; seed=2; rows=1800",
+    "license": "GPL-3.0-only",
+    "bytes": 227354,
+    "blake3": "922e97280f78c55343bf1daff27f75653bd976d55e601a95077e90d008e41e51"
+  },
+  {
+    "split": "validation",
+    "domain": "sql",
+    "name": "synthetic/sql.sql",
+    "source": "HOLO corpus v1 generator; seed=2; rows=1800",
+    "license": "GPL-3.0-only",
+    "bytes": 346427,
+    "blake3": "02100543f0f8cd000586c894c13f4e3cab23e1f1cb704627131f3c496e3daebe"
+  },
+  {
+    "split": "validation",
+    "domain": "logs",
+    "name": "synthetic/logs.log",
+    "source": "HOLO corpus v1 generator; seed=2; rows=1800",
+    "license": "GPL-3.0-only",
+    "bytes": 206027,
+    "blake3": "7f98e3bf3b91bd70e19685caadd6e1fd8a0adc764bce1f36094176552c5ef734"
+  },
+  {
+    "split": "validation",
+    "domain": "text-en",
+    "name": "synthetic/text-en.txt",
+    "source": "HOLO corpus v1 generator; seed=2; rows=1800",
+    "license": "GPL-3.0-only",
+    "bytes": 383841,
+    "blake3": "c84d9c6117071f9b0ad7e0e0f071bf5b739f4e78ec7a1e93961b7d36424e1aba"
+  },
+  {
+    "split": "validation",
+    "domain": "text-pt",
+    "name": "synthetic/text-pt.txt",
+    "source": "HOLO corpus v1 generator; seed=2; rows=1800",
+    "license": "GPL-3.0-only",
+    "bytes": 417394,
+    "blake3": "80341476c6d39196f79ac85d6053142b63cdc00ab3a1f1f502ffe9065052631e"
+  },
+  {
+    "split": "test",
+    "domain": "json",
+    "name": "synthetic/json.jsonl",
+    "source": "HOLO corpus v1 generator; seed=3; rows=3600",
+    "license": "GPL-3.0-only",
+    "bytes": 454575,
+    "blake3": "86fac7c622ba5697a7627a3d43c62862a3966dd4a8abaf70490375944f6a66e8"
+  },
+  {
+    "split": "test",
+    "domain": "sql",
+    "name": "synthetic/sql.sql",
+    "source": "HOLO corpus v1 generator; seed=3; rows=3600",
+    "license": "GPL-3.0-only",
+    "bytes": 692708,
+    "blake3": "bda1745f26cf96e3175f525f616074802c721e4b38e9777e4d6f46762dd92ab5"
+  },
+  {
+    "split": "test",
+    "domain": "logs",
+    "name": "synthetic/logs.log",
+    "source": "HOLO corpus v1 generator; seed=3; rows=3600",
+    "license": "GPL-3.0-only",
+    "bytes": 411908,
+    "blake3": "1a909001672d02922c398183fc6645d5d2c2bb096fd3cd9e83ab95dc6598305b"
+  },
+  {
+    "split": "test",
+    "domain": "text-en",
+    "name": "synthetic/text-en.txt",
+    "source": "HOLO corpus v1 generator; seed=3; rows=3600",
+    "license": "GPL-3.0-only",
+    "bytes": 766309,
+    "blake3": "c1ff05acd8872462431a9416d313f99a98d2e3182f19af0302a43c9bd42df2bf"
+  },
+  {
+    "split": "test",
+    "domain": "text-pt",
+    "name": "synthetic/text-pt.txt",
+    "source": "HOLO corpus v1 generator; seed=3; rows=3600",
+    "license": "GPL-3.0-only",
+    "bytes": 834189,
+    "blake3": "07200c442f59f87e1f7316881f3dc5ec0ab33ab83d03ca3d73b3b6090107f480"
+  },
+  {
+    "split": "out-of-domain",
+    "domain": "json",
+    "name": "shifted/json.jsonl",
+    "source": "HOLO corpus v1 generator; seed=4; rows=2400; shifted schema",
+    "license": "GPL-3.0-only",
+    "bytes": 298374,
+    "blake3": "068ff6ac87143e55c24f6a593157ebb7c32c06d7bd663402b77cabd5a7c4e77e"
+  },
+  {
+    "split": "out-of-domain",
+    "domain": "logs",
+    "name": "shifted/logs.log",
+    "source": "HOLO corpus v1 generator; seed=4; rows=2400; shifted schema",
+    "license": "GPL-3.0-only",
+    "bytes": 197356,
+    "blake3": "14a3973fa1bc3f517e8c60c83c20c10ec81d67ac3fa4d218dbf85e5c2aa163c9"
+  },
+  {
+    "split": "out-of-domain",
+    "domain": "opaque",
+    "name": "shifted/random.bin",
+    "source": "HOLO corpus v1; xorshift32 seed=0x723b4f16",
+    "license": "GPL-3.0-only",
+    "bytes": 262144,
+    "blake3": "4648b982a41b9a328d7ff02d054b253b23da82724e9d2a6fb471a79a4b8c5c5a"
+  }
+]

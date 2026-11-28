@@ -88,6 +88,8 @@ A [especificação v0.4](format-v0.4.md) documenta os codecs e o cache. A [avali
 
 **Em andamento.** A primeira rodada treinou um modelo INT8 de bytes, verificou equivalência entre inferência direta e cache, mediu o híbrido LZ + rede e comparou arquivos completos com RAR. O candidato fica na bancada enquanto o resultado em tamanho e tempo favorecer codecs atuais. A segunda rodada validou proteção compartilhada em disco, comparou Zstd 3 e 6 em arquivos completos e mediu paralelismo e viés online. O formato experimental v0.5 adotou grupos de 256 KiB após a validação com oito grupos. O preditor neural e o paralelismo de codecs seguem na bancada. [Especificação v0.5](format-v0.5.md) [Primeira rodada](model-evaluation.md#etapa-5--primeiro-treino-e-medições) · [Segunda rodada](stage-5-experiments.md)
 
+O corpus v1 congelou 33 amostras, incluindo código real e conjuntos controlados. A terceira rodada mediu HOLO, RAR, 7-Zip, Zstd e um candidato INT8 contextual. O candidato ficou experimental. A matriz nativa de leitura cruzada está configurada para rodar no GitHub após o push. [Corpus e resultados](stage-5-corpus-results.md)
+
 ## 6. Exploração virtual e busca semântica
 
 - Criar API de leitura lógica por entrada e intervalo, reutilizada pelo CLI, visualizador e busca. Ler chunks e trechos sob demanda, com orçamento de memória e cancelamento.

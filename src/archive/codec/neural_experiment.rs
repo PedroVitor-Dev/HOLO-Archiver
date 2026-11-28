@@ -14,6 +14,7 @@ const SIGMOID: [u16; 33] = [
 ];
 
 struct Context {
+    earlier: usize,
     previous: usize,
     prefix: usize,
 }
@@ -21,6 +22,7 @@ struct Context {
 impl Context {
     fn fresh() -> Self {
         Self {
+            earlier: 256,
             previous: 256,
             prefix: 1,
         }
@@ -29,6 +31,7 @@ impl Context {
     fn update(&mut self, bit: bool) {
         self.prefix = self.prefix * 2 + usize::from(bit);
         if self.prefix >= PREFIX {
+            self.earlier = self.previous;
             self.previous = self.prefix - PREFIX;
             self.prefix = 1;
         }
@@ -105,6 +108,7 @@ impl Lookup {
             (0..PREVIOUS * PREFIX)
                 .map(|index| {
                     model.one(&Context {
+                        earlier: 256,
                         previous: index / PREFIX,
                         prefix: index % PREFIX,
                     }) as u8
@@ -260,7 +264,11 @@ fn quantized_prediction_and_lookup_generate_the_same_bitstream() -> io::Result<(
     assert_eq!(model.weights().len(), 4616);
     for previous in 0..PREVIOUS {
         for prefix in 1..PREFIX {
-            let context = Context { previous, prefix };
+            let context = Context {
+                earlier: 256,
+                previous,
+                prefix,
+            };
             assert_eq!(model.one(&context), cached.one(&context));
         }
     }
@@ -322,8 +330,20 @@ fn measure(
         .iter()
         .map(|block| protected_len(block.len()))
         .sum::<usize>();
+    let mut shared = 0;
+    let mut group = 0;
+    for length in packed.iter().map(Vec::len) {
+        if group + length > crate::MAX_INPUT {
+            shared += protected_len(group);
+            group = 0;
+        }
+        group += length;
+    }
+    if group > 0 {
+        shared += protected_len(group);
+    }
     println!(
-        "{name:20} payload={payload:6} protected={protected:6} + weights={weights:5} | encode {:.2}/{:.2}ms | decode {:.2}/{:.2}ms",
+        "{name:20} payload={payload:6} protected={protected:6} shared={shared:6} + weights={weights:5} | encode {:.2}/{:.2}ms | decode {:.2}/{:.2}ms",
         encode_ms[5], encode_ms[10], decode_ms[5], decode_ms[10]
     );
     Ok(())
@@ -582,3 +602,11 @@ mod shared;
 mod profiles;
 
 mod parallel;
+
+mod corpus;
+
+mod corpus_benchmark;
+
+mod contextual;
+
+mod exchange;
