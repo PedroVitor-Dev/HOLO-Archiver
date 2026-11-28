@@ -42,6 +42,7 @@ A recuperação depende dos símbolos válidos disponíveis em cada grupo. A v0.
 | [Corpus e resultados da Etapa 5](docs/stage-5-corpus-results.md) | Corpus congelado, comparação com RAR e 7-Zip e validação cruzada. |
 | [Qualidade e desempenho](docs/stage-8-quality.md) | Matriz, benchmarks e limites medidos. |
 | [Componentes e licenças](docs/components.md) | Inventário, hashes e proveniência. |
+| [Candidata à versão estável](docs/release-candidate.md) | Pacotes, verificação e critérios de bloqueio. |
 | [Contrato da candidata](docs/release-format.md) | Compatibilidade, migração e arquivos de referência. |
 | [Roadmap até a 1.0.0](docs/roadmap.md) | Marcos, dependências, critérios de aceite e meta de compactação. |
 | [Registro de decisões](docs/decisions.md) | Alternativas, motivos e condições para rever decisões. |

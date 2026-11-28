@@ -8,7 +8,13 @@ foreach ($name in @('HoloStudio.exe', 'holo.exe')) {
     Copy-Item -LiteralPath (Join-Path $output $name) -Destination $package -Force
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'setup.ps1') -Destination $package -Force
-Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $package -Force
+Copy-Item -LiteralPath (Join-Path $root 'LICENSE'), (Join-Path $root 'docs/studio.md'),
+    (Join-Path $root 'docs/components.md'), (Join-Path $root 'benchmarks/components-v1.json') -Destination $package -Force
+$commit = & git -C $root rev-parse HEAD
+if ($LASTEXITCODE -ne 0) { throw 'Cannot identify Studio commit.' }
+[IO.File]::WriteAllText((Join-Path $package 'COMMIT'), "$commit`n")
 $zip = Join-Path $output 'HOLO-Studio-Windows-x64-offline.zip'
 Compress-Archive -Path (Join-Path $package '*') -DestinationPath $zip -Force
+$hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText("$zip.sha256", "$hash  $([IO.Path]::GetFileName($zip))`n")
 Write-Output $zip

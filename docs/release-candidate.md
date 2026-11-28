@@ -1,0 +1,25 @@
+# Candidata à versão estável
+
+Cada candidata parte de um commit identificável. A matriz gera um ZIP de CLI para Windows x64 e arquivos tar.gz para Linux x64 e macOS ARM64. O HOLO Studio tem pacote instalável offline para Windows x64. Cada pacote inclui o commit de origem e um arquivo externo `.sha256`. O inventário de componentes e a licença acompanham a distribuição.
+
+Na matriz, cada runner baixa o próprio pacote, valida o SHA-256 e o commit, extrai o executável e usa esse binário para verificar e ler os arquivos trocados. O Studio valida o ZIP, instala, registra a associação opt-in, reinstala, executa o fluxo offline e desinstala preservando dados do usuário. Os pacotes desta rodada são experimentais e ainda aguardam aprovação da matriz. O SHA-256 verifica a integridade em relação ao checksum publicado. Assinaturas digitais ainda não foram configuradas.
+
+## Compilar e verificar localmente
+
+Com PowerShell 7 e Rust, use a plataforma nativa e um diretório novo para a saída:
+
+```powershell
+cargo build --release --locked --bin holo
+./release/candidate.ps1 -Action Package -Platform windows -Output target/candidate
+$holo = ./release/candidate.ps1 -Action Verify -Platform windows -Output target/candidate
+& $holo verify benchmarks/stage9/v1/indexed-v06.holo
+./studio/package.ps1
+```
+
+A CLI roda com o executável extraído. Para o Studio, extraia o ZIP e siga o [manual](studio.md). O modelo semântico padrão vem incorporado. Um índice incompatível aciona a busca textual quando a consulta semântica não pode prosseguir. Dicionários externos são opcionais na criação. Quando um arquivo depende de um dicionário, preserve seu pacote `.hdict`.
+
+## Critérios de bloqueio
+
+Perda silenciosa, escrita fora do destino, incompatibilidade de leitura ou falha de recuperação em um cenário anunciado bloqueiam a candidata. A promoção também exige que os próprios pacotes passem em seus runners nativos. Verifique o [contrato de leitura](release-format.md) e os [limites medidos](stage-8-quality.md) ao revisar mudanças.
+
+Para uma correção, registre o sintoma, a versão, o sistema, o comando e uma reprodução sem dados privados. Adicione um teste de regressão para o comportamento suportado, preserve a leitura de arquivos válidos e gere novos artefatos do commit corrigido. Reexecute a matriz e revise os checksums antes da promoção. [Registro de problemas](https://github.com/PedroVitor-Dev/HOLO-Archiver/issues) · [Relato privado de falhas de segurança quando habilitado](https://github.com/PedroVitor-Dev/HOLO-Archiver/security)

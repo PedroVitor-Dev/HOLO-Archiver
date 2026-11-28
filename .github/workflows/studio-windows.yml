@@ -20,7 +20,15 @@ jobs:
         shell: pwsh
         run: |
           $package = Join-Path $env:RUNNER_TEMP 'holo-package'
-          Expand-Archive ./target/studio/HOLO-Studio-Windows-x64-offline.zip -DestinationPath $package
+          $zip = './target/studio/HOLO-Studio-Windows-x64-offline.zip'
+          $hash = (Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
+          if ((Get-Content "$zip.sha256" -Raw).TrimEnd() -cne "$hash  HOLO-Studio-Windows-x64-offline.zip") {
+            throw 'Studio checksum mismatch.'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $package
+          if ((Get-Content (Join-Path $package 'COMMIT') -Raw).Trim() -cne $env:GITHUB_SHA) {
+            throw 'Studio commit mismatch.'
+          }
           $exe = & (Join-Path $package 'setup.ps1') -Associate
           $class = 'HKCU:\Software\Classes\PedroVitor.HoloStudio\shell\open\command'
           $extension = 'HKCU:\Software\Classes\.holo\OpenWithProgids'
@@ -30,6 +38,10 @@ jobs:
             if ('PedroVitor.HoloStudio' -notin (Get-Item -LiteralPath $extension).Property) {
               throw 'File association was not registered.'
             }
+            $marker = Join-Path (Split-Path -Parent $exe) 'user-data.test'
+            Set-Content -LiteralPath $marker -Value 'preserve this' -NoNewline
+            & (Join-Path $package 'setup.ps1') -Associate | Out-Null
+            if ((Get-Content -LiteralPath $marker -Raw) -cne 'preserve this') { throw 'Reinstall lost user data.' }
             $work = Join-Path $env:RUNNER_TEMP 'holo-workflow'
             New-Item -ItemType Directory -Path $work | Out-Null
             $process = Start-Process -FilePath $exe -ArgumentList ('--smoke-workflow "' + $work + '"') -WindowStyle Hidden -PassThru
@@ -41,6 +53,7 @@ jobs:
           } finally {
             & (Join-Path (Split-Path -Parent $exe) 'setup.ps1') -Uninstall
           }
+          if ((Get-Content -LiteralPath $marker -Raw) -cne 'preserve this') { throw 'Uninstall lost user data.' }
           if ((Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $class)) {
             throw 'Uninstall left the application or file association registered.'
           }
@@ -50,5 +63,5 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: HOLO-Studio-Windows-x64-offline
-          path: target/studio/HOLO-Studio-Windows-x64-offline.zip
+          path: target/studio/HOLO-Studio-Windows-x64-offline.zip*
           if-no-files-found: error
