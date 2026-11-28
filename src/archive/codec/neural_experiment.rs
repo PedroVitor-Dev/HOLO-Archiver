@@ -612,3 +612,5 @@ mod contextual;
 mod exchange;
 
 mod structured;
+
+mod solid;

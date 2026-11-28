@@ -62,7 +62,7 @@ O resgate pode devolver código 0 mesmo com arquivos omitidos. Confira a contage
 
 ## Compactação estruturada
 
-Use `--structured` no final de `pack` para testar o codec colunar em blocos regulares de JSONL, NDJSON, logs e SQL. O resumo indica os blocos selecionados. O leitor escolhe o decoder automaticamente. Arquivos que contêm blocos colunares exigem HOLO 0.5.1 ou posterior. [Formato e medições](structured-compression.md)
+Use `--structured` no final de `pack` para testar o codec colunar em blocos regulares de JSONL, NDJSON, logs e SQL. O resumo indica os blocos selecionados. O leitor escolhe o decoder automaticamente. Arquivos que contêm o codec colunar original exigem HOLO 0.5.1 ou posterior. Blocos com múltiplos esquemas ou linhas literais intercaladas pela nova transformação exigem 0.5.2 ou posterior. [Formato e medições](structured-compression.md)
 
 ## Dicionários .hdict
 

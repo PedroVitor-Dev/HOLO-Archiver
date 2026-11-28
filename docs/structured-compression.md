@@ -1,6 +1,6 @@
 # Compactação estruturada no HOLO 0.5.1
 
-A opção experimental `--structured` transforma blocos regulares de JSONL, NDJSON, logs e SQL antes do Zstd. O seletor usa regras determinísticas. A inversão depende do codec gravado no manifesto e o codec colunar é autocontido.
+Na v0.5.1, a opção experimental `--structured` transforma blocos regulares de JSONL, NDJSON, logs e SQL antes do Zstd. O seletor usa regras determinísticas. A inversão depende do codec gravado no manifesto e o codec colunar é autocontido.
 
 O OpenZL v0.3 descreve um seletor neural de grafos. Em seu benchmark de 868 famílias de fluxos numéricos, o Compression Transformer reportou uma taxa de compressão agregada 34,9% maior que a do Zstd 19. Os resultados abaixo vêm do corpus do HOLO e medem blocos textuais e contêineres completos. [OpenZL Compression Transformer](https://openzl.org/blog/2026-09-24-compression-transformer/)
 
@@ -62,3 +62,5 @@ O RAR máximo com registro de recuperação de 10% ficou em 365.582 bytes na rod
 cargo test --release --locked stage5_structure_benchmark -- --ignored --nocapture
 cargo test --release --locked stage5_archive_benchmarks -- --ignored --nocapture
 ```
+
+A [v0.5.2](schema-drift-and-solid.md) estende o perfil para janelas com múltiplos esquemas e linhas raras literais.

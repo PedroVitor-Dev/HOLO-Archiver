@@ -2,6 +2,12 @@
 
 As versões abaixo são marcos experimentais registrados no repositório. A especificação 1.0 vai definir o compromisso de compatibilidade estável.
 
+## 0.5.2
+
+- A opção estruturada separa variantes de esquema em janelas de 1.024 linhas, preserva registros raros como literais e suporta RLE em colunas categóricas.
+- Novo codec opcional de esquema variável, com compatibilidade de leitura de arquivos anteriores.
+- [Medições de esquema variável, modo sólido e geometria RaptorQ](docs/schema-drift-and-solid.md).
+
 ## 0.5.1
 
 - Opção experimental `pack --structured` para JSONL, NDJSON, logs e SQL com registros regulares.

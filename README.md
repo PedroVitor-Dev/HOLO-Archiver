@@ -7,7 +7,7 @@
 
 Arquivador local e offline em desenvolvimento para empacotar, explorar e recuperar arquivos `.holo`. O projeto quer combinar compactação lossless competitiva com o WinRAR, visualização sob demanda e integração com o sistema operacional.
 
-A versão experimental **0.5.1** inclui uma CLI para compactar arquivos e pastas, listar entradas, extrair uma seleção, verificar danos, reparar uma cópia e resgatar arquivos íntegros. Escolhe entre armazenamento direto, Zstd e codificação aritmética com um preditor estatístico. Aceita dicionários Zstd locais no formato .hdict e usa FastCDC, BLAKE3 e grupos compartilhados RaptorQ de até 256 KiB. A compressão neural, a visualização interna e a integração com o Explorador de Arquivos estão no [roadmap](docs/roadmap.md).
+A versão experimental **0.5.2** inclui uma CLI para compactar arquivos e pastas, listar entradas, extrair uma seleção, verificar danos, reparar uma cópia e resgatar arquivos íntegros. Escolhe entre armazenamento direto, Zstd e codificação aritmética com um preditor estatístico. Aceita dicionários Zstd locais no formato .hdict e usa FastCDC, BLAKE3 e grupos compartilhados RaptorQ de até 256 KiB. A compressão neural, a visualização interna e a integração com o Explorador de Arquivos estão no [roadmap](docs/roadmap.md).
 
 ## Primeiros passos
 
@@ -32,7 +32,7 @@ A recuperação depende dos símbolos válidos disponíveis em cada grupo. A v0.
 | --- | --- |
 | [Manual da CLI](docs/cli.md) | Compilar, compactar, extrair, verificar e recuperar. |
 | [Arquitetura](docs/architecture.md) | Como o formato funciona, estrutura do código e custo da proteção. |
-| [Compactação estruturada](docs/structured-compression.md) | Opção de pack, codec colunar e comparativos com Zstd. |
+| [Compactação estruturada](docs/structured-compression.md) | Opção de pack, codec colunar e comparativos com Zstd. [Esquemas irregulares e modo sólido](docs/schema-drift-and-solid.md) |
 | [Especificação v0.5](docs/format-v0.5.md) | Grupos compartilhados, leitura seletiva e reparo. |
 | [Especificação v0.4](docs/format-v0.4.md) | Codecs, roteamento e formato .hdict. |
 | [Especificação v0.3](docs/format-v0.3.md) | Layout de recuperação e matriz de danos. |

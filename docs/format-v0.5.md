@@ -39,3 +39,5 @@ cargo test --release --locked measure_v05_multigroup -- --ignored --nocapture
 ```
 
 A release 0.5.1 reserva o ID 4 para o codec colunar opcional. O layout de grupos e o marcador 00 05 são os mesmos. [Extensão, compatibilidade e benchmarks](structured-compression.md)
+
+A release 0.5.2 acrescenta o ID 5 para janelas com esquemas variáveis. O leitor da 0.5.2 aceita o codec 4 da 0.5.1. [Extensão e benchmarks](schema-drift-and-solid.md)

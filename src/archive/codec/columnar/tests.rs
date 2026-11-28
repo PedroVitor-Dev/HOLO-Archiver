@@ -42,3 +42,63 @@ fn incompatible_rows_are_declined() {
     assert!(transform(&input).is_none());
     assert!(transform(&vec![b'1'; 7000]).is_none());
 }
+
+#[test]
+fn drift_keeps_mixed_columns_rare_records_and_run_order() -> io::Result<()> {
+    let mut input = String::from("prefixo\r\n");
+    for row in 0..500 {
+        let severity = if row < 250 { "INFO" } else { "WARN" };
+        let age = if row % 7 == 0 {
+            "unknown".to_owned()
+        } else {
+            (row + 1).to_string()
+        };
+        if row % 23 == 0 {
+            write!(
+                input,
+                "id={row:06} age={age} level={severity} reason=system\r\n"
+            )
+            .unwrap();
+        } else {
+            write!(input, "id={row:06} age={age} level={severity}\r\n").unwrap();
+        }
+    }
+    input.insert_str(100, "exception — trace\r\n");
+    input.push_str("tail=unfinished");
+    assert!(worth_trying(input.as_bytes()));
+    assert!(transform(input.as_bytes()).is_none());
+    let mut zstd = zstd::bulk::Compressor::new(3)?;
+    let payload = compress_drift(input.as_bytes(), &mut zstd)?.unwrap();
+    assert_eq!(decompress_drift(&payload, input.len())?, input.as_bytes());
+    assert!(decompress_drift(&payload[..payload.len() - 1], input.len()).is_err());
+    assert!(decompress_drift(&payload, input.len() - 1).is_err());
+    Ok(())
+}
+
+#[test]
+fn dictionary_run_mode_is_selected_only_for_runs_that_save_bytes() -> io::Result<()> {
+    let values = [b"INFO".as_slice(); 80]
+        .into_iter()
+        .chain([b"WARN".as_slice(); 80])
+        .collect::<Vec<_>>();
+    let mut encoded = Vec::new();
+    encode_field(
+        &mut encoded,
+        Field {
+            separator: b"",
+            kind: Token::Word,
+            values: values.clone(),
+        },
+        true,
+    );
+    assert_eq!(encoded[0], 6);
+    let mut reader = Reader(&encoded);
+    let mut column = read_column(&mut reader, values.len())?;
+    assert!(reader.0.is_empty());
+    let mut output = Vec::new();
+    for _ in 0..values.len() {
+        column.append(&mut output, 640)?;
+    }
+    assert_eq!(output, values.concat());
+    Ok(())
+}

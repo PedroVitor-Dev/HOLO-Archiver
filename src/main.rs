@@ -222,7 +222,7 @@ fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> 
     );
     let counts = stats.routing;
     println!(
-        "Blocks: raw={} zstd={} dictionary={} arithmetic={}/{} trials columnar={}/{} trials | bypass: signature={} entropy={}",
+        "Blocks: raw={} zstd={} dictionary={} arithmetic={}/{} trials columnar={}/{} trials drift={} | bypass: signature={} entropy={}",
         counts.raw,
         counts.zstd,
         counts.dictionary,
@@ -230,6 +230,7 @@ fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> 
         counts.arithmetic_trials,
         counts.columnar,
         counts.columnar_trials,
+        counts.columnar_drift,
         counts.packed_bypass,
         counts.entropy_bypass
     );

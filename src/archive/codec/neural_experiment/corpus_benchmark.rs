@@ -117,10 +117,12 @@ fn stage5_archive_benchmarks() -> io::Result<()> {
             &|path, output| Archive::open(File::open(path)?)?.extract(output),
         )?;
         if let Some(rar) = env::var_os("HOLO_BENCH_RAR") {
-            for (name, level, recovery) in [
-                ("rar3", "-m3", false),
-                ("rar5", "-m5", false),
-                ("rar5rr10", "-m5", true),
+            for (name, level, recovery, solid) in [
+                ("rar3", "-m3", false, false),
+                ("rar5", "-m5", false, false),
+                ("rar5rr10", "-m5", true, false),
+                ("rar5solid", "-m5", false, true),
+                ("rar5solidrr10", "-m5", true, true),
             ] {
                 time_archives(
                     name,
@@ -133,6 +135,8 @@ fn stage5_archive_benchmarks() -> io::Result<()> {
                                 .into_iter()
                                 .map(Into::into)
                                 .collect();
+                        args.push(if solid { "-s".into() } else { "-s-".into() });
+                        args.push("-md4m".into());
                         if recovery {
                             args.push("-rr10".into());
                         }

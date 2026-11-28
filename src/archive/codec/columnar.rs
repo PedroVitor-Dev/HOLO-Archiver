@@ -5,6 +5,8 @@ use super::super::invalid;
 const LIMIT: usize = 64 * 1024;
 const MAX_FIELDS: usize = 64;
 const MAX_TRANSFORMED: usize = LIMIT * 3;
+mod drift;
+pub(super) use drift::{compress_drift, decompress_drift, worth_trying};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Token {
@@ -83,7 +85,17 @@ pub(super) fn transform(input: &[u8]) -> Option<Vec<u8>> {
     if last <= first {
         return None;
     }
-    let mut rows = input[first..last].split_inclusive(|&byte| byte == b'\n');
+    let rows = input[first..last].split_inclusive(|&byte| byte == b'\n');
+    transform_rows(&input[..first], &input[last..], rows, false, input.len())
+}
+
+fn transform_rows<'a>(
+    prefix: &[u8],
+    suffix: &[u8],
+    mut rows: impl Iterator<Item = &'a [u8]>,
+    mixed: bool,
+    input_len: usize,
+) -> Option<Vec<u8>> {
     let mut template = Vec::new();
     let mut tail = &[][..];
     for (separator, value, kind) in fields(rows.next()?) {
@@ -108,8 +120,15 @@ pub(super) fn transform(input: &[u8]) -> Option<Vec<u8>> {
         let mut tokens = fields(row);
         for field in &mut template {
             let (separator, value, kind) = tokens.next()?;
-            if field.separator != separator || kind != Some(field.kind) || value.len() > 255 {
+            if field.separator != separator
+                || kind.is_none()
+                || (!mixed && kind != Some(field.kind))
+                || value.len() > 255
+            {
                 return None;
+            }
+            if kind != Some(field.kind) {
+                field.kind = Token::Word;
             }
             field.values.push(value);
         }
@@ -121,20 +140,20 @@ pub(super) fn transform(input: &[u8]) -> Option<Vec<u8>> {
     if count < 12 {
         return None;
     }
-    let mut output = Vec::with_capacity(input.len());
+    let mut output = Vec::with_capacity(input_len);
     varint(&mut output, count);
     varint(&mut output, template.len() as u32);
-    push_slice(&mut output, &input[..first]);
-    push_slice(&mut output, &input[last..]);
+    push_slice(&mut output, prefix);
+    push_slice(&mut output, suffix);
     push_slice(&mut output, tail);
     for field in template {
         push_slice(&mut output, field.separator);
-        encode_field(&mut output, field);
+        encode_field(&mut output, field, mixed);
     }
     (output.len() <= MAX_TRANSFORMED).then_some(output)
 }
 
-fn encode_field(output: &mut Vec<u8>, field: Field<'_>) {
+fn encode_field(output: &mut Vec<u8>, field: Field<'_>, rle: bool) {
     let first = field.values[0];
     if field.values.iter().all(|&value| value == first) {
         output.push(0);
@@ -224,11 +243,30 @@ fn encode_field(output: &mut Vec<u8>, field: Field<'_>) {
         indices.push(index as u8);
     }
     if indices.len() == field.values.len() {
-        output.extend([5, dictionary.len() as u8]);
+        let mut runs = Vec::new();
+        if rle {
+            let mut position = 0;
+            while position < indices.len() {
+                let value = indices[position];
+                let count = indices[position..]
+                    .iter()
+                    .take_while(|&&index| index == value)
+                    .count();
+                runs.push(value);
+                varint(&mut runs, count as u32);
+                position += count;
+            }
+        }
+        let use_runs = rle && runs.len() + 3 < indices.len();
+        output.extend([if use_runs { 6 } else { 5 }, dictionary.len() as u8]);
         for value in dictionary {
             push_slice(output, value);
         }
-        output.extend(indices);
+        if use_runs {
+            push_slice(output, &runs);
+        } else {
+            output.extend(indices);
+        }
         return;
     }
     output.push(1);
@@ -281,6 +319,10 @@ enum Column<'a> {
         values: Vec<&'a [u8]>,
         indices: Reader<'a>,
     },
+    Runs {
+        values: Vec<&'a [u8]>,
+        indices: std::vec::IntoIter<u8>,
+    },
     Numbers {
         width: usize,
         values: std::vec::IntoIter<u32>,
@@ -297,6 +339,9 @@ impl Column<'_> {
             Self::Dictionary { values, indices } => {
                 *values.get(indices.byte()? as usize).ok_or_else(bounds)?
             }
+            Self::Runs { values, indices } => *values
+                .get(indices.next().ok_or_else(bounds)? as usize)
+                .ok_or_else(bounds)?,
             Self::Numbers { width, values } => {
                 let mut value = values.next().ok_or_else(bounds)?;
                 let mut index = number.len();
@@ -333,7 +378,7 @@ fn read_column<'a>(reader: &mut Reader<'a>, count: usize) -> io::Result<Column<'
                 .collect::<io::Result<Vec<_>>>()?
                 .into_iter(),
         )),
-        5 => {
+        5 | 6 => {
             let entries = reader.byte()?;
             if !(1..=16).contains(&entries) {
                 return Err(invalid("invalid column dictionary size"));
@@ -341,9 +386,28 @@ fn read_column<'a>(reader: &mut Reader<'a>, count: usize) -> io::Result<Column<'
             let values = (0..entries)
                 .map(|_| reader.slice())
                 .collect::<io::Result<Vec<_>>>()?;
-            Ok(Column::Dictionary {
+            if mode == 5 {
+                return Ok(Column::Dictionary {
+                    values,
+                    indices: Reader(reader.take(count)?),
+                });
+            }
+            let mut runs = Reader(reader.slice()?);
+            let mut indices = Vec::with_capacity(count);
+            while !runs.0.is_empty() {
+                let index = runs.byte()?;
+                let length = runs.integer()? as usize;
+                if index >= entries || length == 0 || length > count - indices.len() {
+                    return Err(invalid("invalid dictionary run"));
+                }
+                indices.resize(indices.len() + length, index);
+            }
+            if indices.len() != count {
+                return Err(invalid("dictionary run count mismatch"));
+            }
+            Ok(Column::Runs {
                 values,
-                indices: Reader(reader.take(count)?),
+                indices: indices.into_iter(),
             })
         }
         2..=4 => {
@@ -451,14 +515,22 @@ pub(super) fn compress(
     let Some(transformed) = transform(input) else {
         return Ok(None);
     };
-    let output = compressor.compress(&transformed)?;
+    Ok(Some(seal(&transformed, compressor)?))
+}
+
+fn seal(transformed: &[u8], compressor: &mut zstd::bulk::Compressor<'_>) -> io::Result<Vec<u8>> {
+    let output = compressor.compress(transformed)?;
     let mut payload = Vec::with_capacity(4 + output.len());
     payload.extend((transformed.len() as u32).to_le_bytes());
     payload.extend(output);
-    Ok(Some(payload))
+    Ok(payload)
 }
 
 pub(super) fn decompress(payload: &[u8], original_size: usize) -> io::Result<Vec<u8>> {
+    restore(&open(payload)?, original_size)
+}
+
+fn open(payload: &[u8]) -> io::Result<Vec<u8>> {
     let (length, stream) = payload
         .split_at_checked(4)
         .ok_or_else(|| invalid("missing column stream length"))?;
@@ -474,7 +546,7 @@ pub(super) fn decompress(payload: &[u8], original_size: usize) -> io::Result<Vec
     if transformed.len() != length {
         return Err(invalid("column stream length mismatch"));
     }
-    restore(&transformed, original_size)
+    Ok(transformed)
 }
 
 #[cfg(test)]

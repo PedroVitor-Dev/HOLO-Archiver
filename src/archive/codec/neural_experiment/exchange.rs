@@ -32,6 +32,18 @@ fn stage5_export_exchange() -> io::Result<()> {
         },
     )?;
     assert!(structured.routing.columnar > 0);
+    let irregular_input = temp.path().join("irregular.jsonl");
+    let fixture = super::structured::schema_fixture();
+    fs::write(&irregular_input, fixture)?;
+    let irregular = pack_path_with_options(
+        &irregular_input,
+        &output.join("stage5-drift-v1.holo"),
+        PackOptions {
+            structured: true,
+            ..PackOptions::default()
+        },
+    )?;
+    assert!(irregular.routing.columnar_drift > 0);
     println!(
         "Exported {} B from {}/{}",
         stats.archive_bytes,
@@ -64,6 +76,17 @@ fn stage5_import_exchange() -> io::Result<()> {
                 env::consts::ARCH
             );
         }
+        let original = input
+            .join(format!("stage5-{producer}"))
+            .join("stage5-drift-v1.holo");
+        let mut archive = Archive::open(File::open(original)?)?;
+        assert_eq!(archive.verify()?.state(), GroupState::Intact);
+        let output = temp.path().join(format!("{producer}-drift.jsonl"));
+        archive.extract(&output)?;
+        assert_eq!(
+            fs::read(output)?,
+            super::structured::schema_fixture().into_bytes()
+        );
     }
     Ok(())
 }

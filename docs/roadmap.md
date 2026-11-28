@@ -92,6 +92,8 @@ O corpus v1 congelou 33 amostras, incluindo código real e conjuntos controlados
 
 A v0.5.1 adicionou um perfil estruturado opt-in para registros regulares. A transformação colunar venceu o Zstd 19 nos três conjuntos estruturados sintéticos e reduziu o contêiner misto em 18,4%. O seletor atual é determinístico. A ativação por padrão depende de amostras reais mais variadas. [Formato e benchmark](structured-compression.md)
 
+A v0.5.2 trata mudança de esquema em janelas. A medição separou o modo sólido do nível máximo do RAR e mostrou ganho pequeno no corpus misto e ganho expressivo em versões quase idênticas. Os superblocos e os símbolos de 2 KiB continuam em avaliação. [Resultados](schema-drift-and-solid.md)
+
 ## 6. Exploração virtual e busca semântica
 
 - Criar API de leitura lógica por entrada e intervalo, reutilizada pelo CLI, visualizador e busca. Ler chunks e trechos sob demanda, com orçamento de memória e cancelamento.
