@@ -20,6 +20,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo search ARQUIVO.holo CONSULTA [--semantic]` | Busca texto exato ou ordena trechos por conceitos em um índice local. |
 | `holo index ARQUIVO.holo SAÍDA.holo` | Escreve uma cópia com índice semântico interno protegido. |
 | `holo unpack ARQUIVO.holo SAÍDA` | Restaura o conteúdo completo. Cria uma pasta para um contêiner de pasta ou um arquivo para um contêiner de arquivo único. |
+| `holo unpack-dir ARQUIVO.holo NOVA_PASTA` | Extrai para uma pasta nova e preserva o nome original mesmo em arquivos de entrada única. |
 | `holo extract ARQUIVO.holo ENTRADA SAÍDA` | Extrai um arquivo pelo caminho exato mostrado por `list`, com `/` entre componentes. |
 | `holo verify ARQUIVO.holo` | Verifica cabeçalho, grupos e arquivos. Imprime as contagens de símbolos e o estado final. |
 | `holo heal ARQUIVO.holo SAÍDA.holo` | Reconstrói um contêiner em outro caminho e verifica todos os arquivos antes de publicar a cópia. |
@@ -103,7 +104,7 @@ holo verify exemplo.holo --dict-dir Cache
 holo unpack exemplo.holo Documentos.recuperados --dict-dir Cache
 ```
 
-A opção `--dict` habilita a tentativa. O `.holo` só recebe a dependência se o dicionário trouxer ganho suficiente. Se o resumo mostrar `Required dictionary`, compartilhe também o `.hdict`. A importação grava no cache com o nome derivado do BLAKE3. O `list` mostra a dependência mesmo se ela estiver ausente, e o `verify` indica os arquivos que dependem dela. A opção `--dict-dir CACHE` pode ser usada no final de `list`, `preview`, `search`, `index`, `verify`, `heal`, `salvage`, `unpack` ou `extract`. [Especificação do pacote](format-v0.4.md#pacote-hdict-v1)
+A opção `--dict` habilita a tentativa. O `.holo` só recebe a dependência se o dicionário trouxer ganho suficiente. Se o resumo mostrar `Required dictionary`, compartilhe também o `.hdict`. A importação grava no cache com o nome derivado do BLAKE3. O `list` mostra a dependência mesmo se ela estiver ausente, e o `verify` indica os arquivos que dependem dela. A opção `--dict-dir CACHE` pode ser usada no final de `list`, `preview`, `search`, `index`, `verify`, `heal`, `salvage`, `unpack`, `unpack-dir` ou `extract`. [Especificação do pacote](format-v0.4.md#pacote-hdict-v1)
 
 ## Compatibilidade e limites
 

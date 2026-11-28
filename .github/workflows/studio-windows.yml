@@ -29,7 +29,7 @@ jobs:
           if ((Get-Content (Join-Path $package 'COMMIT') -Raw).Trim() -cne $env:GITHUB_SHA) {
             throw 'Studio commit mismatch.'
           }
-          $exe = & (Join-Path $package 'setup.ps1') -Associate
+          $exe = & (Join-Path $package 'setup.ps1') -Associate -ExplorerMenu
           $class = 'HKCU:\Software\Classes\PedroVitor.HoloStudio\shell\open\command'
           $extension = 'HKCU:\Software\Classes\.holo\OpenWithProgids'
           $expected = '"' + $exe + '" "%1"'
@@ -40,8 +40,28 @@ jobs:
             }
             $marker = Join-Path (Split-Path -Parent $exe) 'user-data.test'
             Set-Content -LiteralPath $marker -Value 'preserve this' -NoNewline
-            & (Join-Path $package 'setup.ps1') -Associate | Out-Null
+            & (Join-Path $package 'setup.ps1') -Associate -ExplorerMenu | Out-Null
             if ((Get-Content -LiteralPath $marker -Raw) -cne 'preserve this') { throw 'Reinstall lost user data.' }
+            $verbs = @(
+              'Software\Classes\*\shell\PedroVitor.HoloPack',
+              'Software\Classes\Directory\shell\PedroVitor.HoloPack',
+              'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract'
+            )
+            foreach ($verb in $verbs) {
+              $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($verb)
+              if (!$key) { throw "Missing Explorer command: $verb" }
+              try {
+                if ($key.GetValue('Icon') -ne ('"' + $exe + '",0')) { throw 'Explorer icon missing.' }
+                $commandKey = $key.OpenSubKey('command')
+                try {
+                  $mode = if ($verb.EndsWith('HoloExtract')) { '--explorer-extract' } else { '--explorer-pack' }
+                  if ($commandKey.GetValue('') -ne ('"' + $exe + '" ' + $mode + ' "%1"')) {
+                    throw "Invalid Explorer command: $verb"
+                  }
+                } finally { $commandKey.Dispose() }
+              } finally { $key.Dispose() }
+            }
+            ./studio/explorer-smoke.ps1 -Executable $exe -Work (Join-Path $env:RUNNER_TEMP 'holo-explorer')
             $work = Join-Path $env:RUNNER_TEMP 'holo-workflow'
             New-Item -ItemType Directory -Path $work | Out-Null
             $process = Start-Process -FilePath $exe -ArgumentList ('--smoke-workflow "' + $work + '"') -WindowStyle Hidden -PassThru
@@ -59,6 +79,10 @@ jobs:
           }
           if ('PedroVitor.HoloStudio' -in (Get-Item -LiteralPath $extension).Property) {
             throw 'Uninstall left the file extension registered.'
+          }
+          foreach ($verb in $verbs) {
+            $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($verb)
+            if ($key) { $key.Dispose(); throw "Uninstall left an Explorer command: $verb" }
           }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

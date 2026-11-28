@@ -385,6 +385,13 @@ namespace HoloStudio
                         }
                     };                } else if (args.Length == 1) {
                     main.Loaded += async (sender, eventArgs) => await studio.OpenArchive(Path.GetFullPath(args[0]));
+                } else if (args.Length == 2 && (args[0] == "--explorer-pack" || args[0] == "--explorer-extract")) {
+                    main.Loaded += async (sender, eventArgs) => {
+                        var packed = args[0] == "--explorer-pack";
+                        bool done = await studio.RunExplorerAction(args[1], packed);
+                        if (done && !studio.closeRequested)
+                            application.Shutdown(0);
+                    };
                 }
                 return application.Run(main);
             }

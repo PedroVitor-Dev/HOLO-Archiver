@@ -51,6 +51,11 @@ fn cli_packs_lists_extracts_and_reads_legacy_archive() -> io::Result<()> {
     run(&["unpack", "legacy.holo", "old.txt"]);
     assert_eq!(fs::read(temp.path().join("old.txt"))?, b"legacy");
     run(&["pack", "old.txt", "single.holo"]);
+    run(&["unpack-dir", "single.holo", "single-folder"]);
+    assert_eq!(
+        fs::read(temp.path().join("single-folder/old.txt"))?,
+        b"legacy"
+    );
     run(&["unpack", "single.holo", "single.txt"]);
     assert_eq!(fs::read(temp.path().join("single.txt"))?, b"legacy");
     Ok(())

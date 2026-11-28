@@ -208,7 +208,24 @@ namespace HoloStudio
             return result.ToArray();
         }
 
-        private async Task<string> WriteOutput(string destination, Func<string, string[]> args)
+        private Task<bool> RunExplorerAction(string source, bool pack)
+        {
+            return Operate(pack ? "Compactando pelo Explorador…" : "Extraindo pelo Explorador…", async () => {
+                await CheckProtocol();
+                string input = Path.GetFullPath(source);
+                if (input.Equals(Path.GetPathRoot(input), StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Selecione um arquivo ou uma pasta fora da raiz da unidade.");
+                string destination = pack
+                    ? input.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + ".holo"
+                    : Path.Combine(Path.GetDirectoryName(input), Path.GetFileNameWithoutExtension(input) + ".extraido");
+                if (!pack && !string.Equals(Path.GetExtension(input), ".holo", StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Selecione um arquivo .holo para extrair.");
+                await WriteOutput(destination, staging => pack
+                    ? new[] { "pack", input, staging }
+                    : WithCache("unpack-dir", input, staging), !pack);
+            });
+        }
+        private async Task<string> WriteOutput(string destination, Func<string, string[]> args, bool folder = false)
         {
             if (File.Exists(destination) || Directory.Exists(destination))
                 throw new IOException("O destino já existe. Escolha um nome novo.");
@@ -217,7 +234,8 @@ namespace HoloStudio
             string staging = Path.Combine(directory, "output");
             try {
                 string result = await engine.Read(args(staging));
-                File.Move(staging, destination);
+                if (folder) Directory.Move(staging, destination);
+                else File.Move(staging, destination);
                 return result;
             }
             finally { Directory.Delete(directory, true); }

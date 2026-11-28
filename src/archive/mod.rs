@@ -197,11 +197,17 @@ impl<R: Read + Seek> Archive<R> {
     }
 
     pub fn extract(&mut self, destination: &Path) -> io::Result<()> {
-        let (manifest, mut reader) = self.parts();
-        if !manifest.folder {
-            let file = manifest.entries[0].file.as_ref().unwrap();
-            return write_file(reader, file, destination);
+        if self.manifest.folder {
+            return self.extract_directory(destination);
         }
+        let (manifest, reader) = self.parts();
+        let file = manifest.entries[0].file.as_ref().unwrap();
+        write_file(reader, file, destination)
+    }
+
+    /// Extract into a new directory, preserving the entry name for single-file archives.
+    pub fn extract_directory(&mut self, destination: &Path) -> io::Result<()> {
+        let (manifest, mut reader) = self.parts();
 
         let staging = stage_directory(destination)?;
         for entry in &manifest.entries {

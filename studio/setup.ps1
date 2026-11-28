@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Associate, [switch]$Uninstall, [switch]$NoRegistration, [string]$InstallRoot)
+param([switch]$Associate, [switch]$ExplorerMenu, [switch]$Uninstall, [switch]$NoRegistration, [string]$InstallRoot)
 
 $ErrorActionPreference = 'Stop'
 $progId = 'PedroVitor.HoloStudio'
@@ -16,6 +16,27 @@ $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
 $exe = Join-Path $InstallRoot 'HoloStudio.exe'
 $marker = Join-Path $InstallRoot '.holo-studio-install'
 $files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE')
+
+$verbs = [ordered]@{
+    'Software\Classes\*\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
+    'Software\Classes\Directory\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
+    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract' = @('Extrair com HOLO', '--explorer-extract')
+}
+
+function Add-ExplorerMenu {
+    $registry = [Microsoft.Win32.Registry]::CurrentUser
+    foreach ($path in $verbs.Keys) {
+        $key = $registry.CreateSubKey($path)
+        try {
+            $key.SetValue('', $verbs[$path][0])
+            $key.SetValue('Icon', ('"' + $exe + '",0'))
+            $key.SetValue('MultiSelectModel', 'Single')
+            $command = $key.CreateSubKey('command')
+            try { $command.SetValue('', ('"' + $exe + '" ' + $verbs[$path][1] + ' "%1"')) }
+            finally { $command.Dispose() }
+        } finally { $key.Dispose() }
+    }
+}
 
 function Remove-Association {
     if (Test-Path -LiteralPath $extension) {
@@ -35,6 +56,9 @@ if ($Uninstall) {
     Remove-Item -LiteralPath $marker
     if (!$NoRegistration) {
         Remove-Association
+        foreach ($path in $verbs.Keys) {
+            [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($path, $false)
+        }
         if (Test-Path -LiteralPath $registered) { Remove-Item -LiteralPath $registered -Recurse }
         $menu = [Environment]::GetFolderPath('Programs')
         $shortcut = Join-Path $menu 'HOLO Studio.lnk'
@@ -79,9 +103,13 @@ if (!$NoRegistration) {
     New-ItemProperty -Path $registered -Name DisplayIcon -Value $exe -Force | Out-Null
     New-ItemProperty -Path $registered -Name UninstallString -Value ('powershell.exe -NoProfile -File "' + $setup + '" -Uninstall') -Force | Out-Null
 
+    if ($ExplorerMenu) { Add-ExplorerMenu }
     if ($Associate) {
         New-Item -Path $fileClass -Force | Out-Null
         Set-Item -Path $fileClass -Value 'Arquivo HOLO'
+        $icon = Join-Path $fileClass 'DefaultIcon'
+        New-Item -Path $icon -Force | Out-Null
+        Set-Item -Path $icon -Value ('"' + $exe + '",0')
         $command = Join-Path $fileClass 'shell\open\command'
         New-Item -Path $command -Force | Out-Null
         Set-Item -Path $command -Value ('"' + $exe + '" "%1"')

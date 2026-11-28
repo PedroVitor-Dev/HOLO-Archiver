@@ -14,6 +14,20 @@ Para registrar o Studio como opção de abertura de arquivos `.holo`, use `.\set
 
 Para desinstalar, use a lista de aplicativos do Windows ou execute o `setup.ps1 -Uninstall` da pasta de instalação. A desinstalação preserva o cache de dicionários e arquivos do usuário.
 
+## Usar pelo Explorador de Arquivos
+
+Para instalar também os comandos de clique direito e registrar o ícone dos arquivos associados:
+
+```powershell
+.\setup.ps1 -Associate -ExplorerMenu
+```
+
+- **Compactar com HOLO** aparece para um arquivo ou pasta. Cria um arquivo irmão, como `relatorio.txt.holo`.
+- **Extrair com HOLO** aparece para um `.holo`. Cria uma pasta irmã terminada em `.extraido` e preserva os nomes internos.
+- Os atalhos aceitam um item por vez e usam o ícone do HOLO. Um destino existente faz a operação parar com uma mensagem. A desinstalação remove os atalhos e o registro do ícone.
+
+No Windows 11, abra **Mostrar mais opções** no menu de contexto, ou pressione Shift+F10. Estes comandos usam o menu clássico do Explorador. [Integração com o Explorador](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
+
 ## Usar
 
 - **Criar** abre um arquivo ou pasta e oferece o perfil rápido ou o perfil estruturado para registros. A tela de resultados mostra tamanho original, tamanho armazenado e tamanho do contêiner. Os dois perfis usam a proteção RaptorQ padrão do formato.

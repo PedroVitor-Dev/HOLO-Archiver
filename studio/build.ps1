@@ -13,7 +13,9 @@ try {
     $references = @('System.Windows.Forms.dll', 'System.Xaml.dll', 'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll',
         'WPF\PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
     $logo = Join-Path $root 'assets\logo\Logo preto SF.png'
-    & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /warnaserror "/out:$exe" `
+    $icon = Join-Path $output 'HoloStudio.ico'
+    & (Join-Path $PSScriptRoot 'icon.ps1') -Logo $logo -Destination $icon
+    & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /warnaserror "/out:$exe" "/win32icon:$icon" `
         @references "/resource:$PSScriptRoot\MainWindow.xaml,MainWindow.xaml" "/resource:$logo,Logo.png" `
         "$PSScriptRoot\Engine.cs" "$PSScriptRoot\Studio.cs" "$PSScriptRoot\Actions.cs"
     if ($LASTEXITCODE -ne 0) { throw 'Studio build failed.' }
