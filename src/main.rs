@@ -265,11 +265,14 @@ fn utf8(value: &OsStr) -> io::Result<&str> {
 
 fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> io::Result<()> {
     let mut dictionary = None;
-    let mut structured = false;
+    let mut structured = None;
     while !options.is_empty() {
         match options {
-            [flag, rest @ ..] if flag == "--structured" && !structured => {
-                structured = true;
+            [flag, rest @ ..]
+                if matches!(flag.to_str(), Some("--structured" | "--no-structured"))
+                    && structured.is_none() =>
+            {
+                structured = Some(flag == "--structured");
                 options = rest;
             }
             [flag, path, rest @ ..] if flag == "--dict" && dictionary.is_none() => {
@@ -284,7 +287,7 @@ fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> 
         output,
         PackOptions {
             dictionary: dictionary.as_ref(),
-            structured,
+            structured: structured.unwrap_or(true),
         },
     )?;
     println!(
@@ -361,5 +364,5 @@ fn print_exact_search(archive: &mut Archive<File>, query: &str) -> io::Result<()
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured]\n  holo list INPUT.holo\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured]\n  holo list INPUT.holo\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
 }

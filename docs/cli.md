@@ -14,7 +14,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | Comando | Comportamento |
 | --- | --- |
 | `holo --help` | Mostra os comandos disponíveis. |
-| `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured]` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
+| `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured | --no-structured]` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
 | `holo list ARQUIVO.holo` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. |
 | `holo preview ARQUIVO.holo ENTRADA OFFSET TAMANHO` | Mostra uma prévia de texto a partir do deslocamento em bytes. O resultado termina no fim da entrada ou no limite solicitado, de até 65.536 bytes. |
 | `holo search ARQUIVO.holo CONSULTA [--semantic]` | Busca texto exato ou ordena trechos por conceitos em um índice local. |
@@ -88,7 +88,7 @@ O resgate pode devolver código 0 mesmo com arquivos omitidos. Confira a contage
 
 ## Compactação estruturada
 
-Use `--structured` no final de `pack` para testar o codec colunar em blocos regulares de JSONL, NDJSON, logs e SQL. O resumo indica os blocos selecionados. O leitor escolhe o decoder automaticamente. Arquivos que contêm o codec colunar original exigem HOLO 0.5.1 ou posterior. Blocos com múltiplos esquemas ou linhas literais intercaladas pela nova transformação exigem 0.5.2 ou posterior. [Formato e medições](structured-compression.md)
+O perfil padrão do `pack` avalia o codec colunar em blocos elegíveis de JSONL, NDJSON, logs e SQL. Use `--no-structured` para pular a análise estrutural. A opção `--structured` seleciona explicitamente o perfil padrão. O resumo indica os blocos selecionados. O leitor escolhe o decoder automaticamente. Arquivos que contêm o codec colunar original exigem HOLO 0.5.1 ou posterior. Blocos com múltiplos esquemas ou linhas literais intercaladas pela nova transformação exigem 0.5.2 ou posterior. [Formato e medições](structured-compression.md)
 
 ## Dicionários .hdict
 

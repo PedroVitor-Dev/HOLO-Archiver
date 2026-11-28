@@ -64,3 +64,7 @@ cargo test --release --locked stage5_archive_benchmarks -- --ignored --nocapture
 ```
 
 A [v0.5.2](schema-drift-and-solid.md) estende o perfil para janelas com múltiplos esquemas e linhas raras literais.
+
+## Perfil automático da candidata
+
+Na CLI do Windows, sete execuções alternadas no corpus misto congelado produziram 582.964 B no automático e 714.102 B com --no-structured. O p50 de pack foi 68,56 ms contra 78,97 ms, e o p95 foi 72,78 ms contra 80,74 ms. Os tempos incluem inicialização da CLI. A melhoria foi medida neste corpus. O modo rápido permanece disponível no Studio e na CLI.

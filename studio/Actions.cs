@@ -83,7 +83,7 @@ namespace HoloStudio
             if (output == null)
                 return;
             var profile = MessageBox.Show(window,
-                "Sim: estruturado, pode levar mais tempo e reduzir registros.\nNão: padrão rápido.\nAmbos usam proteção RaptorQ padrão.",
+                "Sim: automático, tenta reduzir registros estruturados.\nNão: rápido, pula a análise estrutural.\nAmbos usam proteção RaptorQ padrão.",
                 "Perfil de compactação", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (profile == MessageBoxResult.Cancel)
                 return;
@@ -106,7 +106,7 @@ namespace HoloStudio
                 await CheckProtocol();
                 string result = await WriteOutput(output, staging => {
                     var args = new List<string> { "pack", input, staging };
-                    if (structured) args.Add("--structured");
+                    if (!structured) args.Add("--no-structured");
                     if (package != null) { args.Add("--dict"); args.Add(package); }
                     return args.ToArray();
                 });

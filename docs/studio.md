@@ -30,7 +30,7 @@ No Windows 11, abra **Mostrar mais opções** no menu de contexto, ou pressione 
 
 ## Usar
 
-- **Criar** abre um arquivo ou pasta e oferece o perfil rápido ou o perfil estruturado para registros. A tela de resultados mostra tamanho original, tamanho armazenado e tamanho do contêiner. Os dois perfis usam a proteção RaptorQ padrão do formato.
+- **Criar** abre um arquivo ou pasta e oferece o perfil rápido ou o automático, que avalia transformações em registros. A tela de resultados mostra tamanho original, tamanho armazenado e tamanho do contêiner. Os dois perfis usam a proteção RaptorQ padrão do formato.
 - **Abrir** aceita o seletor, Ctrl+O, arrastar um arquivo ou o caminho na linha de comando. Use as setas para navegar pelas entradas e o seletor de escala para ajustar o texto.
 - **Buscar** usa correspondência exata ou o índice semântico. **Indexar cópia** gera a versão indexada. Selecione um resultado para abrir a prévia a partir do deslocamento encontrado.
 - **Extrair entrada**, **Reparar cópia** e **Indexar cópia** exigem um caminho novo. Esc cancela operações que oferecem cancelamento. O Studio usa uma pasta temporária no destino para os arquivos em gravação e limpa essa pasta após falha ou cancelamento.

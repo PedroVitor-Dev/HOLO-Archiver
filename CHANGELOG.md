@@ -2,6 +2,10 @@
 
 As versões abaixo são marcos experimentais registrados no repositório. A especificação 1.0 vai definir o compromisso de compatibilidade estável.
 
+## Em desenvolvimento
+
+- A CLI e a compactação pelo Explorador avaliam automaticamente a transformação estruturada. O perfil rápido continua disponível no Studio e com `--no-structured`.
+
 ## 0.6.0
 
 - Leitura seletiva cancelável, prévia de texto e busca exata dentro do arquivo.

@@ -276,9 +276,14 @@ fn cli_structured_profile_uses_columnar_codec_and_preserves_fallback() -> io::Re
         );
         String::from_utf8(result.stdout).unwrap()
     };
-    let base = run(&["pack", "input", "baseline.holo"]);
+    let base = run(&["pack", "input", "baseline.holo", "--no-structured"]);
     assert!(base.contains("columnar=0/0"));
-    let encoded = run(&["pack", "input", "structured.holo", "--structured"]);
+    let encoded = run(&["pack", "input", "structured.holo"]);
+    run(&["pack", "input", "explicit.holo", "--structured"]);
+    assert_eq!(
+        fs::read(root.join("structured.holo"))?,
+        fs::read(root.join("explicit.holo"))?
+    );
     assert!(
         !encoded.split_once("columnar=").unwrap().1.starts_with("0/"),
         "{encoded}"
