@@ -2,10 +2,13 @@ use std::env;
 use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use holo_archiver::archive::{Archive, GroupState, HEADER, pack_path, write_recovered_bytes};
+use holo_archiver::archive::{
+    Archive, Dictionary, Domain, GroupState, HEADER, pack_path_with_dictionary,
+    write_recovered_bytes,
+};
 use holo_archiver::{MAX_ARCHIVE, unpack};
 
 fn main() -> ExitCode {
@@ -19,22 +22,57 @@ fn main() -> ExitCode {
 }
 
 fn run() -> io::Result<()> {
-    let args: Vec<_> = env::args_os().skip(1).collect();
+    let mut args: Vec<_> = env::args_os().skip(1).collect();
+    let mut directory = None;
+    if let [command, .., flag, path] = args.as_slice()
+        && flag == "--dict-dir"
+        && matches!(
+            command.to_str(),
+            Some("list" | "verify" | "heal" | "salvage" | "unpack" | "extract")
+        )
+    {
+        directory = Some(PathBuf::from(path));
+        args.truncate(args.len() - 2);
+    }
+    let directory = directory.as_deref();
     match args.as_slice() {
         [flag] if flag == "--help" || flag == "-h" => {
             println!("{}", usage());
             Ok(())
         }
         [command, input, output] if command == "pack" => {
-            let stats = pack_path(Path::new(input), Path::new(output))?;
-            println!(
-                "Original: {} B | Unique: {} B | Stored before protection: {} B | Archive: {} B",
-                stats.original_bytes, stats.unique_bytes, stats.stored_bytes, stats.archive_bytes
-            );
+            run_pack(Path::new(input), Path::new(output), None)
+        }
+        [command, input, output, flag, package] if command == "pack" && flag == "--dict" => {
+            let dictionary = Dictionary::open(Path::new(package))?;
+            run_pack(Path::new(input), Path::new(output), Some(&dictionary))
+        }
+        [command, operation, raw, output, domain, license, origin]
+            if command == "dict" && operation == "create" =>
+        {
+            let domain = Domain::parse(utf8(domain)?)?;
+            let dict = Dictionary::create(
+                Path::new(raw),
+                Path::new(output),
+                domain,
+                utf8(license)?,
+                utf8(origin)?,
+            )?;
+            print_dictionary(&dict);
+            Ok(())
+        }
+        [command, operation, package, cache] if command == "dict" && operation == "import" => {
+            let path = Dictionary::open(Path::new(package))?.import(Path::new(cache))?;
+            println!("{}", path.display());
+            Ok(())
+        }
+        [command, operation, package] if command == "dict" && operation == "inspect" => {
+            print_dictionary(&Dictionary::open(Path::new(package))?);
             Ok(())
         }
         [command, input] if command == "list" => {
-            let archive = Archive::open(open_input(input)?)?;
+            let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
+            print_dependency(&mut archive);
             for entry in archive.entries() {
                 match entry.size {
                     Some(bytes) => println!("file\t{bytes}\t{}", entry.path),
@@ -44,7 +82,9 @@ fn run() -> io::Result<()> {
             Ok(())
         }
         [command, input] if command == "verify" => {
-            let report = Archive::open(open_input(input)?)?.verify()?;
+            let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
+            print_dependency(&mut archive);
+            let report = archive.verify()?;
             println!(
                 "header\t{}",
                 if report.header_intact {
@@ -86,12 +126,14 @@ fn run() -> io::Result<()> {
             Ok(())
         }
         [command, input, output] if command == "heal" => {
-            Archive::open(open_input(input)?)?.heal(Path::new(output))?;
+            Archive::open_with_dictionary_dir(open_input(input)?, directory)?
+                .heal(Path::new(output))?;
             println!("Healed archive passed full verification.");
             Ok(())
         }
         [command, input, output] if command == "salvage" => {
-            let report = Archive::open(open_input(input)?)?.salvage(Path::new(output))?;
+            let report = Archive::open_with_dictionary_dir(open_input(input)?, directory)?
+                .salvage(Path::new(output))?;
             println!(
                 "Exported {} verified files; {} missing.",
                 report.exported,
@@ -114,7 +156,7 @@ fn run() -> io::Result<()> {
             if len >= header.len() as u64 {
                 file.read_exact(&mut header)?;
             }
-            match Archive::open(&mut file) {
+            match Archive::open_with_dictionary_dir(&mut file, directory) {
                 Ok(mut archive) => archive.extract(Path::new(output)),
                 Err(error) if header != *HEADER && len <= MAX_ARCHIVE as u64 => {
                     file.seek(SeekFrom::Start(0))?;
@@ -138,9 +180,68 @@ fn run() -> io::Result<()> {
             let name = entry.to_str().ok_or_else(|| {
                 io::Error::new(io::ErrorKind::InvalidInput, "archive path must be UTF-8")
             })?;
-            Archive::open(open_input(input)?)?.extract_file(name, Path::new(output))
+            Archive::open_with_dictionary_dir(open_input(input)?, directory)?
+                .extract_file(name, Path::new(output))
         }
         _ => Err(io::Error::new(io::ErrorKind::InvalidInput, usage())),
+    }
+}
+
+fn utf8(value: &OsStr) -> io::Result<&str> {
+    value.to_str().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "dictionary metadata must be UTF-8",
+        )
+    })
+}
+
+fn run_pack(input: &Path, output: &Path, dictionary: Option<&Dictionary>) -> io::Result<()> {
+    let stats = pack_path_with_dictionary(input, output, dictionary)?;
+    println!(
+        "Original: {} B | Unique: {} B | Stored before protection: {} B | Archive: {} B",
+        stats.original_bytes, stats.unique_bytes, stats.stored_bytes, stats.archive_bytes
+    );
+    let counts = stats.routing;
+    println!(
+        "Blocks: raw={} zstd={} dictionary={} arithmetic={}/{} trials | bypass: signature={} entropy={}",
+        counts.raw,
+        counts.zstd,
+        counts.dictionary,
+        counts.arithmetic,
+        counts.arithmetic_trials,
+        counts.packed_bypass,
+        counts.entropy_bypass
+    );
+    if counts.dictionary > 0
+        && let Some(dict) = dictionary
+    {
+        println!(
+            "Required dictionary: {} ({} B package)",
+            dict.digest().to_hex(),
+            dict.package_size()
+        );
+    }
+    Ok(())
+}
+
+fn print_dictionary(dict: &Dictionary) {
+    println!("BLAKE3: {}", dict.digest().to_hex());
+    println!("Architecture: zstd-dict-v1");
+    println!("Domain: {}", dict.domain().name());
+    println!("License: {}", dict.license());
+    println!("Origin: {}", dict.origin());
+    println!("Payload: {} B", dict.bytes().len());
+    println!("Package: {} B", dict.package_size());
+}
+
+fn print_dependency(archive: &mut Archive<File>) {
+    if let Some(digest) = archive.dictionary_digest().map(str::to_owned) {
+        let status = match archive.check_dictionary() {
+            Ok(()) => "available".into(),
+            Err(error) => error.to_string(),
+        };
+        println!("dictionary\t{digest}\t{status}");
     }
 }
 
@@ -156,5 +257,5 @@ fn open_input(path: &OsStr) -> io::Result<File> {
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo\n  holo list INPUT.holo\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR"
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict]\n  holo list INPUT.holo\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
 }

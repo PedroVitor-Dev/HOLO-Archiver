@@ -5,8 +5,9 @@ use std::path::Path;
 
 use fastcdc::v2020::StreamCDC;
 
+use super::codec::{BlockEncoder, Coding, Dictionary, RoutingStats, packed_signature};
 use super::manifest::{
-    ArchivedFile, Chunk, Codec, Entry, MAX_CHUNKS, MAX_ENTRIES, MAX_MANIFEST, MAX_REFS, Manifest,
+    ArchivedFile, Chunk, Entry, MAX_CHUNKS, MAX_ENTRIES, MAX_MANIFEST, MAX_REFS, Manifest,
     check_path,
 };
 use super::protection::{STRIPE, write_stripe};
@@ -22,9 +23,18 @@ pub struct PackStats {
     pub unique_bytes: u64,
     pub stored_bytes: u64,
     pub archive_bytes: u64,
+    pub routing: RoutingStats,
 }
 
 pub fn pack_path(input: &Path, destination: &Path) -> io::Result<PackStats> {
+    pack_path_with_dictionary(input, destination, None)
+}
+
+pub fn pack_path_with_dictionary(
+    input: &Path,
+    destination: &Path,
+    dictionary: Option<&Dictionary>,
+) -> io::Result<PackStats> {
     let input: std::path::PathBuf = input.components().collect();
     let meta = checked_metadata(&input)?;
     let input = input.canonicalize()?;
@@ -39,11 +49,13 @@ pub fn pack_path(input: &Path, destination: &Path) -> io::Result<PackStats> {
     let mut staging = tempfile::NamedTempFile::new_in(output_parent)?;
     let mut writer = Writer {
         output: staging.as_file_mut(),
-        compressor: zstd::bulk::Compressor::new(3)?,
+        encoder: BlockEncoder::new(dictionary)?,
+        dictionary,
         manifest: Manifest {
             folder: meta.is_dir(),
             chunks: Vec::new(),
             entries: Vec::new(),
+            dictionary: None,
         },
         ids: HashMap::new(),
         stripe: Vec::new(),
@@ -54,6 +66,7 @@ pub fn pack_path(input: &Path, destination: &Path) -> io::Result<PackStats> {
             unique_bytes: 0,
             stored_bytes: 0,
             archive_bytes: 0,
+            routing: RoutingStats::default(),
         },
     };
     writer.output.write_all(HEADER)?;
@@ -67,7 +80,7 @@ pub fn pack_path(input: &Path, destination: &Path) -> io::Result<PackStats> {
             .and_then(|name| name.to_str())
             .ok_or_else(|| invalid("source filename must be valid UTF-8"))?;
         check_path(name)?;
-        let file = writer.read_file(&input, &meta)?;
+        let file = writer.read_file(&input, &meta, name)?;
         writer.manifest.entries.push(Entry {
             path: name.to_owned(),
             file: Some(file),
@@ -80,7 +93,8 @@ pub fn pack_path(input: &Path, destination: &Path) -> io::Result<PackStats> {
 
 struct Writer<'a> {
     output: &'a mut File,
-    compressor: zstd::bulk::Compressor<'static>,
+    encoder: BlockEncoder<'a>,
+    dictionary: Option<&'a Dictionary>,
     manifest: Manifest,
     ids: HashMap<blake3::Hash, usize>,
     stripe: Vec<Vec<u8>>,
@@ -120,7 +134,7 @@ impl Writer<'_> {
                 });
                 self.walk(&path, &relative, &meta)?;
             } else {
-                let file = self.read_file(&path, &meta)?;
+                let file = self.read_file(&path, &meta, &relative)?;
                 self.manifest.entries.push(Entry {
                     path: relative,
                     file: Some(file),
@@ -130,12 +144,18 @@ impl Writer<'_> {
         unchanged(before, &checked_metadata(dir)?)
     }
 
-    fn read_file(&mut self, path: &Path, before: &Metadata) -> io::Result<ArchivedFile> {
+    fn read_file(
+        &mut self,
+        path: &Path,
+        before: &Metadata,
+        relative: &str,
+    ) -> io::Result<ArchivedFile> {
         let file = File::open(path)?;
         unchanged(before, &file.metadata()?)?;
         let mut hash = blake3::Hasher::new();
         let mut size = 0;
         let mut chunks = Vec::new();
+        let mut packed = false;
         let source = (&file).take(before.len().saturating_add(1));
         for item in StreamCDC::new(source, CHUNK_MIN, CHUNK_AVG, CHUNK_MAX) {
             let data = item.map_err(io::Error::other)?.data;
@@ -144,8 +164,11 @@ impl Writer<'_> {
             if self.refs > MAX_REFS || size > before.len() {
                 return Err(invalid("too many chunk references or source file grew"));
             }
+            if size == data.len() as u64 {
+                packed = packed_signature(&data);
+            }
             hash.update(&data);
-            chunks.push(self.store_chunk(&data)?);
+            chunks.push(self.store_chunk(relative, &data, packed)?);
         }
         unchanged(before, &file.metadata()?)?;
         unchanged(before, &checked_metadata(path)?)?;
@@ -160,7 +183,7 @@ impl Writer<'_> {
         })
     }
 
-    fn store_chunk(&mut self, data: &[u8]) -> io::Result<usize> {
+    fn store_chunk(&mut self, path: &str, data: &[u8], packed: bool) -> io::Result<usize> {
         let hash = blake3::hash(data);
         if let Some(&id) = self.ids.get(&hash) {
             return Ok(id);
@@ -169,12 +192,13 @@ impl Writer<'_> {
         if id == MAX_CHUNKS {
             return Err(invalid("too many unique chunks"));
         }
-        let compressed = self.compressor.compress(data)?;
-        let (codec, payload) = if compressed.len() < data.len() {
-            (Codec::Zstd, compressed.as_slice())
-        } else {
-            (Codec::Raw, data)
-        };
+        let (codec, payload) = self.encoder.encode(path, data, packed)?;
+        if codec == Coding::ZstdDictionary && self.manifest.dictionary.is_none() {
+            self.manifest.dictionary = self
+                .dictionary
+                .map(|dict| dict.digest().to_hex().to_string());
+        }
+        let payload = payload.as_ref();
         let offset = self.stats.archive_bytes;
         let frame = pack(payload)?;
         self.stats.archive_bytes += frame.len() as u64;
@@ -186,7 +210,7 @@ impl Writer<'_> {
             offset,
             stored: payload.len(),
             size: data.len(),
-            codec,
+            codec: codec.tag(),
             hash: hash.to_hex().to_string(),
             payload_hash: Some(blake3::hash(payload).to_hex().to_string()),
         });
@@ -213,7 +237,7 @@ impl Writer<'_> {
     fn finish(mut self) -> io::Result<PackStats> {
         self.flush_stripe()?;
         let manifest_offset = self.stats.archive_bytes;
-        self.manifest.validate(manifest_offset, true)?;
+        self.manifest.validate(manifest_offset, HEADER[5])?;
         let manifest = serde_json::to_vec(&self.manifest).map_err(io::Error::other)?;
         if manifest.len() > MAX_MANIFEST {
             return Err(invalid("archive manifest exceeds 16 MiB"));
@@ -227,6 +251,7 @@ impl Writer<'_> {
         footer[14..18].copy_from_slice(&(manifest.len() as u32).to_le_bytes());
         footer[18..].copy_from_slice(blake3::hash(&manifest).as_bytes());
         self.append_frame(&footer)?;
+        self.stats.routing = self.encoder.stats;
         Ok(self.stats)
     }
 }

@@ -5,6 +5,7 @@ use caseless::Caseless;
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
+use super::codec::{Codec, Coding, check_digest};
 use super::{CHUNK_MAX, HEADER, invalid, protected_len};
 
 pub(super) const MAX_ENTRIES: usize = 50_000;
@@ -18,6 +19,8 @@ pub(super) struct Manifest {
     pub folder: bool,
     pub chunks: Vec<Chunk>,
     pub entries: Vec<Entry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dictionary: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -30,13 +33,6 @@ pub(super) struct Chunk {
     pub hash: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payload_hash: Option<String>,
-}
-
-#[derive(Clone, Copy, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(super) enum Codec {
-    Raw,
-    Zstd,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -96,7 +92,7 @@ pub(super) fn check_path(path: &str) -> io::Result<String> {
 }
 
 impl Manifest {
-    pub fn validate(&self, manifest_offset: u64, interleaved: bool) -> io::Result<()> {
+    pub fn validate(&self, manifest_offset: u64, version: u8) -> io::Result<()> {
         if self.entries.len() > MAX_ENTRIES || self.chunks.len() > MAX_CHUNKS {
             return Err(invalid("too many archive entries or chunks"));
         }
@@ -106,32 +102,52 @@ impl Manifest {
             return Err(invalid("invalid single-file archive"));
         }
 
+        if self
+            .dictionary
+            .as_ref()
+            .is_some_and(|digest| version < 4 || !check_digest(digest))
+        {
+            return Err(invalid("invalid dictionary digest in manifest"));
+        }
+        let mut uses_dictionary = false;
         let mut offset = HEADER.len() as u64;
         let mut chunk_hashes = HashSet::new();
         for chunk in &self.chunks {
+            let coding = chunk.codec.coding()?;
+            uses_dictionary |= coding == Coding::ZstdDictionary;
+            if matches!(chunk.codec, Codec::Id(_)) != (version >= 4) {
+                return Err(invalid(
+                    "codec ID encoding does not match the archive version",
+                ));
+            }
             let hash = blake3::Hash::from_hex(&chunk.hash).map_err(io::Error::other)?;
             if chunk.offset != offset
                 || chunk.size == 0
                 || chunk.size > CHUNK_MAX
                 || chunk.stored == 0
-                || match chunk.codec {
-                    Codec::Raw => chunk.stored != chunk.size,
-                    Codec::Zstd => chunk.stored >= chunk.size,
+                || match coding {
+                    Coding::Raw => chunk.stored != chunk.size,
+                    _ => chunk.stored >= chunk.size,
                 }
                 || hash.to_hex().as_str() != chunk.hash
                 || !chunk_hashes.insert(hash)
                 || match &chunk.payload_hash {
                     Some(encoded) => {
-                        !interleaved
+                        version < 3
                             || !blake3::Hash::from_hex(encoded)
                                 .is_ok_and(|digest| digest.to_hex().as_str() == encoded)
                     }
-                    None => interleaved,
+                    None => version >= 3,
                 }
             {
                 return Err(invalid("invalid chunk table"));
             }
             offset += protected_len(chunk.stored) as u64;
+        }
+        if uses_dictionary != self.dictionary.is_some() {
+            return Err(invalid(
+                "archive dictionary reference does not match its codecs",
+            ));
         }
         if offset != manifest_offset {
             return Err(invalid("manifest offset does not match the chunk table"));

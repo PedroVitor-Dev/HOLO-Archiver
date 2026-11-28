@@ -1,3 +1,4 @@
+use super::codec::{Codec, Coding, LegacyCodec};
 use std::io::{Cursor, SeekFrom};
 use std::ops::Range;
 
@@ -64,17 +65,16 @@ fn folder_round_trip_deduplicates_and_reads_only_selected_chunks() -> io::Result
         .unwrap();
     let unrelated = disjoint_file.file.as_ref().unwrap().chunks[0];
     let unrelated_positions = chunk_positions(&original.manifest.chunks, unrelated, true);
-    assert!(matches!(
-        original.manifest.chunks[unrelated].codec,
-        Codec::Zstd
-    ));
-    assert!(
-        original
-            .manifest
-            .chunks
-            .iter()
-            .any(|chunk| matches!(chunk.codec, Codec::Raw))
+    assert_eq!(
+        original.manifest.chunks[unrelated].codec.coding()?,
+        Coding::Zstd
     );
+    assert!(original.manifest.chunks.iter().any(|chunk| {
+        chunk
+            .codec
+            .coding()
+            .is_ok_and(|coding| coding == Coding::Raw)
+    }));
     let restored = temp.path().join("restored");
     Archive::open(Cursor::new(&bytes))?.extract(&restored)?;
     assert!(restored.join("dados/vazio").is_dir());
@@ -143,6 +143,7 @@ fn manifest_and_footer_survive_capsule_overwrites() -> io::Result<()> {
 fn canonical_manifest_matches_reference_and_rejects_ambiguous_paths() -> io::Result<()> {
     let manifest = Manifest {
         folder: true,
+        dictionary: None,
         chunks: Vec::new(),
         entries: vec![Entry {
             path: "café".into(),
@@ -181,10 +182,11 @@ fn canonical_manifest_matches_reference_and_rejects_ambiguous_paths() -> io::Res
         assert!(
             Manifest {
                 folder: true,
+                dictionary: None,
                 chunks: vec![],
                 entries
             }
-            .validate(HEADER.len() as u64, true)
+            .validate(HEADER.len() as u64, HEADER[5])
             .is_err()
         );
     }
@@ -311,7 +313,7 @@ fn protection_fixture() -> io::Result<Vec<u8>> {
     }
     let archive = temp.path().join("test.holo");
     pack_path(&root, &archive)?;
-    fs::read(archive)
+    historical_fixture(&fs::read(archive)?, INTERLEAVED_HEADER)
 }
 
 #[test]
@@ -426,26 +428,42 @@ fn sparse_byte_damage_in_each_capsule_exhausts_all_data_groups() -> io::Result<(
     Ok(())
 }
 
-fn contiguous_fixture(original: &[u8]) -> io::Result<Vec<u8>> {
+fn historical_fixture(original: &[u8], header: &[u8; 6]) -> io::Result<Vec<u8>> {
     use crate::pack;
 
     let mut archive = Archive::open(Cursor::new(original))?;
-    let mut old = LEGACY_HEADER.to_vec();
+    let mut old = header.to_vec();
     let (manifest, mut reader) = archive.parts();
-    for id in 0..manifest.chunks.len() {
-        let (payload, _) = reader.recover(id)?.required("test chunk")?;
-        old.extend(pack(&payload)?);
+    let width = if header[5] >= 3 {
+        protection::STRIPE
+    } else {
+        1
+    };
+    for start in (0..manifest.chunks.len()).step_by(width) {
+        let mut frames = Vec::new();
+        for id in start..(start + width).min(manifest.chunks.len()) {
+            let (payload, _) = reader.recover(id)?.required("test chunk")?;
+            frames.push(pack(&payload)?);
+        }
+        protection::write_stripe(&mut old, &frames)?;
     }
     let manifest_offset = old.len() as u64;
     for chunk in &mut archive.manifest.chunks {
-        chunk.payload_hash = None;
+        if header[5] < 3 {
+            chunk.payload_hash = None;
+        }
+        chunk.codec = Codec::Legacy(match chunk.codec.coding()? {
+            Coding::Raw => LegacyCodec::Raw,
+            Coding::Zstd => LegacyCodec::Zstd,
+            _ => panic!("fixture must only contain original codecs"),
+        });
     }
     let canonical = serde_json::to_vec(&archive.manifest).unwrap();
     for segment in canonical.chunks(MAX_INPUT) {
         old.extend(pack(segment)?);
     }
     let mut footer = [0; FOOTER_SIZE];
-    footer[..6].copy_from_slice(LEGACY_HEADER);
+    footer[..6].copy_from_slice(header);
     footer[6..14].copy_from_slice(&manifest_offset.to_le_bytes());
     footer[14..18].copy_from_slice(&(canonical.len() as u32).to_le_bytes());
     footer[18..].copy_from_slice(blake3::hash(&canonical).as_bytes());
@@ -455,7 +473,7 @@ fn contiguous_fixture(original: &[u8]) -> io::Result<Vec<u8>> {
 
 #[test]
 fn opens_and_heals_a_legacy_contiguous_archive() -> io::Result<()> {
-    let old = contiguous_fixture(&protection_fixture()?)?;
+    let old = historical_fixture(&protection_fixture()?, LEGACY_HEADER)?;
     let mut legacy = Archive::open(Cursor::new(&old))?;
     assert_eq!(legacy.verify()?.state(), GroupState::Intact);
     let temp = tempfile::tempdir()?;
@@ -563,7 +581,7 @@ fn measure_recovery_patterns() -> io::Result<()> {
 #[test]
 fn interleaving_can_save_a_burst_that_exhausts_a_contiguous_group() -> io::Result<()> {
     let mut interleaved = protection_fixture()?;
-    let mut contiguous = contiguous_fixture(&interleaved)?;
+    let mut contiguous = historical_fixture(&interleaved, LEGACY_HEADER)?;
     let start = HEADER.len();
     let end = start + 12 * crate::CAPSULE;
     interleaved[start..end].fill(0);
@@ -600,7 +618,7 @@ fn losing_an_entire_metadata_group_reports_which_group_is_missing() -> io::Resul
 #[ignore = "exhaustive burst sweep on the synthetic archive"]
 fn measure_interleaving_bursts() -> io::Result<()> {
     let interleaved = protection_fixture()?;
-    let contiguous = contiguous_fixture(&interleaved)?;
+    let contiguous = historical_fixture(&interleaved, LEGACY_HEADER)?;
     let archive = Archive::open(Cursor::new(&interleaved))?;
     let slots: usize = archive
         .manifest

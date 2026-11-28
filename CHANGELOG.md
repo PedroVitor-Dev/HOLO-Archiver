@@ -2,6 +2,13 @@
 
 As versões abaixo são marcos experimentais registrados no repositório. A especificação 1.0 vai definir o compromisso de compatibilidade estável.
 
+## 0.4.0
+
+- Roteamento por assinatura, amostra de conteúdo, domínio e ganho no quadro protegido.
+- IDs de codec versionados, preditor estatístico e codificação aritmética inteira.
+- Pacotes Zstd .hdict opcionais, cache por BLAKE3 e diagnóstico de dependências na CLI.
+- [Especificação v0.4](docs/format-v0.4.md) e [avaliação do modelo próprio](docs/model-evaluation.md).
+
 ## 0.3.0
 
 - Entrelaçamento das cápsulas de dados e busca local por símbolos deslocados.

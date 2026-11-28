@@ -72,13 +72,12 @@ impl<R: Read + Seek> Archive<R> {
         };
         let first_chunk = report.groups.len();
         let (manifest, mut reader) = self.parts();
-        let mut decompressor = zstd::bulk::Decompressor::new()?;
-        decompressor.window_log_max(16)?;
         for id in 0..manifest.chunks.len() {
             let mut outcome = reader.recover(id)?;
-            let error = outcome.bytes.take().and_then(|bytes| {
-                decode_chunk(&manifest.chunks[id], bytes, &mut decompressor).err()
-            });
+            let error = outcome
+                .bytes
+                .take()
+                .and_then(|bytes| decode_chunk(&manifest.chunks[id], bytes, reader.decoder).err());
             if error.is_some() {
                 outcome.health.state = GroupState::Missing;
             }
@@ -100,9 +99,15 @@ impl<R: Read + Seek> Archive<R> {
             missing_chunks.sort_unstable();
             missing_chunks.dedup();
             let (state, error) = if !missing_chunks.is_empty() {
+                let reason = missing_chunks
+                    .iter()
+                    .find_map(|&id| report.groups[first_chunk + id].error.clone());
                 (
                     GroupState::Missing,
-                    Some("one or more protection groups are missing".into()),
+                    Some(
+                        reason
+                            .unwrap_or_else(|| "one or more protection groups are missing".into()),
+                    ),
                 )
             } else {
                 match reader.decode(file, io::sink()) {
@@ -137,6 +142,7 @@ impl<R: Read + Seek> Archive<R> {
 
     pub fn heal(&mut self, destination: &Path) -> io::Result<()> {
         require_new(destination)?;
+        self.check_dictionary()?;
         let mut staging = tempfile::NamedTempFile::new_in(parent(destination))?;
         staging.write_all(&self.footer[..6])?;
         let interleaved = self.interleaved;
@@ -154,9 +160,16 @@ impl<R: Read + Seek> Archive<R> {
             staging.write_all(&pack(segment)?)?;
         }
         staging.write_all(&pack(&self.footer)?)?;
-        let report = Archive::open(staging.reopen()?)?.verify()?;
+        let report =
+            Archive::open_with_dictionary_dir(staging.reopen()?, self.decoder.directory())?
+                .verify()?;
         if report.state() != GroupState::Intact {
-            return Err(invalid("repaired archive failed full verification"));
+            let error = report
+                .groups
+                .iter()
+                .find_map(|group| group.error.as_deref())
+                .unwrap_or("repaired archive failed full verification");
+            return Err(invalid(error));
         }
         publish_file(staging, destination)
     }

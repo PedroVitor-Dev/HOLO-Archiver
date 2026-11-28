@@ -14,7 +14,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | Comando | Comportamento |
 | --- | --- |
 | `holo --help` | Mostra os comandos disponíveis. |
-| `holo pack ENTRADA SAÍDA.holo` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
+| `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict]` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
 | `holo list ARQUIVO.holo` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. |
 | `holo unpack ARQUIVO.holo SAÍDA` | Restaura o conteúdo completo. Cria uma pasta para um contêiner de pasta ou um arquivo para um contêiner de arquivo único. |
 | `holo extract ARQUIVO.holo ENTRADA SAÍDA` | Extrai um arquivo pelo caminho exato mostrado por `list`, com `/` entre componentes. |
@@ -22,7 +22,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo heal ARQUIVO.holo SAÍDA.holo` | Reconstrói um contêiner em outro caminho e verifica todos os arquivos antes de publicar a cópia. |
 | `holo salvage ARQUIVO.holo PASTA` | Exporta os arquivos completos com hash verificado e imprime as entradas omitidas. Sempre recebe uma pasta de saída. |
 
-Todos os comandos de gravação exigem um destino novo e um diretório pai existente. Arquivos de origem e contêineres passados para reparo são preservados. O `pack` informa bytes originais, bytes únicos após deduplicação, bytes armazenados antes da proteção e tamanho final do contêiner. Use este último para comparar com outros arquivadores.
+Todos os comandos de gravação exigem um destino novo e um diretório pai existente. Arquivos de origem e contêineres passados para reparo são preservados. O `pack` informa bytes originais, bytes únicos após deduplicação, bytes armazenados antes da proteção e tamanho final do contêiner. Use este último para comparar com outros arquivadores. A segunda linha informa os codecs escolhidos e os atalhos do roteador. Se houver um pacote externo, inclua seu tamanho quando o destinatário precisar recebê-lo.
 
 ## Compactar e extrair
 
@@ -60,12 +60,29 @@ holo salvage arquivo-danificado.holo Arquivos.resgatados
 
 O resgate pode devolver código 0 mesmo com arquivos omitidos. Confira a contagem final e as linhas que começam com `missing`. Para automações, trate a saída textual como experimental.
 
+## Dicionários .hdict
+
+Por padrão, `pack` produz um arquivo autocontido. Para experimentar um dicionário bruto ou treinado do Zstd, empacote seus bytes em um `.hdict` com a licença, a procedência e um domínio de conteúdo. O comando abaixo usa os domínios `general`, `text`, `code`, `log`, `tabular` ou `binary`.
+
+```powershell
+holo dict create corpus.dict corpus.hdict log CC0-1.0 "corpus de exemplo"
+holo dict inspect corpus.hdict
+holo pack Documentos exemplo.holo --dict corpus.hdict
+holo dict import corpus.hdict Cache
+holo list exemplo.holo --dict-dir Cache
+holo verify exemplo.holo --dict-dir Cache
+holo unpack exemplo.holo Documentos.recuperados --dict-dir Cache
+```
+
+A opção `--dict` habilita a tentativa. O `.holo` só recebe a dependência se o dicionário trouxer ganho suficiente. Se o resumo mostrar `Required dictionary`, compartilhe também o `.hdict`. A importação grava no cache com o nome derivado do BLAKE3. O `list` mostra a dependência mesmo se ela estiver ausente, e o `verify` indica os arquivos que dependem dela. A opção `--dict-dir CACHE` pode ser usada no final de `list`, `verify`, `heal`, `salvage`, `unpack` ou `extract`. [Especificação do pacote](format-v0.4.md#pacote-hdict-v1)
+
 ## Compatibilidade e limites
 
 | Formato | Escrita por `pack` | Leitura |
 | --- | --- | --- |
-| v0.3 | Sim | Todos os comandos de leitura e recuperação. |
+| v0.4 | Sim | Todos os comandos de leitura e recuperação. |
+| v0.3 | — | Todos os comandos de leitura e recuperação. |
 | v0.2 | — | Todos os comandos de leitura e recuperação. O reparo mantém o formato de origem. |
 | v0.1 | — | `unpack` para arquivos únicos experimentais. |
 
-O formato atual preserva nomes portáveis, diretórios vazios e bytes de arquivos comuns. Os limites de nomes, tamanho do manifesto, tipos de entrada e ressincronização estão em [v0.2](format-v0.2.md) e [v0.3](format-v0.3.md).
+O formato atual preserva nomes portáveis, diretórios vazios e bytes de arquivos comuns. Os limites de nomes, tamanho do manifesto, tipos de entrada e ressincronização estão em [v0.2](format-v0.2.md), [v0.3](format-v0.3.md) e [v0.4](format-v0.4.md).

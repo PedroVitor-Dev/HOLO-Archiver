@@ -66,13 +66,15 @@ Resultados, sobrecarga, limites e reprodução estão na [especificação HOLO 0
 
 ## 4. Interface de codecs, roteamento e dicionários
 
-- Definir interface por bloco para armazenamento direto, Zstd, Zstd com dicionário tradicional e codec de predição. Identificar versão e requisitos do decodificador em cada referência. Reservar IDs numéricos e definir tratamento de codecs desconhecidos.
-- Implementar roteamento conservador por assinatura, extensão, amostra de entropia e ganho observado. Limitar custo da sondagem, registrar decisões e testar formatos já comprimidos, mídia, binários, código, logs e dados tabulares.
-- Separar preditor e codificador entrópico. Prototipar range coder como baseline para o fluxo autoregressivo e medir rANS incluindo custo de reversão ou armazenamento de distribuições. Fixar normalização, ordem de símbolos, colocação de blocos e comportamento para fluxos truncados por meio de vetores de referência.
-- Definir .hdict como pacote de dados declarativo com versão, domínio, arquitetura, parâmetros, licença, origem, limites e digest BLAKE3 completo. Validar dimensões, tamanhos e compatibilidade antes de alocar. Resolver por digest com cache e importação local.
-- Decidir, por perfil de portabilidade, entre incorporar o modelo e distribuir o modelo junto ao arquivo. Explicar dependências no list/verify e expor o identificador exato de qualquer modelo ausente.
+- [x] Definir interface por bloco para armazenamento direto, Zstd, Zstd com dicionário tradicional e codec de predição. Identificar versão e requisitos do decodificador em cada referência. Reservar IDs numéricos e definir tratamento de codecs desconhecidos.
+- [x] Implementar roteamento conservador por assinatura, extensão, amostra de entropia e ganho observado. Limitar custo da sondagem, registrar decisões e testar formatos já comprimidos, mídia, binários, código, logs e dados tabulares.
+- [x] Separar preditor e codificador entrópico. Prototipar range coder como baseline para o fluxo autoregressivo e medir rANS incluindo custo de reversão ou armazenamento de distribuições. Fixar normalização, ordem de símbolos, colocação de blocos e comportamento para fluxos truncados por meio de vetores de referência.
+- [x] Definir .hdict como pacote de dados declarativo com versão, domínio, arquitetura, parâmetros, licença, origem, limites e digest BLAKE3 completo. Validar dimensões, tamanhos e compatibilidade antes de alocar. Resolver por digest com cache e importação local.
+- [x] Gravar arquivos autocontidos por padrão e distribuir o dicionário externo junto ao contêiner quando o usuário o habilitar e o roteador o selecionar. Explicar dependências no list/verify e expor o identificador exato de qualquer modelo ausente.
 
 **Aceite.** O roteador mantém a restauração bit a bit, aplica fallback por ganho líquido e usa o codec gravado durante a leitura. Um dicionário ausente ou incompatível produz diagnóstico acionável.
+
+A [especificação v0.4](format-v0.4.md) documenta os codecs e o cache. A [avaliação do modelo próprio](model-evaluation.md) registra o benchmark aritmético/rANS e o plano de treino e validação da Etapa 5.
 
 ## 5. Compressão neural determinística
 

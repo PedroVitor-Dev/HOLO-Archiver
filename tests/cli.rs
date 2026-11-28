@@ -80,3 +80,142 @@ fn cli_verifies_heals_and_salvages_with_clear_exit_status() -> io::Result<()> {
     assert!(!temp.path().join("out/input.txt").exists());
     Ok(())
 }
+
+#[test]
+fn cli_resolves_dictionary_dependencies_by_digest() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path();
+    fs::create_dir(root.join("input"))?;
+    let mut state = 0xd135_79ab_u32;
+    let data: Vec<_> = (0..20_000)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            state as u8
+        })
+        .collect();
+    fs::write(root.join("raw.dict"), &data)?;
+    fs::write(root.join("input/related.bin"), &data)?;
+    fs::write(root.join("input/plain.txt"), b"without dictionary")?;
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_holo"))
+            .args(args)
+            .current_dir(root)
+            .output()
+            .unwrap()
+    };
+    let success = |args: &[&str]| {
+        let result = run(args);
+        assert!(
+            result.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        String::from_utf8(result.stdout).unwrap()
+    };
+    let create = success(&[
+        "dict",
+        "create",
+        "raw.dict",
+        "test.hdict",
+        "binary",
+        "CC0-1.0",
+        "synthetic",
+    ]);
+    let digest = create
+        .lines()
+        .next()
+        .unwrap()
+        .strip_prefix("BLAKE3: ")
+        .unwrap();
+    assert!(success(&["dict", "inspect", "test.hdict"]).contains(digest));
+    success(&["pack", "input", "baseline.holo"]);
+    let pack = success(&["pack", "input", "dictionary.holo", "--dict", "test.hdict"]);
+    assert!(pack.contains(digest));
+    assert!(
+        fs::metadata(root.join("dictionary.holo"))?.len()
+            < fs::metadata(root.join("baseline.holo"))?.len()
+    );
+    assert!(success(&["list", "dictionary.holo"]).contains(digest));
+    success(&["extract", "dictionary.holo", "plain.txt", "ordinary.txt"]);
+    assert_eq!(fs::read(root.join("ordinary.txt"))?, b"without dictionary");
+
+    let missing = run(&["verify", "dictionary.holo"]);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&missing.stdout).contains(digest));
+    let missing = run(&["extract", "dictionary.holo", "related.bin", "missing.bin"]);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&missing.stderr).contains(digest));
+    assert!(!root.join("missing.bin").exists());
+
+    success(&["dict", "import", "test.hdict", "cache"]);
+    assert!(
+        success(&["verify", "dictionary.holo", "--dict-dir", "cache"]).contains("archive\tIntact")
+    );
+    success(&[
+        "unpack",
+        "dictionary.holo",
+        "restored",
+        "--dict-dir",
+        "cache",
+    ]);
+    assert_eq!(fs::read(root.join("restored/related.bin"))?, data);
+    success(&[
+        "heal",
+        "dictionary.holo",
+        "healed.holo",
+        "--dict-dir",
+        "cache",
+    ]);
+    assert_eq!(
+        fs::read(root.join("healed.holo"))?,
+        fs::read(root.join("dictionary.holo"))?
+    );
+    Ok(())
+}
+
+#[test]
+fn cli_round_trips_a_selected_arithmetic_block() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path();
+    let mut state = 0x1b56_c4e9_u32;
+    let mut byte = 0_u8;
+    let data: Vec<_> = (0..65_536)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            let value = state as u8;
+            byte = if value < 106 {
+                byte + 1
+            } else if value < 212 {
+                byte + 3
+            } else {
+                value % 28
+            };
+            byte %= 28;
+            byte + b'A'
+        })
+        .collect();
+    fs::write(root.join("correlated.txt"), &data)?;
+    let run = |args: &[&str]| {
+        let result = Command::new(env!("CARGO_BIN_EXE_holo"))
+            .args(args)
+            .current_dir(root)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        String::from_utf8(result.stdout).unwrap()
+    };
+    let pack = run(&["pack", "correlated.txt", "correlated.holo"]);
+    let counts = pack.split_once("arithmetic=").unwrap().1;
+    assert!(!counts.starts_with("0/"), "{pack}");
+    run(&["unpack", "correlated.holo", "restored.txt"]);
+    assert_eq!(fs::read(root.join("restored.txt"))?, data);
+    Ok(())
+}

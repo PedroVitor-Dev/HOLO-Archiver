@@ -8,6 +8,7 @@ O roadmap registra o que queremos entregar. Esta página explica as decisões qu
 | ADR-002 | Deduplicação por conteúdo e extração seletiva | Aceita para o formato experimental | `2bdedf8` |
 | ADR-003 | Reparar em cópia e separar resgate de recuperação integral | Aceita | `66d94f7` |
 | ADR-004 | Medir compactação pelo tamanho final e preservar lossless por padrão | Aceita como diretriz | [Roadmap](roadmap.md#metas-de-produto-e-comparação) |
+| ADR-005 | Preditor aritmético e dicionário externo opt-in na v0.4 | Aceita para o formato experimental | [Avaliação do modelo](model-evaluation.md) |
 
 ## ADR-001 · Núcleo Rust e execução offline
 
@@ -24,6 +25,10 @@ O reparo reconstrói um novo contêiner e verifica o conteúdo integral. Quando 
 ## ADR-004 · Tamanho final e lossless por padrão
 
 O arquivo restaurado deve corresponder aos bytes originais no modo padrão. A meta inicial de 25% abaixo do tamanho do RAR se aplica ao corpus de texto, código e logs descrito no roadmap. A comparação inclui metadados, proteção e os componentes necessários à leitura offline. Um modo perceptual futuro exigirá escolha explícita. Revise a meta e os perfis após publicar a linha de base do corpus representativo, com versão, preset e método de medição. [Metas de produto](roadmap.md#metas-de-produto-e-comparação)
+
+## ADR-005 · Preditores e dicionários
+
+A v0.4 usa codificação aritmética inteira para consumir a distribuição na mesma ordem em que ela é produzida. O experimento rANS obteve tamanhos equivalentes nas quatro amostras e usou até 1 MiB adicional para guardar as frequências. O empacotador padrão produz arquivos autocontidos. O dicionário externo exige opção explícita e a dependência só entra quando há redução suficiente no contêiner. Revise a decisão com um corpus real, perfis de tamanho e velocidade e medições da sobrecarga de modelos. [Avaliação do modelo](model-evaluation.md)
 
 ## Como registrar uma revisão
 

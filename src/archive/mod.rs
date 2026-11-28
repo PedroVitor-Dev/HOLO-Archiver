@@ -1,3 +1,4 @@
+mod codec;
 mod manifest;
 mod protection;
 mod recovery;
@@ -7,16 +8,19 @@ use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use manifest::{ArchivedFile, Chunk, Codec, MAX_MANIFEST, Manifest};
+use codec::BlockDecoder;
+use manifest::{ArchivedFile, Chunk, MAX_MANIFEST, Manifest};
 use protection::{DRIFT, Outcome, chunk_positions, contiguous, recover};
 
 use crate::{MAX_INPUT, protected_len};
 
+pub use codec::{Dictionary, Domain, RoutingStats};
 pub use protection::{GroupHealth, GroupState};
 pub use recovery::{FileHealth, NamedGroup, SalvageReport, Verification};
-pub use writer::{PackStats, pack_path};
+pub use writer::{PackStats, pack_path, pack_path_with_dictionary};
 
-pub const HEADER: &[u8; 6] = b"HOLO\x00\x03";
+pub const HEADER: &[u8; 6] = b"HOLO\x00\x04";
+const INTERLEAVED_HEADER: &[u8; 6] = b"HOLO\x00\x03";
 const LEGACY_HEADER: &[u8; 6] = b"HOLO\x00\x02";
 const CHUNK_MIN: usize = 4 * 1024;
 const CHUNK_AVG: usize = 16 * 1024;
@@ -32,6 +36,7 @@ pub struct Archive<R> {
     manifest: Manifest,
     canonical: Vec<u8>,
     footer: Vec<u8>,
+    decoder: BlockDecoder,
 }
 
 pub struct EntryInfo<'a> {
@@ -40,13 +45,20 @@ pub struct EntryInfo<'a> {
 }
 
 impl<R: Read + Seek> Archive<R> {
-    pub fn open(mut source: R) -> io::Result<Self> {
+    pub fn open(source: R) -> io::Result<Self> {
+        Self::open_with_dictionary_dir(source, None)
+    }
+
+    pub fn open_with_dictionary_dir(mut source: R, directory: Option<&Path>) -> io::Result<Self> {
         let end = source.seek(SeekFrom::End(0))?;
         let footer_guess = end
             .checked_sub(protected_len(FOOTER_SIZE) as u64)
             .ok_or_else(|| invalid("archive is missing its footer"))?;
         let expected_footer = |bytes: &[u8]| {
-            if !bytes.starts_with(HEADER) && !bytes.starts_with(LEGACY_HEADER) {
+            if !bytes.starts_with(HEADER)
+                && !bytes.starts_with(INTERLEAVED_HEADER)
+                && !bytes.starts_with(LEGACY_HEADER)
+            {
                 return false;
             }
             let offset = u64::from_le_bytes(bytes[6..14].try_into().unwrap());
@@ -71,7 +83,7 @@ impl<R: Read + Seek> Archive<R> {
         if manifest_offset + manifest_span(manifest_size) != footer_guess {
             footer_health.state = GroupState::Recovered;
         }
-        let interleaved = footer.starts_with(HEADER);
+        let interleaved = footer[5] >= 3;
 
         let mut header = [0; HEADER.len()];
         source.rewind()?;
@@ -110,10 +122,11 @@ impl<R: Read + Seek> Archive<R> {
         }
         let manifest: Manifest =
             serde_json::from_slice(&canonical).map_err(|error| invalid(error.to_string()))?;
-        manifest.validate(manifest_offset, interleaved)?;
+        manifest.validate(manifest_offset, footer[5])?;
         if serde_json::to_vec(&manifest).map_err(io::Error::other)? != canonical {
             return Err(invalid("manifest is not canonical"));
         }
+        let decoder = BlockDecoder::new(manifest.dictionary.as_deref(), directory)?;
         Ok(Self {
             source,
             end,
@@ -123,7 +136,16 @@ impl<R: Read + Seek> Archive<R> {
             manifest,
             canonical,
             footer,
+            decoder,
         })
+    }
+
+    pub fn dictionary_digest(&self) -> Option<&str> {
+        self.manifest.dictionary.as_deref()
+    }
+
+    pub fn check_dictionary(&mut self) -> io::Result<()> {
+        self.decoder.require_dictionary()
     }
 
     pub fn entries(&self) -> impl Iterator<Item = EntryInfo<'_>> {
@@ -174,6 +196,7 @@ impl<R: Read + Seek> Archive<R> {
                 end: self.end,
                 interleaved: self.interleaved,
                 chunks: &self.manifest.chunks,
+                decoder: &mut self.decoder,
             },
         )
     }
@@ -201,6 +224,7 @@ struct ChunkReader<'a, R> {
     end: u64,
     interleaved: bool,
     chunks: &'a [Chunk],
+    decoder: &'a mut BlockDecoder,
 }
 
 impl<R: Read + Seek> ChunkReader<'_, R> {
@@ -222,11 +246,9 @@ impl<R: Read + Seek> ChunkReader<'_, R> {
 
     fn decode(&mut self, file: &ArchivedFile, mut output: impl Write) -> io::Result<()> {
         let mut digest = blake3::Hasher::new();
-        let mut decompressor = zstd::bulk::Decompressor::new()?;
-        decompressor.window_log_max(16)?;
         for &id in &file.chunks {
             let (payload, _) = self.recover(id)?.required(&format!("chunk:{id}"))?;
-            let data = decode_chunk(&self.chunks[id], payload, &mut decompressor)?;
+            let data = decode_chunk(&self.chunks[id], payload, self.decoder)?;
             digest.update(&data);
             output.write_all(&data)?;
         }
@@ -240,14 +262,9 @@ impl<R: Read + Seek> ChunkReader<'_, R> {
 fn decode_chunk(
     chunk: &Chunk,
     payload: Vec<u8>,
-    decompressor: &mut zstd::bulk::Decompressor<'_>,
+    decoder: &mut BlockDecoder,
 ) -> io::Result<Vec<u8>> {
-    let data = match chunk.codec {
-        Codec::Raw => payload,
-        Codec::Zstd => decompressor
-            .decompress(&payload, chunk.size)
-            .map_err(|error| invalid(error.to_string()))?,
-    };
+    let data = decoder.decode(chunk.codec.coding()?, payload, chunk.size)?;
     if data.len() != chunk.size || blake3::hash(&data).to_hex().as_str() != chunk.hash {
         return Err(invalid("decoded chunk does not match its manifest digest"));
     }
