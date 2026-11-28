@@ -124,7 +124,7 @@ A primeira entrega adicionou leitura por deslocamento com um buffer definido pel
 
 ## 8. Qualidade, desempenho e compatibilidade
 
-**Validação local concluída.** A suíte inclui mutações determinísticas e leitura concorrente. O benchmark fixou uma referência de p50 e p95, mediu RSS para 10 GiB altamente deduplicáveis e comparou geometrias RaptorQ em simulação. O inventário de componentes tem checagem no workflow. A homologação da matriz ampliada depende da execução nativa no GitHub. [Resultados e exceções](stage-8-quality.md)
+**Etapa 8 homologada.** A matriz nativa e o workflow do Studio passaram no GitHub. A suíte inclui mutações determinísticas e leitura concorrente. O benchmark fixou uma referência de p50 e p95, mediu RSS para 10 GiB altamente deduplicáveis e comparou geometrias RaptorQ em simulação. O inventário de componentes tem checagem no workflow. [Resultados e exceções](stage-8-quality.md)
 
 - Montar CI para Rust em Windows x64, Linux x64 e macOS ARM64. Executar formatação, lint, testes, fixtures cruzadas, cenários de falha e builds release. Definir versões mínimas suportadas após testar nessas plataformas.
 - Adicionar fuzzing para cápsulas, manifesto, .hdict, codecs, caminhos e entradas da GUI vindas do núcleo. Estabelecer limites de bytes de saída, entradas, profundidade, metadados, símbolos e memória. Exercitar arquivos de expansão extrema, acesso concorrente, cancelamento e diretórios com links.

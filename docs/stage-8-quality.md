@@ -4,7 +4,7 @@
 
 A matriz de CI executa formatação, Clippy, build release, testes de recuperação e leitura cruzada entre Windows x64, Linux x64 e macOS ARM64. Cada plataforma confirma o target nativo. As novas verificações executam 352 mutações determinísticas em arquivos, cápsulas, manifestos, dicionários e blocos Zstd, além de testar expansão limitada, profundidade de caminhos e leituras concorrentes. A suíte também cobre cancelamento de leitura e links em Unix. O smoke do Studio valida cancelamento com remoção de temporários e reparo pelo fluxo offline.
 
-O conjunto de mutações roda na suíte regular. Fuzzing contínuo guiado por cobertura, incluindo a ponte do Studio, permanece fora desta medição. A matriz ampliada ainda precisa rodar no GitHub após a publicação do commit. A versão mínima de cada sistema continua em avaliação.
+O conjunto de mutações roda na suíte regular. Fuzzing contínuo guiado por cobertura, incluindo a ponte do Studio, permanece fora desta medição. A matriz ampliada passou em Windows x64, Linux x64 e macOS ARM64 no commit 647ebb6. O teste do Studio no Windows também passou. [Matriz Rust](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/runs/46191624394) · [Studio Windows](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/runs/46191624418). A versão mínima de cada sistema continua em avaliação.
 
 ## Medições de referência
 
