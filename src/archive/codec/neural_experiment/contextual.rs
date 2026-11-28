@@ -86,6 +86,52 @@ fn stage5_frozen_integer_model_matches_reference_stream() -> io::Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore = "measure Stage 5 fixture startup and reuse in release mode"]
+fn stage5_model_startup_benchmark() -> io::Result<()> {
+    use std::time::Instant;
+
+    let samples = corpus::material()?;
+    corpus::verify_manifest(&samples)?;
+    let original = &sample(&samples, Split::Test, "logs")[..8192];
+    let weights_path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("benchmarks/stage5/v1/neural-weights.bin");
+    let warm = Lookup::compile(&restore_weights(GOLDEN_WEIGHTS)?);
+
+    for mode in ["embedded-init", "external-init", "reused"] {
+        let mut timings = Vec::with_capacity(101);
+        for _ in 0..101 {
+            let start = Instant::now();
+            let initialized;
+            let lookup = match mode {
+                "embedded-init" => {
+                    initialized = Lookup::compile(&restore_weights(GOLDEN_WEIGHTS)?);
+                    &initialized
+                }
+                "external-init" => {
+                    initialized = Lookup::compile(&restore_weights(&fs::read(&weights_path)?)?);
+                    &initialized
+                }
+                _ => &warm,
+            };
+            let decoded = arithmetic::decode(GOLDEN_FLOW, original.len(), Frozen::new(lookup))?;
+            timings.push(start.elapsed());
+            assert_eq!(decoded, original);
+        }
+        timings.sort_unstable();
+        println!("{mode}: p50={:?} p95={:?}", timings[50], timings[95]);
+    }
+    println!(
+        "input={} payload={} weights={} lookup={} model_inline={}",
+        original.len(),
+        GOLDEN_FLOW.len(),
+        GOLDEN_WEIGHTS.len(),
+        warm.0.capacity(),
+        std::mem::size_of::<Neural>()
+    );
+    Ok(())
+}
+
 fn byte_class(byte: usize) -> usize {
     match byte {
         48..=57 => 0,
@@ -103,17 +149,22 @@ struct Contextual {
 }
 
 impl Contextual {
-    fn train(input: &[u8]) -> Self {
+    fn train(input: &[u8], recurrent: bool) -> Self {
         let mut counts = vec![vec![[0_u32; 2]; PREVIOUS * PREFIX]; CLASSES];
         let mut totals = [0; CLASSES];
         let mut context = Context::fresh();
+        let mut history = DecayingContext::default();
         for &byte in input {
             for shift in (0..8).rev() {
-                let class = byte_class(context.earlier);
+                let class = if recurrent {
+                    history.bucket()
+                } else {
+                    byte_class(context.earlier)
+                };
                 let bit = byte & (1 << shift) != 0;
                 counts[class][context.index()][usize::from(bit)] += 1;
                 totals[class] += 1;
-                context.update(bit);
+                Recurrent::advance(&mut context, &mut history, bit);
             }
         }
         let overall = train(&count_bits(input));
@@ -140,6 +191,56 @@ impl Contextual {
 impl Frequency for Contextual {
     fn one(&self, context: &Context) -> u16 {
         self.experts[byte_class(context.earlier)].one(context)
+    }
+}
+
+// Keep a decaying count of recent structural bytes. Quantize the state to
+// six buckets so the recurrent and two-byte models use the same expert budget.
+#[derive(Default)]
+struct DecayingContext(u16);
+
+impl DecayingContext {
+    fn observe(&mut self, byte: usize) {
+        let structural = u16::from(matches!(byte_class(byte), 2 | 3));
+        self.0 = (7 * self.0 + structural * 256) / 8;
+    }
+
+    fn bucket(&self) -> usize {
+        usize::from(self.0) * CLASSES / 256
+    }
+}
+
+struct Recurrent<'a> {
+    model: &'a Contextual,
+    context: Context,
+    history: DecayingContext,
+}
+
+impl<'a> Recurrent<'a> {
+    fn new(model: &'a Contextual) -> Self {
+        Self {
+            model,
+            context: Context::fresh(),
+            history: DecayingContext::default(),
+        }
+    }
+
+    fn advance(context: &mut Context, history: &mut DecayingContext, bit: bool) {
+        context.update(bit);
+        if context.prefix == 1 {
+            history.observe(context.previous);
+        }
+    }
+}
+
+impl Predictor for Recurrent<'_> {
+    fn counts(&self) -> [u16; 2] {
+        let one = self.model.experts[self.history.bucket()].one(&self.context);
+        [256 - one, one]
+    }
+
+    fn observe(&mut self, bit: bool) {
+        Self::advance(&mut self.context, &mut self.history, bit);
     }
 }
 
@@ -183,7 +284,8 @@ fn stage5_contextual_model_benchmarks() -> io::Result<()> {
         let training = sample(&samples, Split::Train, domain);
         let baseline = train(&count_bits(training));
         let cached = Lookup::compile(&baseline);
-        let contextual = Contextual::train(training);
+        let contextual = Contextual::train(training, false);
+        let recurrent = Contextual::train(training, true);
         println!(
             "{domain}: v1 weights {WEIGHTS} B, contextual weights {} B and {} B expanded",
             contextual.weights,
@@ -212,6 +314,14 @@ fn stage5_contextual_model_benchmarks() -> io::Result<()> {
                 &*encode,
                 &*decode,
                 contextual.weights,
+            )?;
+            let (encode, decode) = arithmetic_pair(|| Recurrent::new(&recurrent));
+            measure(
+                "recurrent INT8",
+                data,
+                &*encode,
+                &*decode,
+                recurrent.weights,
             )?;
             let (encode, decode) = arithmetic_pair(|| Mixed::new(&contextual));
             measure(

@@ -46,7 +46,7 @@ O contexto reduziu o payload neural em 16,5% nos logs retidos e em 18,3% no JSON
 
 ## Compatibilidade e reprodução
 
-O vetor de pesos congelados compara saída aritmética direta e cache, e exige restauração byte a byte. O workflow compila em Windows x64, Linux x64 e macOS ARM64, exporta um .holo em cada plataforma e exige que as três leiam, verifiquem e restaurem os três contêineres. O layout de troca e o vetor foram executados localmente no Windows. A primeira execução nativa cruzada depende da publicação dos commits. [Workflow](../.github/workflows/stage5-compatibility.yml) · [Runners do GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+O vetor de pesos congelados compara saída aritmética direta e cache, e exige restauração byte a byte. O workflow compila em Windows x64, Linux x64 e macOS ARM64, exporta um .holo em cada plataforma e exige que as três leiam, verifiquem e restaurem os três contêineres. O fluxo de referência e a leitura cruzada nativa passaram no commit 89284dc. [Execução da matriz](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/runs/46167934300). [Workflow](../.github/workflows/stage5-compatibility.yml) · [Runners do GitHub](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 
 ```powershell
 cargo test --release --locked stage5_corpus_matches_frozen_manifest_and_splits
@@ -57,4 +57,31 @@ $env:HOLO_BENCH_7ZIP = 'C:/caminho/7za.exe'
 cargo test --release --locked stage5_archive_benchmarks -- --ignored --nocapture
 ```
 
-A Etapa 5 permanece aberta para concluir a matriz nativa, testar modelos com maior contexto e medir picos do processo, modelos frios e conjuntos de produção redistribuíveis. As amostras ampliadas confirmaram a decisão de manter o neural experimental.
+## Medições de fechamento
+
+No Windows x64, o benchmark restaurou e conferiu 8.192 bytes a partir do fluxo aritmético congelado de 2.516 bytes. Foram 101 repetições por modo, com tempos em milissegundos.
+
+| Modo | p50 | p95 |
+| --- | ---: | ---: |
+| Pesos incorporados, reconstruindo a LUT | 1,112 | 1,495 |
+| Pesos externos, relendo o arquivo e reconstruindo a LUT | 1,277 | 1,629 |
+| LUT preparada e reutilizada | 0,652 | 0,840 |
+
+O ensaio externo usa o cache de arquivos normal do Windows. Os pesos ocupam 4.616 B, o modelo restaurado ocupa 4.616 B em memória e a LUT ocupa 65.792 B de alocação. O pico observado do processo foi de 18.636.800 B e inclui o executável de testes e o corpus carregado. A medição da LUT reutilizada vale para ambas as origens dos pesos.
+
+A variante recorrente de bancada roteia seis especialistas INT8 com um estado inteiro que acumula e decai a frequência de bytes estruturais. Os especialistas foram treinados na divisão de treino, e os fluxos foram restaurados byte a byte na validação, no teste retido e nos dados fora de domínio. A tabela traz payload e p50 de codificação e decodificação dos testes retidos, sem FEC.
+
+| Teste | Modo | Payload | Pesos | Encode / decode p50 |
+| --- | --- | ---: | ---: | ---: |
+| Logs | Zstd 3 | 68.598 B | 0 B | 0,80 / 0,30 ms |
+| Logs | Contextual INT8 | 107.494 B | 27.696 B | 38,61 / 39,80 ms |
+| Logs | Recorrente INT8 | 117.618 B | 13.848 B | 38,04 / 37,80 ms |
+| JSONL | Zstd 3 | 55.283 B | 0 B | 0,90 / 0,42 ms |
+| JSONL | Contextual INT8 | 107.637 B | 27.696 B | 40,04 / 41,47 ms |
+| JSONL | Recorrente INT8 | 98.250 B | 23.080 B | 37,40 / 39,25 ms |
+
+O estado recorrente reduziu o payload contextual do JSONL em 8,7% e aumentou o dos logs em 9,4%. Fora de domínio, aumentou o payload contextual em ambos. O Zstd 3 produziu payloads menores nas seis amostras da rodada. O perfil automático fica com os codecs atuais. RWKV, SSM e a ampliação com dados de produção redistribuíveis ficam registradas como pesquisa para uma futura seleção de codec neural.
+
+```powershell
+cargo test --release --locked stage5_model_startup_benchmark -- --ignored --nocapture
+```

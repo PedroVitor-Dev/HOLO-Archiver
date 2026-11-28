@@ -86,13 +86,15 @@ A [especificação v0.4](format-v0.4.md) documenta os codecs e o cache. A [avali
 
 **Aceite.** Artefatos gerados e lidos em Windows x64, Linux x64 e macOS ARM64 recuperam os hashes de referência. O corpus publicado mostra onde o neural oferece ganho e qual custo introduz. Inferência ocorre offline.
 
-**Em andamento.** A primeira rodada treinou um modelo INT8 de bytes, verificou equivalência entre inferência direta e cache, mediu o híbrido LZ + rede e comparou arquivos completos com RAR. O candidato fica na bancada enquanto o resultado em tamanho e tempo favorecer codecs atuais. A segunda rodada validou proteção compartilhada em disco, comparou Zstd 3 e 6 em arquivos completos e mediu paralelismo e viés online. O formato experimental v0.5 adotou grupos de 256 KiB após a validação com oito grupos. O preditor neural e o paralelismo de codecs seguem na bancada. [Especificação v0.5](format-v0.5.md) [Primeira rodada](model-evaluation.md#etapa-5--primeiro-treino-e-medições) · [Segunda rodada](stage-5-experiments.md)
+A primeira rodada treinou um modelo INT8 de bytes, verificou equivalência entre inferência direta e cache, mediu o híbrido LZ + rede e comparou arquivos completos com RAR. O candidato fica na bancada enquanto o resultado em tamanho e tempo favorecer codecs atuais. A segunda rodada validou proteção compartilhada em disco, comparou Zstd 3 e 6 em arquivos completos e mediu paralelismo e viés online. O formato experimental v0.5 adotou grupos de 256 KiB após a validação com oito grupos. O preditor neural e o paralelismo de codecs seguem na bancada. [Especificação v0.5](format-v0.5.md) [Primeira rodada](model-evaluation.md#etapa-5--primeiro-treino-e-medições) · [Segunda rodada](stage-5-experiments.md)
 
-O corpus v1 congelou 33 amostras, incluindo código real e conjuntos controlados. A terceira rodada mediu HOLO, RAR, 7-Zip, Zstd e um candidato INT8 contextual. O candidato ficou experimental. A matriz nativa de leitura cruzada está configurada para rodar no GitHub após o push. [Corpus e resultados](stage-5-corpus-results.md)
+O corpus v1 congelou 33 amostras, incluindo código real e conjuntos controlados. A terceira rodada mediu HOLO, RAR, 7-Zip, Zstd e um candidato INT8 contextual. O candidato ficou experimental. A matriz nativa de leitura cruzada passou em Windows x64, Linux x64 e macOS ARM64. [Corpus e resultados](stage-5-corpus-results.md)
 
 A v0.5.1 adicionou um perfil estruturado opt-in para registros regulares. A transformação colunar venceu o Zstd 19 nos três conjuntos estruturados sintéticos e reduziu o contêiner misto em 18,4%. O seletor atual é determinístico. A ativação por padrão depende de amostras reais mais variadas. [Formato e benchmark](structured-compression.md)
 
 A v0.5.2 trata mudança de esquema em janelas. A medição separou o modo sólido do nível máximo do RAR e mostrou ganho pequeno no corpus misto e ganho expressivo em versões quase idênticas. Os superblocos e os símbolos de 2 KiB continuam em avaliação. [Resultados](schema-drift-and-solid.md)
+
+**Etapa 5 concluída.** O corpus e a matriz passam no critério de aceite. A última rodada mediu carregamento e reutilização dos pesos e testou um estado recorrente inteiro. A seleção de um codec neural de produção fica para uma rodada futura de pesquisa, com RWKV, SSM e um conjunto de produção redistribuível. [Medições de fechamento](stage-5-corpus-results.md#medições-de-fechamento)
 
 ## 6. Exploração virtual e busca semântica
 
