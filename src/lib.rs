@@ -1,3 +1,5 @@
+pub mod archive;
+
 use std::collections::HashSet;
 use std::io::{self, ErrorKind};
 
@@ -11,6 +13,11 @@ const PACKET_START: usize = DIGEST_START + 32;
 const CHECKSUM_START: usize = PACKET_START + 4 + SYMBOL;
 const CAPSULE: usize = CHECKSUM_START + 32;
 pub const MAX_ARCHIVE: usize = CAPSULE * (MAX_INPUT / SYMBOL + repair_count(MAX_INPUT / SYMBOL));
+
+pub(crate) const fn protected_len(payload_len: usize) -> usize {
+    let count = (if payload_len == 0 { 1 } else { payload_len }).div_ceil(SYMBOL);
+    CAPSULE * (count + repair_count(count))
+}
 
 const fn repair_count(source_count: usize) -> usize {
     source_count.div_ceil(3) + 4

@@ -1,0 +1,182 @@
+use std::collections::{HashMap, HashSet};
+use std::io;
+
+use caseless::Caseless;
+use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
+
+use super::{CHUNK_MAX, HEADER, invalid, protected_len};
+
+pub(super) const MAX_ENTRIES: usize = 50_000;
+pub(super) const MAX_CHUNKS: usize = 50_000;
+pub(super) const MAX_REFS: usize = 500_000;
+pub(super) const MAX_MANIFEST: usize = 16 * 1024 * 1024;
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Manifest {
+    pub folder: bool,
+    pub chunks: Vec<Chunk>,
+    pub entries: Vec<Entry>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Chunk {
+    pub offset: u64,
+    pub stored: usize,
+    pub size: usize,
+    pub codec: Codec,
+    pub hash: String,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Codec {
+    Raw,
+    Zstd,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Entry {
+    pub path: String,
+    pub file: Option<ArchivedFile>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ArchivedFile {
+    pub size: u64,
+    pub hash: String,
+    pub chunks: Vec<usize>,
+}
+
+pub(super) fn check_path(path: &str) -> io::Result<String> {
+    let mut count = 0;
+    if path.len() > 1024 {
+        return Err(invalid("archive path exceeds 1024 UTF-8 bytes"));
+    }
+    for name in path.split('/') {
+        count += 1;
+        let stem = name.split('.').next().unwrap().trim_end_matches(' ');
+        let device = stem.to_ascii_uppercase();
+        let numbered_device = device
+            .strip_prefix("COM")
+            .or_else(|| device.strip_prefix("LPT"))
+            .is_some_and(|suffix| {
+                matches!(
+                    suffix,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+            });
+        if name.is_empty()
+            || name == "."
+            || name == ".."
+            || name.len() > 255
+            || name.ends_with(['.', ' '])
+            || name
+                .chars()
+                .any(|c| c.is_control() || "<>:\\|\"?*".contains(c))
+            || matches!(
+                device.as_str(),
+                "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+            )
+            || numbered_device
+        {
+            return Err(invalid(format!("non-portable archive path: {path:?}")));
+        }
+    }
+    if count > 64 {
+        return Err(invalid("archive path exceeds 64 components"));
+    }
+    Ok(path.nfd().default_case_fold().nfc().collect())
+}
+
+impl Manifest {
+    pub fn validate(&self, manifest_offset: u64) -> io::Result<()> {
+        if self.entries.len() > MAX_ENTRIES || self.chunks.len() > MAX_CHUNKS {
+            return Err(invalid("too many archive entries or chunks"));
+        }
+        if !self.folder
+            && !matches!(self.entries.as_slice(), [entry] if entry.file.is_some() && !entry.path.contains('/'))
+        {
+            return Err(invalid("invalid single-file archive"));
+        }
+
+        let mut offset = HEADER.len() as u64;
+        let mut chunk_hashes = HashSet::new();
+        for chunk in &self.chunks {
+            let hash = blake3::Hash::from_hex(&chunk.hash).map_err(io::Error::other)?;
+            if chunk.offset != offset
+                || chunk.size == 0
+                || chunk.size > CHUNK_MAX
+                || chunk.stored == 0
+                || match chunk.codec {
+                    Codec::Raw => chunk.stored != chunk.size,
+                    Codec::Zstd => chunk.stored >= chunk.size,
+                }
+                || hash.to_hex().as_str() != chunk.hash
+                || !chunk_hashes.insert(hash)
+            {
+                return Err(invalid("invalid chunk table"));
+            }
+            offset += protected_len(chunk.stored) as u64;
+        }
+        if offset != manifest_offset {
+            return Err(invalid("manifest offset does not match the chunk table"));
+        }
+
+        let mut paths = HashSet::new();
+        let mut seen = HashMap::new();
+        let mut previous = None;
+        let mut refs = 0;
+        let mut next_chunk = 0;
+        for entry in &self.entries {
+            if !paths.insert(check_path(&entry.path)?)
+                || previous
+                    .is_some_and(|prev: &str| !prev.split('/').cmp(entry.path.split('/')).is_lt())
+            {
+                return Err(invalid("colliding or unordered archive paths"));
+            }
+            previous = Some(entry.path.as_str());
+            if let Some((parent, _)) = entry.path.rsplit_once('/')
+                && seen.get(parent) != Some(&true)
+            {
+                return Err(invalid(
+                    "missing parent directory or file/directory conflict",
+                ));
+            }
+            seen.insert(entry.path.as_str(), entry.file.is_none());
+
+            if let Some(file) = &entry.file {
+                refs += file.chunks.len();
+                let hash = blake3::Hash::from_hex(&file.hash).map_err(io::Error::other)?;
+                if refs > MAX_REFS || hash.to_hex().as_str() != file.hash {
+                    return Err(invalid("invalid file manifest"));
+                }
+                let mut size = 0;
+                for &id in &file.chunks {
+                    let chunk = self
+                        .chunks
+                        .get(id)
+                        .ok_or_else(|| invalid("unknown chunk reference"))?;
+                    if id > next_chunk {
+                        return Err(invalid("chunks are out of first-use order"));
+                    }
+                    if id == next_chunk {
+                        next_chunk += 1;
+                    }
+                    size += chunk.size as u64;
+                }
+                if size != file.size {
+                    return Err(invalid("file size does not match its chunks"));
+                }
+            }
+        }
+        if next_chunk != self.chunks.len() {
+            return Err(invalid("unreferenced chunks"));
+        }
+        Ok(())
+    }
+}

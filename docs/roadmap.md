@@ -34,14 +34,16 @@ Artefatos da etapa: Cargo.lock, código, testes automatizados e especificação 
 
 ## 2. Contêiner de arquivos e pastas
 
-- Modelar entradas de arquivo/diretório, caminhos relativos, tamanhos, hashes, metadados opcionais e ordem canônica. Especificar nomes Unicode, colisões por caixa/normalização, limites de profundidade e regras de portabilidade.
-- Implementar scanner incremental e política explícita para links simbólicos, junctions e arquivos alterados durante leitura. Testar caminhos absolutos, UNC, nomes reservados do Windows, travessia e conflitos arquivo/diretório.
-- Integrar FastCDC com parâmetros versionados, variando tamanhos mínimo, médio e máximo em benchmarks. Deduplicar por BLAKE3 com identidade de conteúdo. Aplicar Zstd por bloco quando o resultado reduzir o tamanho, com armazenamento direto como fallback.
-- Definir manifesto canônico com referências a chunks, IDs de codec, comprimentos comprimido e original e raiz Merkle. Proteger o manifesto com o mesmo modelo de falhas dos dados. Criar conjunto de bytes de referência da serialização.
-- Implementar pack de diretório, list, unpack completo e extração seletiva. Usar escrita temporária no destino, finalização segura e política de sobrescrita explícita. Testar disco cheio, interrupção e seleção de uma entrada com chunk compartilhado.
-- Migrar o fluxo de memória integral para streaming, com limites de memória independentes do volume total de entrada ou índice em disco quando necessário.
+- [x] Modelar entradas de arquivo/diretório, caminhos relativos, tamanhos, hashes, metadados de conteúdo e ordem canônica. Especificar nomes Unicode, colisões por caixa/normalização, limites de profundidade e regras de portabilidade.
+- [x] Implementar scanner incremental e política explícita para links simbólicos, junctions e arquivos alterados durante leitura. Testar caminhos absolutos, UNC, nomes reservados do Windows, travessia e conflitos arquivo/diretório.
+- [x] Integrar FastCDC com parâmetros versionados, variando tamanhos mínimo, médio e máximo em benchmarks. Deduplicar por BLAKE3 com identidade de conteúdo. Aplicar Zstd por bloco quando o resultado reduzir o tamanho, com armazenamento direto como fallback.
+- [x] Definir manifesto canônico com referências a chunks, IDs de codec, comprimentos comprimido e original e raiz Merkle. Proteger o manifesto com o mesmo modelo de falhas dos dados. Criar conjunto de bytes de referência da serialização.
+- [x] Implementar pack de diretório, list, unpack completo e extração seletiva. Usar escrita temporária no destino, finalização segura e política de sobrescrita explícita. Simular erro de disco cheio na decodificação, testar limpeza após falha durante a restauração e selecionar uma entrada com bloco compartilhado.
+- [x] Migrar o fluxo de memória integral para streaming, com limites de memória independentes do volume total de entrada ou índice em disco quando necessário.
 
 **Aceite.** Pasta com diretórios vazios, nomes Unicode e arquivos repetidos restaura integralmente. Extração seletiva acessa apenas o manifesto e os blocos requeridos. O ganho de deduplicação aparece no relatório com bytes originais, únicos e armazenados.
+
+A implementação, os limites e a comparação inicial dos três perfis FastCDC estão na [especificação do formato v0.2](format-v0.2.md).
 
 ## 3. RaptorQ em escala, inspeção e autocura
 

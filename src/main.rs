@@ -1,11 +1,12 @@
 use std::env;
-use std::fs::{File, OpenOptions};
-use std::io::{self, Read, Write};
+use std::ffi::OsStr;
+use std::fs::File;
+use std::io::{self, Read, Seek, SeekFrom};
+use std::path::Path;
 use std::process::ExitCode;
 
-use holo_archiver::{MAX_ARCHIVE, MAX_INPUT, pack, unpack};
-
-type Transform = fn(&[u8]) -> io::Result<Vec<u8>>;
+use holo_archiver::archive::{Archive, HEADER, pack_path, write_recovered_bytes};
+use holo_archiver::{MAX_ARCHIVE, unpack};
 
 fn main() -> ExitCode {
     match run() {
@@ -19,35 +20,77 @@ fn main() -> ExitCode {
 
 fn run() -> io::Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
-        println!("{}", usage());
-        return Ok(());
+    match args.as_slice() {
+        [flag] if flag == "--help" || flag == "-h" => {
+            println!("{}", usage());
+            Ok(())
+        }
+        [command, input, output] if command == "pack" => {
+            let stats = pack_path(Path::new(input), Path::new(output))?;
+            println!(
+                "Original: {} B | Unique: {} B | Stored before protection: {} B | Archive: {} B",
+                stats.original_bytes, stats.unique_bytes, stats.stored_bytes, stats.archive_bytes
+            );
+            Ok(())
+        }
+        [command, input] if command == "list" => {
+            let archive = Archive::open(open_input(input)?)?;
+            for entry in archive.entries() {
+                match entry.size {
+                    Some(bytes) => println!("file\t{bytes}\t{}", entry.path),
+                    None => println!("dir\t-\t{}", entry.path),
+                }
+            }
+            Ok(())
+        }
+        [command, input, output] if command == "unpack" => {
+            let mut file = open_input(input)?;
+            let mut header = [0; 6];
+            let len = file.metadata()?.len();
+            if len >= header.len() as u64 {
+                file.read_exact(&mut header)?;
+            }
+            match Archive::open(&mut file) {
+                Ok(mut archive) => archive.extract(Path::new(output)),
+                Err(error) if header != HEADER && len <= MAX_ARCHIVE as u64 => {
+                    file.seek(SeekFrom::Start(0))?;
+                    let mut bytes = Vec::new();
+                    (&mut file)
+                        .take((MAX_ARCHIVE + 1) as u64)
+                        .read_to_end(&mut bytes)?;
+                    let recovered = unpack(&bytes).map_err(|legacy_error| {
+                        if header == *b"HOLO\x00\x01" {
+                            legacy_error
+                        } else {
+                            error
+                        }
+                    })?;
+                    write_recovered_bytes(Path::new(output), &recovered)
+                }
+                Err(error) => Err(error),
+            }
+        }
+        [command, input, entry, output] if command == "extract" => {
+            let name = entry.to_str().ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidInput, "archive path must be UTF-8")
+            })?;
+            Archive::open(open_input(input)?)?.extract_file(name, Path::new(output))
+        }
+        _ => Err(io::Error::new(io::ErrorKind::InvalidInput, usage())),
     }
-    let [command, input, output] = args.as_slice() else {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, usage()));
-    };
-    let (limit, transform): (usize, Transform) = match command.to_str() {
-        Some("pack") => (MAX_INPUT, pack),
-        Some("unpack") => (MAX_ARCHIVE, unpack),
-        _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, usage())),
-    };
-    let mut bytes = Vec::new();
-    let input = File::open(input)?;
-    if !input.metadata()?.is_file() {
+}
+
+fn open_input(path: &OsStr) -> io::Result<File> {
+    let file = File::open(path)?;
+    if !file.metadata()?.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "input must be a regular file",
         ));
     }
-    input.take((limit + 1) as u64).read_to_end(&mut bytes)?;
-    let result = transform(&bytes)?;
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(output)?
-        .write_all(&result)
+    Ok(file)
 }
 
 fn usage() -> &'static str {
-    "Usage: holo pack INPUT OUTPUT.holo | holo unpack INPUT.holo OUTPUT"
+    "Usage:\n  holo pack INPUT OUTPUT.holo\n  holo list INPUT.holo\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT"
 }
