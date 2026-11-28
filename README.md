@@ -1,26 +1,41 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/Logo%20branco%20SF.png">
+  <img alt="Logo do HOLO Archiver" src="assets/logo/Logo%20preto%20SF.png" width="160" height="160">
+</picture>
+
 # HOLO Archiver
 
-Arquivador local e offline em desenvolvimento. O protótipo v0.3 empacota arquivos e pastas em cápsulas RaptorQ com verificação BLAKE3. Ele divide os arquivos com FastCDC, registra blocos repetidos uma vez e usa Zstd quando reduz o payload. A listagem e a extração seletiva usam o manifesto interno. A CLI também verifica, repara e resgata arquivos após danos.
+Arquivador local e offline em desenvolvimento para empacotar, explorar e recuperar arquivos `.holo`. O projeto quer combinar compactação lossless competitiva com o WinRAR, visualização sob demanda e integração com o sistema operacional.
 
-## Rodar a CLI
+A versão experimental **0.3.0** inclui uma CLI para compactar arquivos e pastas, listar entradas, extrair uma seleção, verificar danos, reparar uma cópia e resgatar arquivos íntegros. Usa FastCDC, BLAKE3, Zstd e RaptorQ. A compressão neural, a visualização interna e a integração com o Explorador de Arquivos estão no [roadmap](docs/roadmap.md).
 
-Com Rust e Cargo instalados, a primeira compilação busca as dependências. O binário roda offline.
+## Primeiros passos
+
+Com Rust e Cargo instalados, execute os comandos na raiz do repositório. A primeira compilação baixa as dependências. O binário opera offline.
 
 ```powershell
-cargo build --locked
-cargo run --locked -- pack Documentos exemplo.holo
-cargo run --locked -- list exemplo.holo
-cargo run --locked -- extract exemplo.holo "notas.txt" notas.recuperadas.txt
-cargo run --locked -- unpack exemplo.holo Documentos.recuperados
-cargo run --locked -- verify exemplo.holo
-cargo run --locked -- heal exemplo.holo exemplo.reparado.holo
-cargo run --locked -- salvage exemplo.holo Documentos.resgatados
-cargo test --locked
+cargo build --locked --release
+cargo run --locked --release -- pack Documentos exemplo.holo
+cargo run --locked --release -- list exemplo.holo
+cargo run --locked --release -- verify exemplo.holo
 ```
 
-Use em extract o caminho exibido por list, com barras entre os componentes. Para uma pasta, unpack cria um diretório com o conteúdo arquivado. Para um arquivo único, unpack grava no caminho de arquivo indicado. Os comandos de gravação exigem um caminho de saída novo. A CLI lê a v0.2. O comando unpack também recupera arquivos experimentais v0.1.
+Use uma pasta existente como entrada e um caminho novo para a saída. O [manual da CLI](docs/cli.md) cobre todos os comandos, códigos de saída e o fluxo de recuperação.
 
-- [Roadmap até a versão 1.0.0](docs/roadmap.md)
-- [Especificação HOLO 0.3 e matriz de recuperação](docs/format-v0.3.md)
-- [Especificação experimental HOLO 0.2](docs/format-v0.2.md)
-- [Especificação experimental HOLO 0.1](docs/format-v0.1.md)
+## Estado da proteção
+
+A recuperação depende dos símbolos válidos disponíveis em cada grupo. Na amostra sintética da v0.3, apagar 20% das cápsulas de dados permitiu recuperar 10 de 12 tentativas com perdas sorteadas e 1 de 12 com dano contíguo. O tamanho final nessa amostra foi 190.652 bytes para 92.000 bytes de dados de alta entropia. A [especificação v0.3](docs/format-v0.3.md) inclui o cenário, a sobrecarga e os passos para reproduzir os resultados.
+
+## Documentação
+
+| Documento | Conteúdo |
+| --- | --- |
+| [Manual da CLI](docs/cli.md) | Compilar, compactar, extrair, verificar e recuperar. |
+| [Arquitetura](docs/architecture.md) | Como o formato funciona, estrutura do código e custo da proteção. |
+| [Especificação v0.3](docs/format-v0.3.md) | Layout, recuperação e matriz de danos da versão atual. |
+| [Roadmap até a 1.0.0](docs/roadmap.md) | Marcos, dependências, critérios de aceite e meta de compactação. |
+| [Registro de decisões](docs/decisions.md) | Alternativas, motivos e condições para rever decisões. |
+| [Histórico](CHANGELOG.md) | Evolução do formato e da CLI por versão experimental. |
+| [Contribuição](CONTRIBUTING.md) | Fluxo de trabalho, validação e registro de mudanças. |
+
+Licença [GPL-3.0-only](LICENSE).

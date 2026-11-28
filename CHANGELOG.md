@@ -1,0 +1,23 @@
+# Histórico de mudanças
+
+As versões abaixo são marcos experimentais registrados no repositório. A especificação 1.0 vai definir o compromisso de compatibilidade estável.
+
+## 0.3.0
+
+- Entrelaçamento das cápsulas de dados e busca local por símbolos deslocados.
+- Diagnóstico por grupo e arquivo com `verify`, reparo em cópia com `heal` e resgate de arquivos completos com `salvage`.
+- Leitura de contêineres v0.2 e manutenção do `unpack` experimental v0.1.
+- [Especificação e matriz de recuperação v0.3](docs/format-v0.3.md).
+
+## 0.2.0
+
+- Empacotamento de arquivos e pastas com manifesto, nomes Unicode e diretórios vazios.
+- FastCDC, deduplicação BLAKE3 e Zstd com fallback para armazenamento direto.
+- Listagem e extração seletiva pela CLI.
+- [Especificação v0.2](docs/format-v0.2.md).
+
+## 0.1.0
+
+- Prova de conceito de arquivo único com até 256 KiB, cápsulas RaptorQ e verificação BLAKE3.
+- Testes de recuperação com cápsulas contíguas e sorteadas, além do caso irrecuperável com dano esparso.
+- [Especificação v0.1](docs/format-v0.1.md).
