@@ -51,7 +51,7 @@ fn arithmetic_vectors_and_truncation() -> io::Result<()> {
 
 #[test]
 fn router_classifies_content_and_preserves_fast_fallback() -> io::Result<()> {
-    let mut encoder = BlockEncoder::new(None)?;
+    let mut encoder = BlockEncoder::new(None, 3)?;
     let random = sample(12_000);
     let mut png = random.clone();
     png[..8].copy_from_slice(b"\x89PNG\r\n\x1a\n");
@@ -134,7 +134,7 @@ fn dictionary_package_and_cache_validate_bytes_and_identity() -> io::Result<()> 
     assert!(Dictionary::open(&path).is_err());
 
     let (codec, bytes) =
-        BlockEncoder::new(Some(&dictionary))?.encode("firmware.bin", &data, false)?;
+        BlockEncoder::new(Some(&dictionary), 3)?.encode("firmware.bin", &data, false)?;
     assert_eq!(codec, Coding::ZstdDictionary);
     let digest = dictionary.digest().to_hex().to_string();
     let mut decoder = BlockDecoder::new(Some(&digest), Some(&cache))?;

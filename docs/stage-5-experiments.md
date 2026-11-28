@@ -33,3 +33,20 @@ O grupo único favoreceu a amostra nos cenários de 20%. Ele também concentra o
 cargo test --release --locked measure_shared_protection -- --ignored --nocapture
 cargo test --release --locked shared_groups_read_selectively_and_repair_source_loss -- --nocapture
 ```
+
+## 2. Perfil Zstd rápido e equilibrado
+
+A bancada empacotou e restaurou os arquivos completos da v0.4. Ela usa a mesma deduplicação e as regras de roteamento atuais, alterando o nível usado nas tentativas Zstd. A pasta mista é a mesma da etapa anterior. A amostra do repositório inclui sete arquivos de código, licença e especificações. Foram sete repetições, com verificação byte a byte da saída.
+
+| Corpus | Zstd | Payload | .holo | Pack p50/p95 | Unpack p50/p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Misto, 561.989 B | 3 | 117.645 B | 372.482 B | 40,13 / 43,87 ms | 29,92 / 31,02 ms |
+| Misto, 561.989 B | 6 | 112.835 B | 366.972 B | 45,30 / 45,93 ms | 29,99 / 33,60 ms |
+| Repositório, 82.183 B | 3 | 30.464 B | 109.104 B | 13,26 / 14,58 ms | 14,57 / 16,62 ms |
+| Repositório, 82.183 B | 6 | 29.035 B | 105.798 B | 13,61 / 14,60 ms | 13,27 / 14,13 ms |
+
+O nível 6 deixou o arquivo misto 1,5% menor, com compactação mediana 12,9% mais demorada. No recorte do repositório, reduziu o contêiner em 3,0%. A diferença menor de latência do recorte deve ser validada em conjuntos maiores. O nível 3 segue como padrão. O teste dá uma linha de base para o perfil equilibrado depois de medir o novo layout e um corpus maior.
+
+```powershell
+cargo test --release --locked measure_zstd_profiles_end_to_end -- --ignored --nocapture
+```

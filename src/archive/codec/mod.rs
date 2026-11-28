@@ -81,14 +81,15 @@ pub(super) struct BlockEncoder<'a> {
 }
 
 impl<'a> BlockEncoder<'a> {
-    pub(super) fn new(dictionary: Option<&'a Dictionary>) -> io::Result<Self> {
+    pub(super) fn new(dictionary: Option<&'a Dictionary>, level: i32) -> io::Result<Self> {
         let dictionary = dictionary
             .map(|dict| {
-                zstd::bulk::Compressor::with_dictionary(3, dict.bytes()).map(|codec| (dict, codec))
+                zstd::bulk::Compressor::with_dictionary(level, dict.bytes())
+                    .map(|codec| (dict, codec))
             })
             .transpose()?;
         Ok(Self {
-            zstd: zstd::bulk::Compressor::new(3)?,
+            zstd: zstd::bulk::Compressor::new(level)?,
             dictionary,
             stats: RoutingStats::default(),
         })

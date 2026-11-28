@@ -35,6 +35,15 @@ pub fn pack_path_with_dictionary(
     destination: &Path,
     dictionary: Option<&Dictionary>,
 ) -> io::Result<PackStats> {
+    pack_at_level(input, destination, dictionary, 3)
+}
+
+pub(super) fn pack_at_level(
+    input: &Path,
+    destination: &Path,
+    dictionary: Option<&Dictionary>,
+    zstd_level: i32,
+) -> io::Result<PackStats> {
     let input: std::path::PathBuf = input.components().collect();
     let meta = checked_metadata(&input)?;
     let input = input.canonicalize()?;
@@ -49,7 +58,7 @@ pub fn pack_path_with_dictionary(
     let mut staging = tempfile::NamedTempFile::new_in(output_parent)?;
     let mut writer = Writer {
         output: staging.as_file_mut(),
-        encoder: BlockEncoder::new(dictionary)?,
+        encoder: BlockEncoder::new(dictionary, zstd_level)?,
         dictionary,
         manifest: Manifest {
             folder: meta.is_dir(),
