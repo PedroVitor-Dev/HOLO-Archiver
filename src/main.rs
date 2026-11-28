@@ -28,7 +28,16 @@ fn run() -> io::Result<()> {
         && flag == "--dict-dir"
         && matches!(
             command.to_str(),
-            Some("list" | "preview" | "verify" | "heal" | "salvage" | "unpack" | "extract")
+            Some(
+                "list"
+                    | "preview"
+                    | "search"
+                    | "verify"
+                    | "heal"
+                    | "salvage"
+                    | "unpack"
+                    | "extract"
+            )
         )
     {
         directory = Some(PathBuf::from(path));
@@ -97,6 +106,18 @@ fn run() -> io::Result<()> {
                     ch if ch.is_control() => write!(stdout, "{}", ch.escape_default())?,
                     ch => write!(stdout, "{ch}")?,
                 }
+            }
+            Ok(())
+        }
+        [command, input, query] if command == "search" => {
+            let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
+            let report = archive.search_text(utf8(query)?, 64 * 1024 * 1024, 100)?;
+            let mut stdout = io::stdout().lock();
+            for hit in report.hits {
+                writeln!(stdout, "{}\t{}", hit.offset, hit.path)?;
+            }
+            if report.truncated {
+                eprintln!("holo: partial search after {} bytes", report.scanned_bytes);
             }
             Ok(())
         }
@@ -301,5 +322,5 @@ fn open_input(path: &OsStr) -> io::Result<File> {
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured]\n  holo list INPUT.holo\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured]\n  holo list INPUT.holo\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo search INPUT.holo QUERY\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
 }

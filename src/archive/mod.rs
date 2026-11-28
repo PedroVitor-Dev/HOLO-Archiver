@@ -2,6 +2,7 @@ mod codec;
 mod manifest;
 mod protection;
 mod recovery;
+mod search;
 mod shared;
 mod writer;
 
@@ -18,6 +19,7 @@ use crate::{MAX_INPUT, protected_len};
 pub use codec::{Dictionary, Domain, RoutingStats};
 pub use protection::{GroupHealth, GroupState};
 pub use recovery::{FileHealth, NamedGroup, SalvageReport, Verification};
+pub use search::{TextHit, TextSearch};
 pub use writer::{
     PackOptions, PackStats, pack_path, pack_path_with_dictionary, pack_path_with_options,
 };

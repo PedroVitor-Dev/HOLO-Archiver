@@ -39,6 +39,66 @@ fn noise(len: usize) -> Vec<u8> {
 }
 
 #[test]
+fn text_search_spans_chunks_and_respects_limits() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("input");
+    fs::create_dir(&input)?;
+    let text: Vec<_> = noise(140_000)
+        .into_iter()
+        .map(|byte| b'A' + byte % 26)
+        .collect();
+    fs::write(input.join("a.txt"), &text)?;
+    fs::write(input.join("b.txt"), b"ababa")?;
+    fs::write(input.join("c.txt"), b"ab")?;
+    fs::write(input.join("d.txt"), b"a")?;
+    let output = temp.path().join("search.holo");
+    super::pack_path(&input, &output)?;
+    let mut archive = Archive::open(File::open(output)?)?;
+    let file = find_file(&archive.manifest, "a.txt")?;
+    let boundary = archive.manifest.chunks[file.chunks[0]].size;
+    let query = std::str::from_utf8(&text[boundary - 8..boundary + 8]).unwrap();
+    let full = archive.search_text(query, u64::MAX, 10)?;
+    assert_eq!(
+        full.hits,
+        [TextHit {
+            path: "a.txt".into(),
+            offset: (boundary - 8) as u64
+        }]
+    );
+    assert_eq!(full.scanned_bytes, text.len() as u64 + 8);
+    assert!(!full.truncated);
+
+    let limited = archive.search_text(query, (boundary + 7) as u64, 10)?;
+    assert!(limited.hits.is_empty());
+    assert_eq!(limited.scanned_bytes, (boundary + 7) as u64);
+    assert!(limited.truncated);
+
+    let overlaps = archive.search_text("aba", u64::MAX, 2)?;
+    assert_eq!(
+        overlaps.hits,
+        [
+            TextHit {
+                path: "b.txt".into(),
+                offset: 0
+            },
+            TextHit {
+                path: "b.txt".into(),
+                offset: 2
+            },
+        ]
+    );
+    assert!(!overlaps.truncated);
+    let one = archive.search_text("aba", u64::MAX, 1)?;
+    assert_eq!(one.hits, overlaps.hits[..1]);
+    assert!(one.truncated);
+    assert_eq!(
+        archive.search_text("", 1, 1).unwrap_err().kind(),
+        ErrorKind::InvalidInput
+    );
+    Ok(())
+}
+
+#[test]
 fn folder_round_trip_deduplicates_and_reads_only_selected_chunks() -> io::Result<()> {
     let temp = tempfile::tempdir()?;
     let root = temp.path().join("input");
