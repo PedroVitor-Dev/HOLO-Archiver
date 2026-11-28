@@ -41,3 +41,42 @@ fn cli_packs_lists_extracts_and_reads_legacy_archive() -> io::Result<()> {
     assert_eq!(fs::read(temp.path().join("single.txt"))?, b"legacy");
     Ok(())
 }
+
+#[test]
+fn cli_verifies_heals_and_salvages_with_clear_exit_status() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    fs::write(temp.path().join("input.txt"), b"hello")?;
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_holo"))
+            .args(args)
+            .current_dir(temp.path())
+            .output()
+            .unwrap()
+    };
+    assert!(run(&["pack", "input.txt", "intact.holo"]).status.success());
+    let original = fs::read(temp.path().join("intact.holo"))?;
+    let mut damaged = original.clone();
+    damaged[10] ^= 0xff;
+    fs::write(temp.path().join("damaged.holo"), &damaged)?;
+    let verification = run(&["verify", "damaged.holo"]);
+    assert!(verification.status.success());
+    assert!(String::from_utf8_lossy(&verification.stdout).contains("archive\tRecovered"));
+    assert!(
+        run(&["heal", "damaged.holo", "healed.holo"])
+            .status
+            .success()
+    );
+    assert_eq!(fs::read(temp.path().join("healed.holo"))?, original);
+    assert_eq!(fs::read(temp.path().join("damaged.holo"))?, damaged);
+
+    damaged[6..6 + 6612].fill(0);
+    fs::write(temp.path().join("lost.holo"), damaged)?;
+    let verification = run(&["verify", "lost.holo"]);
+    assert_eq!(verification.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&verification.stdout).contains("archive\tMissing"));
+    let salvage = run(&["salvage", "lost.holo", "out"]);
+    assert!(salvage.status.success());
+    assert!(String::from_utf8_lossy(&salvage.stdout).contains("missing\tinput.txt\t[0]"));
+    assert!(!temp.path().join("out/input.txt").exists());
+    Ok(())
+}

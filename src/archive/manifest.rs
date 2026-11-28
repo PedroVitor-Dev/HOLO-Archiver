@@ -28,6 +28,8 @@ pub(super) struct Chunk {
     pub size: usize,
     pub codec: Codec,
     pub hash: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payload_hash: Option<String>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -94,7 +96,7 @@ pub(super) fn check_path(path: &str) -> io::Result<String> {
 }
 
 impl Manifest {
-    pub fn validate(&self, manifest_offset: u64) -> io::Result<()> {
+    pub fn validate(&self, manifest_offset: u64, interleaved: bool) -> io::Result<()> {
         if self.entries.len() > MAX_ENTRIES || self.chunks.len() > MAX_CHUNKS {
             return Err(invalid("too many archive entries or chunks"));
         }
@@ -118,6 +120,14 @@ impl Manifest {
                 }
                 || hash.to_hex().as_str() != chunk.hash
                 || !chunk_hashes.insert(hash)
+                || match &chunk.payload_hash {
+                    Some(encoded) => {
+                        !interleaved
+                            || !blake3::Hash::from_hex(encoded)
+                                .is_ok_and(|digest| digest.to_hex().as_str() == encoded)
+                    }
+                    None => interleaved,
+                }
             {
                 return Err(invalid("invalid chunk table"));
             }

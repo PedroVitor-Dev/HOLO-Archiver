@@ -1,25 +1,37 @@
 mod manifest;
+mod protection;
+mod recovery;
 mod writer;
 
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use manifest::{ArchivedFile, Codec, MAX_MANIFEST, Manifest};
+use manifest::{ArchivedFile, Chunk, Codec, MAX_MANIFEST, Manifest};
+use protection::{DRIFT, Outcome, chunk_positions, contiguous, recover};
 
-use crate::{MAX_INPUT, protected_len, unpack};
+use crate::{MAX_INPUT, protected_len};
 
+pub use protection::{GroupHealth, GroupState};
+pub use recovery::{FileHealth, NamedGroup, SalvageReport, Verification};
 pub use writer::{PackStats, pack_path};
 
-pub const HEADER: &[u8] = b"HOLO\x00\x02";
+pub const HEADER: &[u8; 6] = b"HOLO\x00\x03";
+const LEGACY_HEADER: &[u8; 6] = b"HOLO\x00\x02";
 const CHUNK_MIN: usize = 4 * 1024;
 const CHUNK_AVG: usize = 16 * 1024;
 const CHUNK_MAX: usize = 64 * 1024;
-const FOOTER_SIZE: usize = 6 + 8 + 4 + 32;
+const FOOTER_SIZE: usize = 50;
 
 pub struct Archive<R> {
     source: R,
+    end: u64,
+    interleaved: bool,
+    header_intact: bool,
+    metadata_health: Vec<NamedGroup>,
     manifest: Manifest,
+    canonical: Vec<u8>,
+    footer: Vec<u8>,
 }
 
 pub struct EntryInfo<'a> {
@@ -30,30 +42,67 @@ pub struct EntryInfo<'a> {
 impl<R: Read + Seek> Archive<R> {
     pub fn open(mut source: R) -> io::Result<Self> {
         let end = source.seek(SeekFrom::End(0))?;
-        let footer_offset = end
+        let footer_guess = end
             .checked_sub(protected_len(FOOTER_SIZE) as u64)
-            .ok_or_else(|| invalid("archive is missing its format 0.2 footer"))?;
-        let footer = recover_frame(&mut source, footer_offset, FOOTER_SIZE)?;
-        if &footer[..6] != HEADER {
-            return Err(invalid("invalid format 0.2 footer signature"));
-        }
+            .ok_or_else(|| invalid("archive is missing its footer"))?;
+        let expected_footer = |bytes: &[u8]| {
+            if !bytes.starts_with(HEADER) && !bytes.starts_with(LEGACY_HEADER) {
+                return false;
+            }
+            let offset = u64::from_le_bytes(bytes[6..14].try_into().unwrap());
+            let size = u32::from_le_bytes(bytes[14..18].try_into().unwrap()) as usize;
+            (1..=MAX_MANIFEST).contains(&size)
+                && offset >= HEADER.len() as u64
+                && offset
+                    .checked_add(manifest_span(size))
+                    .is_some_and(|logical| logical.abs_diff(footer_guess) <= DRIFT)
+        };
+        let (footer, mut footer_health) = recover(
+            &mut source,
+            end,
+            &contiguous(footer_guess, FOOTER_SIZE),
+            FOOTER_SIZE,
+            None,
+            expected_footer,
+        )?
+        .required("footer")?;
         let manifest_offset = u64::from_le_bytes(footer[6..14].try_into().unwrap());
         let manifest_size = u32::from_le_bytes(footer[14..18].try_into().unwrap()) as usize;
-        if !(1..=MAX_MANIFEST).contains(&manifest_size) || manifest_offset < HEADER.len() as u64 {
-            return Err(invalid("invalid manifest bounds"));
+        if manifest_offset + manifest_span(manifest_size) != footer_guess {
+            footer_health.state = GroupState::Recovered;
         }
-        let segments = manifest_size.div_ceil(MAX_INPUT);
-        let tail = manifest_size - (segments - 1) * MAX_INPUT;
-        let manifest_span = (segments - 1) * protected_len(MAX_INPUT) + protected_len(tail);
-        if manifest_offset.checked_add(manifest_span as u64) != Some(footer_offset) {
-            return Err(invalid("invalid manifest extent"));
-        }
+        let interleaved = footer.starts_with(HEADER);
 
+        let mut header = [0; HEADER.len()];
+        source.rewind()?;
+        source.read_exact(&mut header)?;
+        let header_intact = header == footer[..HEADER.len()];
+
+        let mut metadata_health = vec![NamedGroup {
+            name: "footer".into(),
+            health: footer_health,
+            error: None,
+        }];
         let mut canonical = Vec::with_capacity(manifest_size);
         let mut offset = manifest_offset;
         while canonical.len() < manifest_size {
             let size = (manifest_size - canonical.len()).min(MAX_INPUT);
-            canonical.extend(recover_frame(&mut source, offset, size)?);
+            let name = format!("manifest:{}", metadata_health.len() - 1);
+            let (bytes, health) = recover(
+                &mut source,
+                end,
+                &contiguous(offset, size),
+                size,
+                None,
+                |_| true,
+            )?
+            .required(&name)?;
+            metadata_health.push(NamedGroup {
+                name,
+                health,
+                error: None,
+            });
+            canonical.extend(bytes);
             offset += protected_len(size) as u64;
         }
         if blake3::hash(&canonical).as_bytes().as_slice() != &footer[18..] {
@@ -61,11 +110,20 @@ impl<R: Read + Seek> Archive<R> {
         }
         let manifest: Manifest =
             serde_json::from_slice(&canonical).map_err(|error| invalid(error.to_string()))?;
-        manifest.validate(manifest_offset)?;
+        manifest.validate(manifest_offset, interleaved)?;
         if serde_json::to_vec(&manifest).map_err(io::Error::other)? != canonical {
             return Err(invalid("manifest is not canonical"));
         }
-        Ok(Self { source, manifest })
+        Ok(Self {
+            source,
+            end,
+            interleaved,
+            header_intact,
+            metadata_health,
+            manifest,
+            canonical,
+            footer,
+        })
     }
 
     pub fn entries(&self) -> impl Iterator<Item = EntryInfo<'_>> {
@@ -76,97 +134,142 @@ impl<R: Read + Seek> Archive<R> {
     }
 
     pub fn extract(&mut self, destination: &Path) -> io::Result<()> {
-        if !self.manifest.folder {
-            let file = self.manifest.entries[0].file.as_ref().unwrap();
-            return write_file(&mut self.source, &self.manifest, file, destination);
+        let (manifest, mut reader) = self.parts();
+        if !manifest.folder {
+            let file = manifest.entries[0].file.as_ref().unwrap();
+            return write_file(reader, file, destination);
         }
 
-        require_new(destination)?;
-        let mut builder = tempfile::Builder::new();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            builder.permissions(fs::Permissions::from_mode(0o700));
-        }
-        builder.prefix(".holo-");
-        let mut staging = builder.tempdir_in(parent(destination))?;
-        for entry in &self.manifest.entries {
+        let staging = stage_directory(destination)?;
+        for entry in &manifest.entries {
             let path = staging.path().join(&entry.path);
             match &entry.file {
                 Some(file) => {
                     let mut output = File::create_new(path)?;
-                    decode_file(&mut self.source, &self.manifest, file, &mut output)?;
+                    reader.decode(file, &mut output)?;
                     output.sync_all()?;
                 }
                 None => fs::create_dir(path)?,
             }
         }
-        renamore::rename_exclusive(staging.path(), destination)?;
-        staging.disable_cleanup(true);
-        Ok(())
+        publish_directory(staging, destination)
     }
 
     pub fn extract_file(&mut self, name: &str, destination: &Path) -> io::Result<()> {
-        let file = self
-            .manifest
+        let (manifest, reader) = self.parts();
+        let file = manifest
             .entries
             .iter()
             .find(|entry| entry.path == name)
             .and_then(|entry| entry.file.as_ref())
             .ok_or_else(|| io::Error::new(ErrorKind::NotFound, "no file with that archive path"))?;
-        write_file(&mut self.source, &self.manifest, file, destination)
+        write_file(reader, file, destination)
+    }
+
+    fn parts(&mut self) -> (&Manifest, ChunkReader<'_, R>) {
+        (
+            &self.manifest,
+            ChunkReader {
+                source: &mut self.source,
+                end: self.end,
+                interleaved: self.interleaved,
+                chunks: &self.manifest.chunks,
+            },
+        )
     }
 }
 
+fn manifest_span(size: usize) -> u64 {
+    let segments = size.div_ceil(MAX_INPUT);
+    let tail = size - (segments - 1) * MAX_INPUT;
+    ((segments - 1) * protected_len(MAX_INPUT) + protected_len(tail)) as u64
+}
+
 fn write_file<R: Read + Seek>(
-    source: &mut R,
-    manifest: &Manifest,
+    mut reader: ChunkReader<'_, R>,
     file: &ArchivedFile,
     destination: &Path,
 ) -> io::Result<()> {
     require_new(destination)?;
     let mut staging = tempfile::NamedTempFile::new_in(parent(destination))?;
-    decode_file(source, manifest, file, staging.as_file_mut())?;
+    reader.decode(file, staging.as_file_mut())?;
     publish_file(staging, destination)
 }
 
-fn decode_file<R: Read + Seek>(
-    source: &mut R,
-    manifest: &Manifest,
-    file: &ArchivedFile,
-    mut output: impl Write,
-) -> io::Result<()> {
-    let mut digest = blake3::Hasher::new();
-    let mut decompressor = zstd::bulk::Decompressor::new()?;
-    decompressor.window_log_max(16)?;
-    for &id in &file.chunks {
-        let chunk = &manifest.chunks[id];
-        let payload = recover_frame(source, chunk.offset, chunk.stored)?;
-        let data = match chunk.codec {
-            Codec::Raw => payload,
-            Codec::Zstd => decompressor.decompress(&payload, chunk.size)?,
-        };
-        if data.len() != chunk.size || blake3::hash(&data).to_hex().as_str() != chunk.hash {
-            return Err(invalid("decoded chunk does not match its manifest digest"));
-        }
-        digest.update(&data);
-        output.write_all(&data)?;
-    }
-    if digest.finalize().to_hex().as_str() != file.hash {
-        return Err(invalid("decoded file does not match its manifest digest"));
-    }
-    Ok(())
+struct ChunkReader<'a, R> {
+    source: &'a mut R,
+    end: u64,
+    interleaved: bool,
+    chunks: &'a [Chunk],
 }
 
-fn recover_frame(source: &mut (impl Read + Seek), start: u64, size: usize) -> io::Result<Vec<u8>> {
-    source.seek(SeekFrom::Start(start))?;
-    let mut frame = vec![0; protected_len(size)];
-    source.read_exact(&mut frame)?;
-    let recovered = unpack(&frame)?;
-    if recovered.len() != size {
-        return Err(invalid("recovered frame length mismatch"));
+impl<R: Read + Seek> ChunkReader<'_, R> {
+    fn recover(&mut self, id: usize) -> io::Result<Outcome> {
+        let chunk = &self.chunks[id];
+        let digest = chunk
+            .payload_hash
+            .as_deref()
+            .map(|hash| blake3::Hash::from_hex(hash).expect("validated manifest digest"));
+        recover(
+            self.source,
+            self.end,
+            &chunk_positions(self.chunks, id, self.interleaved),
+            chunk.stored,
+            digest.as_ref().map(blake3::Hash::as_bytes),
+            |_| true,
+        )
     }
-    Ok(recovered)
+
+    fn decode(&mut self, file: &ArchivedFile, mut output: impl Write) -> io::Result<()> {
+        let mut digest = blake3::Hasher::new();
+        let mut decompressor = zstd::bulk::Decompressor::new()?;
+        decompressor.window_log_max(16)?;
+        for &id in &file.chunks {
+            let (payload, _) = self.recover(id)?.required(&format!("chunk:{id}"))?;
+            let data = decode_chunk(&self.chunks[id], payload, &mut decompressor)?;
+            digest.update(&data);
+            output.write_all(&data)?;
+        }
+        if digest.finalize().to_hex().as_str() != file.hash {
+            return Err(invalid("decoded file does not match its manifest digest"));
+        }
+        Ok(())
+    }
+}
+
+fn decode_chunk(
+    chunk: &Chunk,
+    payload: Vec<u8>,
+    decompressor: &mut zstd::bulk::Decompressor<'_>,
+) -> io::Result<Vec<u8>> {
+    let data = match chunk.codec {
+        Codec::Raw => payload,
+        Codec::Zstd => decompressor
+            .decompress(&payload, chunk.size)
+            .map_err(|error| invalid(error.to_string()))?,
+    };
+    if data.len() != chunk.size || blake3::hash(&data).to_hex().as_str() != chunk.hash {
+        return Err(invalid("decoded chunk does not match its manifest digest"));
+    }
+    Ok(data)
+}
+
+fn stage_directory(destination: &Path) -> io::Result<tempfile::TempDir> {
+    require_new(destination)?;
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(fs::Permissions::from_mode(0o700));
+    }
+    builder.prefix(".holo-");
+    builder.tempdir_in(parent(destination))
+}
+
+fn publish_directory(mut staging: tempfile::TempDir, destination: &Path) -> io::Result<()> {
+    renamore::rename_exclusive(staging.path(), destination)?;
+    staging.disable_cleanup(true);
+    Ok(())
 }
 
 pub fn write_recovered_bytes(destination: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -178,7 +281,6 @@ pub fn write_recovered_bytes(destination: &Path, bytes: &[u8]) -> io::Result<()>
 
 fn publish_file(staging: tempfile::NamedTempFile, destination: &Path) -> io::Result<()> {
     staging.as_file().sync_all()?;
-    // Keep the temporary path armed for cleanup if exclusive rename fails.
     let mut path = staging.into_temp_path();
     renamore::rename_exclusive(&path, destination)?;
     path.disable_cleanup(true);

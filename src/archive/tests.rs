@@ -62,10 +62,12 @@ fn folder_round_trip_deduplicates_and_reads_only_selected_chunks() -> io::Result
         .iter()
         .find(|entry| entry.path == "dados!")
         .unwrap();
-    let disjoint_chunk = &original.manifest.chunks[disjoint_file.file.as_ref().unwrap().chunks[0]];
-    let disjoint_start = disjoint_chunk.offset;
-    let disjoint_end = disjoint_start + protected_len(disjoint_chunk.stored) as u64;
-    assert!(matches!(disjoint_chunk.codec, Codec::Zstd));
+    let unrelated = disjoint_file.file.as_ref().unwrap().chunks[0];
+    let unrelated_positions = chunk_positions(&original.manifest.chunks, unrelated, true);
+    assert!(matches!(
+        original.manifest.chunks[unrelated].codec,
+        Codec::Zstd
+    ));
     assert!(
         original
             .manifest
@@ -88,7 +90,10 @@ fn folder_round_trip_deduplicates_and_reads_only_selected_chunks() -> io::Result
         ErrorKind::AlreadyExists
     );
 
-    bytes[disjoint_start as usize..disjoint_end as usize].fill(0);
+    for &offset in &unrelated_positions {
+        let start = offset as usize;
+        bytes[start..start + crate::CAPSULE].fill(0);
+    }
     let mut archive = Archive::open(Trace {
         bytes: Cursor::new(bytes),
         reads: Vec::new(),
@@ -101,13 +106,11 @@ fn folder_round_trip_deduplicates_and_reads_only_selected_chunks() -> io::Result
     let selected = temp.path().join("selected.bin");
     archive.extract_file("dados/cópia.bin", &selected)?;
     assert_eq!(fs::read(&selected)?, shared);
-    assert!(
-        archive
-            .source
-            .reads
+    assert!(archive.source.reads.iter().all(|read| {
+        unrelated_positions
             .iter()
-            .all(|read| read.end <= disjoint_start || read.start >= disjoint_end)
-    );
+            .all(|&position| read.end <= position || read.start >= position + crate::CAPSULE as u64)
+    }));
     let before = fs::read_dir(temp.path())?.count();
     let failed = temp.path().join("failed");
     assert!(archive.extract(&failed).is_err());
@@ -181,7 +184,7 @@ fn canonical_manifest_matches_reference_and_rejects_ambiguous_paths() -> io::Res
                 chunks: vec![],
                 entries
             }
-            .validate(HEADER.len() as u64)
+            .validate(HEADER.len() as u64, true)
             .is_err()
         );
     }
@@ -242,8 +245,9 @@ fn reports_a_full_destination_during_decoding() -> io::Result<()> {
     let output = temp.path().join("archive.holo");
     pack_path(&file, &output)?;
     let mut archive = Archive::open(File::open(output)?)?;
-    let entry = archive.manifest.entries[0].file.as_ref().unwrap();
-    let result = decode_file(&mut archive.source, &archive.manifest, entry, Full);
+    let (manifest, mut reader) = archive.parts();
+    let entry = manifest.entries[0].file.as_ref().unwrap();
+    let result = reader.decode(entry, Full);
     assert_eq!(result.unwrap_err().kind(), ErrorKind::StorageFull);
     Ok(())
 }
@@ -291,4 +295,263 @@ fn measure_chunk_profiles() {
             start.elapsed()
         );
     }
+}
+
+fn protection_fixture() -> io::Result<Vec<u8>> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().join("input");
+    fs::create_dir(&root)?;
+    let mut contents = noise(23_000);
+    for index in 0..4 {
+        contents.rotate_left(4879);
+        for (offset, byte) in contents.iter_mut().enumerate().step_by(219) {
+            *byte ^= (offset % 255 + index) as u8;
+        }
+        fs::write(root.join(format!("file-{index}.bin")), &contents)?;
+    }
+    let archive = temp.path().join("test.holo");
+    pack_path(&root, &archive)?;
+    fs::read(archive)
+}
+
+#[test]
+fn repairs_local_shifts_truncations_duplicates_and_reordering() -> io::Result<()> {
+    use crate::CAPSULE;
+    let original = protection_fixture()?;
+    let archive = Archive::open(Cursor::new(&original))?;
+    let first_group = chunk_positions(&archive.manifest.chunks, 0, true);
+    let first = first_group[0] as usize;
+    let second = first_group[1] as usize;
+    let duplicate = original[first..first + CAPSULE].to_vec();
+    let mut duplicated = original.clone();
+    duplicated[second..second + CAPSULE].copy_from_slice(&duplicate);
+    let mut reordered = original.clone();
+    let other = original[second..second + CAPSULE].to_vec();
+    reordered[first..first + CAPSULE].copy_from_slice(&other);
+    reordered[second..second + CAPSULE].copy_from_slice(&duplicate);
+    let mut inserted = original.clone();
+    inserted.splice(first + 204..first + 204, vec![0x68; 777]);
+    let mut removed = original.clone();
+    removed.drain(second + 80..second + 513);
+    let faults = [
+        ("duplicate", duplicated),
+        ("reorder", reordered),
+        ("insertion", inserted),
+        ("deletion", removed),
+        ("prefix", original[CAPSULE + 37..].to_vec()),
+        ("suffix", original[..original.len() - CAPSULE - 17].to_vec()),
+    ];
+    let temp = tempfile::tempdir()?;
+    for (name, bytes) in faults {
+        let mut damaged =
+            Archive::open(Cursor::new(bytes)).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let report = damaged.verify()?;
+        assert_eq!(report.state(), GroupState::Recovered, "{name}: {report:?}");
+        if name == "duplicate" {
+            let group = report
+                .groups
+                .iter()
+                .find(|group| group.name == "chunk:0")
+                .unwrap();
+            assert_eq!(group.health.duplicates, 1);
+            assert_eq!(group.health.missing(), 1);
+        }
+        let healed = temp.path().join(format!("{name}.holo"));
+        damaged.heal(&healed)?;
+        assert_eq!(fs::read(healed)?, original, "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn reports_a_missing_group_and_salvages_only_hash_verified_files() -> io::Result<()> {
+    let original = protection_fixture()?;
+    let intact = Archive::open(Cursor::new(&original))?;
+    let lost = intact.manifest.entries[0].file.as_ref().unwrap().chunks[0];
+    let mut bytes = original.clone();
+    for offset in chunk_positions(&intact.manifest.chunks, lost, true) {
+        bytes[offset as usize..offset as usize + crate::CAPSULE].fill(0);
+    }
+    let mut damaged = Archive::open(Cursor::new(bytes))?;
+    let report = damaged.verify()?;
+    assert_eq!(report.state(), GroupState::Missing);
+    assert_eq!(report.files[0].missing_chunks, vec![lost]);
+    let temp = tempfile::tempdir()?;
+    let healed = temp.path().join("healed.holo");
+    assert!(damaged.heal(&healed).is_err());
+    assert!(!healed.exists());
+    let output = temp.path().join("salvage");
+    let recovered = damaged.salvage(&output)?;
+    assert_eq!(recovered.exported, 3);
+    assert_eq!(recovered.missing.len(), 1);
+    assert!(!output.join(&recovered.missing[0].path).exists());
+    for entry in intact.manifest.entries.iter().skip(1) {
+        assert_eq!(
+            blake3::hash(&fs::read(output.join(&entry.path))?)
+                .to_hex()
+                .as_str(),
+            entry.file.as_ref().unwrap().hash,
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn sparse_byte_damage_in_each_capsule_exhausts_all_data_groups() -> io::Result<()> {
+    let clean = protection_fixture()?;
+    let original = Archive::open(Cursor::new(&clean))?;
+    let mut bytes = clean.clone();
+    let groups = original.manifest.chunks.len();
+    for id in 0..groups {
+        for offset in chunk_positions(&original.manifest.chunks, id, true) {
+            bytes[offset as usize + 100] ^= 1;
+        }
+    }
+    let report = Archive::open(Cursor::new(bytes))?.verify()?;
+    assert_eq!(report.state(), GroupState::Missing);
+    assert_eq!(
+        report
+            .groups
+            .iter()
+            .filter(|group| group.health.state == GroupState::Missing)
+            .count(),
+        groups,
+    );
+    assert!(
+        report
+            .files
+            .iter()
+            .all(|file| file.state == GroupState::Missing)
+    );
+    Ok(())
+}
+
+#[test]
+fn opens_and_heals_a_legacy_contiguous_archive() -> io::Result<()> {
+    use crate::pack;
+
+    let original = protection_fixture()?;
+    let mut archive = Archive::open(Cursor::new(original))?;
+    let mut old = LEGACY_HEADER.to_vec();
+    let (manifest, mut reader) = archive.parts();
+    for id in 0..manifest.chunks.len() {
+        let (payload, _) = reader.recover(id)?.required("test chunk")?;
+        old.extend(pack(&payload)?);
+    }
+    let manifest_offset = old.len() as u64;
+    for chunk in &mut archive.manifest.chunks {
+        chunk.payload_hash = None;
+    }
+    let canonical = serde_json::to_vec(&archive.manifest).unwrap();
+    for segment in canonical.chunks(MAX_INPUT) {
+        old.extend(pack(segment)?);
+    }
+    let mut footer = [0; FOOTER_SIZE];
+    footer[..6].copy_from_slice(LEGACY_HEADER);
+    footer[6..14].copy_from_slice(&manifest_offset.to_le_bytes());
+    footer[14..18].copy_from_slice(&(canonical.len() as u32).to_le_bytes());
+    footer[18..].copy_from_slice(blake3::hash(&canonical).as_bytes());
+    old.extend(pack(&footer)?);
+    let mut legacy = Archive::open(Cursor::new(&old))?;
+    assert_eq!(legacy.verify()?.state(), GroupState::Intact);
+    let temp = tempfile::tempdir()?;
+    let output = temp.path().join("healed-v02.holo");
+    legacy.heal(&output)?;
+    assert_eq!(fs::read(output)?, old);
+    Ok(())
+}
+
+#[test]
+#[ignore = "synthetic recovery matrix, run in release mode"]
+fn measure_recovery_patterns() -> io::Result<()> {
+    use crate::CAPSULE;
+    use std::time::Instant;
+
+    let original = protection_fixture()?;
+    let archive = Archive::open(Cursor::new(&original))?;
+    let groups: Vec<_> = (0..archive.manifest.chunks.len())
+        .map(|id| chunk_positions(&archive.manifest.chunks, id, true))
+        .collect();
+    let mut physical: Vec<_> = groups.iter().flatten().copied().collect();
+    physical.sort_unstable();
+    let protected_payload: usize = archive
+        .manifest
+        .chunks
+        .iter()
+        .map(|chunk| chunk.stored)
+        .sum();
+    let source_counts: Vec<_> = archive
+        .manifest
+        .chunks
+        .iter()
+        .map(|chunk| chunk.stored.div_ceil(1024))
+        .collect();
+    println!(
+        "total={} B, stored={} B, data capsules={}, groups={:?}, source={:?}",
+        original.len(),
+        protected_payload,
+        physical.len(),
+        groups.iter().map(Vec::len).collect::<Vec<_>>(),
+        source_counts
+    );
+
+    for percent in [5, 10, 20, 30] {
+        let count = (physical.len() * percent).div_ceil(100);
+        for profile in ["spread", "burst", "concentrated"] {
+            let mut success = 0;
+            let mut most_lost = 0;
+            let mut smallest_margin = isize::MAX;
+            let start = Instant::now();
+            for seed in 1..=12_u32 {
+                let mut rng = seed.wrapping_mul(0x9e37_79b9);
+                let mut positions = match profile {
+                    "concentrated" => {
+                        let rotation = seed as usize % groups.len();
+                        groups[rotation..]
+                            .iter()
+                            .chain(groups[..rotation].iter())
+                            .flatten()
+                            .copied()
+                            .collect::<Vec<_>>()
+                    }
+                    _ => physical.clone(),
+                };
+                let selected = match profile {
+                    "burst" => {
+                        let index = rng as usize % (positions.len() - count + 1);
+                        &positions[index..index + count]
+                    }
+                    "spread" => {
+                        for index in 0..count {
+                            rng ^= rng << 13;
+                            rng ^= rng >> 17;
+                            rng ^= rng << 5;
+                            let pick = index + rng as usize % (positions.len() - index);
+                            positions.swap(index, pick);
+                        }
+                        &positions[..count]
+                    }
+                    _ => &positions[..count],
+                };
+                let mut bytes = original.clone();
+                for &offset in selected {
+                    bytes[offset as usize..offset as usize + CAPSULE].fill(0);
+                }
+                for (slots, &source) in groups.iter().zip(&source_counts) {
+                    let lost = slots.iter().filter(|slot| selected.contains(slot)).count();
+                    most_lost = most_lost.max(lost);
+                    let raw_margin = slots.len() as isize - lost as isize - source as isize;
+                    smallest_margin = smallest_margin.min(raw_margin);
+                }
+                let report = Archive::open(Cursor::new(bytes))?.verify()?;
+                success += usize::from(report.state() != GroupState::Missing);
+            }
+            println!(
+                "{percent}% {profile}: {count} erased; {success}/12 recovered; max group lost={most_lost}; min margin={}; {:.2?} total",
+                smallest_margin,
+                start.elapsed()
+            );
+        }
+    }
+    Ok(())
 }

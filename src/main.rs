@@ -5,7 +5,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::process::ExitCode;
 
-use holo_archiver::archive::{Archive, HEADER, pack_path, write_recovered_bytes};
+use holo_archiver::archive::{Archive, GroupState, HEADER, pack_path, write_recovered_bytes};
 use holo_archiver::{MAX_ARCHIVE, unpack};
 
 fn main() -> ExitCode {
@@ -43,6 +43,70 @@ fn run() -> io::Result<()> {
             }
             Ok(())
         }
+        [command, input] if command == "verify" => {
+            let report = Archive::open(open_input(input)?)?.verify()?;
+            println!(
+                "header\t{}",
+                if report.header_intact {
+                    "intact"
+                } else {
+                    "damaged"
+                }
+            );
+            for group in &report.groups {
+                let health = group.health;
+                println!(
+                    "group\t{}\t{:?}\tvalid={}/{}\tmissing={}\tduplicates={}\t{}",
+                    group.name,
+                    health.state,
+                    health.valid,
+                    health.expected,
+                    health.missing(),
+                    health.duplicates,
+                    group.error.as_deref().unwrap_or(""),
+                );
+            }
+            for file in &report.files {
+                println!(
+                    "file\t{:?}\t{}\t{:?}\t{}",
+                    file.state,
+                    file.path,
+                    file.missing_chunks,
+                    file.error.as_deref().unwrap_or("")
+                );
+            }
+            let state = report.state();
+            println!("archive\t{state:?}");
+            if state == GroupState::Missing {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "archive contains missing data",
+                ));
+            }
+            Ok(())
+        }
+        [command, input, output] if command == "heal" => {
+            Archive::open(open_input(input)?)?.heal(Path::new(output))?;
+            println!("Healed archive passed full verification.");
+            Ok(())
+        }
+        [command, input, output] if command == "salvage" => {
+            let report = Archive::open(open_input(input)?)?.salvage(Path::new(output))?;
+            println!(
+                "Exported {} verified files; {} missing.",
+                report.exported,
+                report.missing.len()
+            );
+            for file in report.missing {
+                println!(
+                    "missing\t{}\t{:?}\t{}",
+                    file.path,
+                    file.missing_chunks,
+                    file.error.as_deref().unwrap_or("")
+                );
+            }
+            Ok(())
+        }
         [command, input, output] if command == "unpack" => {
             let mut file = open_input(input)?;
             let mut header = [0; 6];
@@ -52,7 +116,7 @@ fn run() -> io::Result<()> {
             }
             match Archive::open(&mut file) {
                 Ok(mut archive) => archive.extract(Path::new(output)),
-                Err(error) if header != HEADER && len <= MAX_ARCHIVE as u64 => {
+                Err(error) if header != *HEADER && len <= MAX_ARCHIVE as u64 => {
                     file.seek(SeekFrom::Start(0))?;
                     let mut bytes = Vec::new();
                     (&mut file)
@@ -92,5 +156,5 @@ fn open_input(path: &OsStr) -> io::Result<File> {
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo\n  holo list INPUT.holo\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT"
+    "Usage:\n  holo pack INPUT OUTPUT.holo\n  holo list INPUT.holo\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR"
 }

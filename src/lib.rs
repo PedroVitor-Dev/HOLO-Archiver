@@ -7,11 +7,11 @@ use raptorq::{Decoder, Encoder, EncodingPacket, ObjectTransmissionInformation};
 
 pub const MAX_INPUT: usize = 256 * 1024;
 const SYMBOL: usize = 1024;
-const MAGIC: &[u8; 6] = b"HOLO\x00\x01";
+pub(crate) const MAGIC: &[u8; 6] = b"HOLO\x00\x01";
 const DIGEST_START: usize = 10;
 const PACKET_START: usize = DIGEST_START + 32;
 const CHECKSUM_START: usize = PACKET_START + 4 + SYMBOL;
-const CAPSULE: usize = CHECKSUM_START + 32;
+pub(crate) const CAPSULE: usize = CHECKSUM_START + 32;
 pub const MAX_ARCHIVE: usize = CAPSULE * (MAX_INPUT / SYMBOL + repair_count(MAX_INPUT / SYMBOL));
 
 pub(crate) const fn protected_len(payload_len: usize) -> usize {
@@ -52,6 +52,58 @@ pub fn pack(input: &[u8]) -> io::Result<Vec<u8>> {
     Ok(output)
 }
 
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+pub(crate) struct Identity {
+    pub len: usize,
+    pub digest: [u8; 32],
+}
+
+pub(crate) struct Capsule<'a> {
+    pub identity: Identity,
+    pub esi: usize,
+    pub packet: &'a [u8],
+}
+
+pub(crate) fn parse_capsule(bytes: &[u8]) -> Option<Capsule<'_>> {
+    if bytes.len() != CAPSULE || !bytes.starts_with(MAGIC) {
+        return None;
+    }
+    let len = u32::from_le_bytes(bytes[6..DIGEST_START].try_into().unwrap()) as usize;
+    let packet = &bytes[PACKET_START..CHECKSUM_START];
+    let esi = u32::from_be_bytes(packet[..4].try_into().unwrap()) as usize;
+    if len > MAX_INPUT
+        || esi >= protected_len(len) / CAPSULE
+        || blake3::hash(&bytes[..CHECKSUM_START]).as_bytes() != &bytes[CHECKSUM_START..]
+    {
+        return None;
+    }
+    Some(Capsule {
+        identity: Identity {
+            len,
+            digest: bytes[DIGEST_START..PACKET_START].try_into().unwrap(),
+        },
+        esi,
+        packet,
+    })
+}
+
+pub(crate) fn decode_packets<'a>(
+    identity: Identity,
+    packets: impl IntoIterator<Item = &'a [u8]>,
+) -> io::Result<Vec<u8>> {
+    let mut decoder = Decoder::new(transmission(identity.len));
+    for packet in packets {
+        if let Some(mut data) = decoder.decode(EncodingPacket::deserialize(packet)) {
+            data.truncate(identity.len);
+            if blake3::hash(&data).as_bytes() == &identity.digest {
+                return Ok(data);
+            }
+            return Err(invalid("recovered content hash mismatch"));
+        }
+    }
+    Err(invalid("insufficient valid capsules for recovery"))
+}
+
 pub fn unpack(archive: &[u8]) -> io::Result<Vec<u8>> {
     if archive.len() > MAX_ARCHIVE {
         return Err(invalid("archive exceeds the experimental size limit"));
@@ -60,40 +112,21 @@ pub fn unpack(archive: &[u8]) -> io::Result<Vec<u8>> {
     let mut identity = None;
     let mut packets = Vec::new();
     let mut seen = HashSet::new();
-    for capsule in archive.as_chunks::<CAPSULE>().0 {
-        if &capsule[..MAGIC.len()] != MAGIC
-            || blake3::hash(&capsule[..CHECKSUM_START]).as_bytes() != &capsule[CHECKSUM_START..]
-        {
+    for bytes in archive.as_chunks::<CAPSULE>().0 {
+        let Some(capsule) = parse_capsule(bytes) else {
             continue;
-        }
-        let len = u32::from_le_bytes(capsule[6..DIGEST_START].try_into().unwrap()) as usize;
-        let digest: [u8; 32] = capsule[DIGEST_START..PACKET_START].try_into().unwrap();
-        let packet = &capsule[PACKET_START..CHECKSUM_START];
-        let esi = u32::from_be_bytes(packet[..4].try_into().unwrap()) as usize;
-        let source_count = len.max(1).div_ceil(SYMBOL);
-        if len > MAX_INPUT || esi >= source_count + repair_count(source_count) {
-            return Err(invalid("invalid capsule parameters"));
-        }
-        if *identity.get_or_insert((len, digest)) != (len, digest) {
+        };
+        if *identity.get_or_insert(capsule.identity) != capsule.identity {
             return Err(invalid("mixed archive identities"));
         }
-        if seen.insert(esi) {
-            packets.push(packet);
+        if seen.insert(capsule.esi) {
+            packets.push(capsule.packet);
         }
     }
-
-    let (len, digest) = identity.ok_or_else(|| invalid("no valid HOLO 0.1 capsules"))?;
-    let mut decoder = Decoder::new(transmission(len));
-    for packet in packets {
-        if let Some(mut data) = decoder.decode(EncodingPacket::deserialize(packet)) {
-            data.truncate(len);
-            if blake3::hash(&data).as_bytes() == &digest {
-                return Ok(data);
-            }
-            return Err(invalid("recovered content hash mismatch"));
-        }
-    }
-    Err(invalid("insufficient valid capsules for recovery"))
+    decode_packets(
+        identity.ok_or_else(|| invalid("no valid HOLO 0.1 capsules"))?,
+        packets,
+    )
 }
 
 fn invalid(message: &'static str) -> io::Error {

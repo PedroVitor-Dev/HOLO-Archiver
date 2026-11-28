@@ -2,6 +2,12 @@
 
 O HOLO é um arquivador desktop voltado ao uso cotidiano. A versão 1.0.0 terá um formato aberto documentado, CLI, HOLO Studio para Windows, recuperação de danos verificável e operação offline com os componentes instalados. O modo padrão preservará os bytes originais. A seleção automática de codec deverá respeitar o tipo de conteúdo, o tempo de processamento e o espaço ocupado.
 
+## Metas de produto e comparação
+
+O produto deve competir com o WinRAR em compactação, velocidade de uso e integração desktop. O primeiro alvo de tamanho é obter arquivos pelo menos 25% menores que RAR no corpus lossless de texto, código e logs, com pesquisa e proteção contabilizadas nos bytes finais. É uma meta de engenharia a validar. Arquivos já comprimidos e pastas de uso misto terão resultados publicados separadamente, incluindo casos em que o RAR tiver vantagem. A referência registra versão do WinRAR, preset, modo sólido, política de recuperação comparável, tempo de pack e unpack, memória e hashes da restauração. Os números incluem dicionários ou modelos necessários à leitura offline e os dados de recuperação quando ativados.
+
+A visualização sob demanda começa na Etapa 6. Integrações incluem associação .holo, menu do Explorador de Arquivos e comandos de abrir e pré-visualizar. A implementação fica para a fase de desktop e distribuição, com testes de instalação, atualização e desinstalação.
+
 ## Sequência de entrega
 
 | Etapa | Marco | Entrega | Depende de |
@@ -47,14 +53,16 @@ A implementação, os limites e a comparação inicial dos três perfis FastCDC 
 
 ## 3. RaptorQ em escala, inspeção e autocura
 
-- Definir grupos de proteção, símbolos por bloco, mapeamento de ESI, tamanhos máximos e reserva de decodificação. Projetar posicionamento e entrelaçamento para diluir danos contíguos e proteger o bootstrap e o manifesto.
-- Implementar scanner de ressincronização com limites de CPU e memória sob ruído. Validar cabeçalho, versão, comprimentos, checksum, limites de identificadores e identidade antes de alocar ou atribuir símbolos.
-- Criar verify com estado por grupo, contagem de símbolos válidos/duplicados/danificados e checagem de conteúdo. Diferenciar resultado recuperado, recuperável somente após decodificação e dados faltantes.
-- Implementar heal para gravar outro arquivo verificável, preservando o original. Adicionar salvage explícito de entradas completas verificadas quando algum grupo for irrecuperável. Relatar lacunas por arquivo.
-- Construir injetor de falhas com sementes reprodutíveis. Cobrir cápsulas apagadas, corrupção de cabeçalho, inversão esparsa de bytes, rajadas em múltiplas posições, prefixo/sufixo truncado, deslocamento, duplicatas e reordenação. Avaliar cenários de 5%, 10%, 20% e 30%, incluindo perdas concentradas e limiares acima da capacidade.
-- Publicar matriz por perfil com padrão de dano, distribuição por bloco, sucesso, sobrecarga, tempo e memória. Derivar a margem por bloco a partir dos resultados.
+- [x] Definir grupos de proteção, símbolos por bloco, mapeamento de ESI, tamanhos máximos e reserva de decodificação. Projetar posicionamento e entrelaçamento para diluir danos contíguos e proteger o bootstrap e o manifesto.
+- [x] Implementar scanner de ressincronização local com margem de 8 KiB e limites de CPU e memória sob ruído. Validar cabeçalho, versão, comprimentos, checksum, limites de identificadores e identidade antes de alocar ou atribuir símbolos.
+- [x] Criar verify com estado por grupo, contagem de símbolos válidos/duplicados/danificados e checagem de conteúdo. Diferenciar resultado recuperado, recuperável somente após decodificação e dados faltantes.
+- [x] Implementar heal para gravar outro arquivo verificável, preservando o original. Adicionar salvage explícito de entradas completas verificadas quando algum grupo for irrecuperável. Relatar lacunas por arquivo.
+- [x] Construir injetor de falhas com sementes reprodutíveis. Cobrir cápsulas apagadas, corrupção de cabeçalho, inversão esparsa de bytes, rajadas em múltiplas posições, prefixo/sufixo truncado, deslocamento, duplicatas e reordenação. Avaliar cenários de 5%, 10%, 20% e 30% na região de dados, incluindo perdas concentradas e limiares acima da capacidade.
+- [x] Publicar matriz por perfil com padrão de dano, distribuição por bloco, sucesso, sobrecarga, tempo e memória. Derivar a margem por bloco a partir dos resultados.
 
 **Aceite.** Arquivos marcados como íntegros ou reparados passam pela verificação integral de conteúdo. O relatório expressa a recuperação por cenário e por grupo. Com 25 símbolos de reparo para 100 fonte, 25 símbolos são 20% dos 125 gravados, antes da margem de decodificação. Um byte modificado pode inutilizar uma cápsula inteira. [RFC 6330](https://www.rfc-editor.org/rfc/rfc6330.html)
+
+Resultados, sobrecarga, limites e reprodução estão na [especificação HOLO 0.3](format-v0.3.md).
 
 ## 4. Interface de codecs, roteamento e dicionários
 
@@ -69,7 +77,7 @@ A implementação, os limites e a comparação inicial dos três perfis FastCDC 
 ## 5. Compressão neural determinística
 
 - Montar corpus versionado e redistribuível, com licenças e hashes, separando treino, validação e teste. Cobrir código, JSON, SQL, logs e texto em português e inglês. Incluir dados fora de distribuição e controles de atribuição.
-- Medir armazenamento direto, Zstd rápido, Zstd -19 e 7-Zip -mx=9, além de um preditor estatístico. Registrar máquina, versões, comandos, threads, compressão, descompressão, bytes, memória e custos de FEC e modelos.
+- Medir armazenamento direto, Zstd rápido, Zstd -19 e 7-Zip -mx=9 e WinRAR/RAR com presets registrados, além de um preditor estatístico. Registrar máquina, versões, comandos, threads, compressão, descompressão, bytes, memória e custos de FEC e modelos.
 - Desenvolver um modelo inicial de bytes leve e treinado fora do aplicativo. Comparar arquitetura recorrente pequena, RWKV e SSM por qualidade, custo por byte e complexidade de implementação antes de selecionar o perfil de lançamento.
 - Especificar pesos INT8/INT16, acumuladores, deslocamentos, saturação, desempates, estado inicial e resets. Manter referência escalar e comparar cada backend SIMD com vetores de estado e distribuições. Empregar CPU como referência interoperável.
 - Medir tamanho de arquivo, p50/p95 e memória com modelos frios/quentes, com e sem pesos incorporados. Ligar o especialista no perfil automático apenas se a melhora superar a sobrecarga e respeitar o orçamento de tempo.
@@ -100,7 +108,7 @@ A implementação, os limites e a comparação inicial dos três perfis FastCDC 
 
 - Montar CI para Rust em Windows x64, Linux x64 e macOS ARM64. Executar formatação, lint, testes, fixtures cruzadas, cenários de falha e builds release. Definir versões mínimas suportadas após testar nessas plataformas.
 - Adicionar fuzzing para cápsulas, manifesto, .hdict, codecs, caminhos e entradas da GUI vindas do núcleo. Estabelecer limites de bytes de saída, entradas, profundidade, metadados, símbolos e memória. Exercitar arquivos de expansão extrema, acesso concorrente, cancelamento e diretórios com links.
-- Usar máquina de referência e corpus fixos para três famílias de medição: pasta cotidiana, conjunto com versões duplicadas e arquivo grande de alta entropia. Medir p50/p95, pico de RSS, taxa de leitura/escrita, tamanho final, ganho líquido e tempo de reparo.
+- Comparar perfis de proteção com menor sobrecarga, incluindo agrupamento de payloads pequenos e controle de redundância. Usar máquina de referência e corpus fixos para três famílias de medição: pasta cotidiana, conjunto com versões duplicadas e arquivo grande de alta entropia. Medir p50/p95, pico de RSS, taxa de leitura/escrita, tamanho final, ganho líquido e tempo de reparo.
 - Usar como metas iniciais para calibrar na primeira rodada: pack p95 até 5 s para pasta de 100 MiB no perfil rápido; verificações de memória com pasta de 10 GiB e orçamento de 512 MiB para a CLI; regressão máxima de 10% nos tempos p95 do baseline aprovado. Publicar máquina, armazenamento, tamanho do corpus e exclusões de amostra.
 - Auditar licenças de dependências, modelos e corpus. Publicar avisos, hashes, manifesto de componentes e instruções de build. Verificar operação no modo avião e identificar qualquer proposta de integração online como opcional.
 

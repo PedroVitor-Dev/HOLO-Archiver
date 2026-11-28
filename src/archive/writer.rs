@@ -9,6 +9,7 @@ use super::manifest::{
     ArchivedFile, Chunk, Codec, Entry, MAX_CHUNKS, MAX_ENTRIES, MAX_MANIFEST, MAX_REFS, Manifest,
     check_path,
 };
+use super::protection::{STRIPE, write_stripe};
 use super::{
     CHUNK_AVG, CHUNK_MAX, CHUNK_MIN, FOOTER_SIZE, HEADER, invalid, parent, publish_file,
     require_new,
@@ -45,6 +46,7 @@ pub fn pack_path(input: &Path, destination: &Path) -> io::Result<PackStats> {
             entries: Vec::new(),
         },
         ids: HashMap::new(),
+        stripe: Vec::new(),
         discovered: 0,
         refs: 0,
         stats: PackStats {
@@ -81,6 +83,7 @@ struct Writer<'a> {
     compressor: zstd::bulk::Compressor<'static>,
     manifest: Manifest,
     ids: HashMap<blake3::Hash, usize>,
+    stripe: Vec<Vec<u8>>,
     discovered: usize,
     refs: usize,
     stats: PackStats,
@@ -172,18 +175,31 @@ impl Writer<'_> {
         } else {
             (Codec::Raw, data)
         };
-        let offset = self.append_frame(payload)?;
+        let offset = self.stats.archive_bytes;
+        let frame = pack(payload)?;
+        self.stats.archive_bytes += frame.len() as u64;
+        self.stripe.push(frame);
+        if self.stripe.len() == STRIPE {
+            self.flush_stripe()?;
+        }
         self.manifest.chunks.push(Chunk {
             offset,
             stored: payload.len(),
             size: data.len(),
             codec,
             hash: hash.to_hex().to_string(),
+            payload_hash: Some(blake3::hash(payload).to_hex().to_string()),
         });
         self.ids.insert(hash, id);
         self.stats.unique_bytes += data.len() as u64;
         self.stats.stored_bytes += payload.len() as u64;
         Ok(id)
+    }
+
+    fn flush_stripe(&mut self) -> io::Result<()> {
+        write_stripe(&mut self.output, &self.stripe)?;
+        self.stripe.clear();
+        Ok(())
     }
 
     fn append_frame(&mut self, data: &[u8]) -> io::Result<u64> {
@@ -195,8 +211,9 @@ impl Writer<'_> {
     }
 
     fn finish(mut self) -> io::Result<PackStats> {
+        self.flush_stripe()?;
         let manifest_offset = self.stats.archive_bytes;
-        self.manifest.validate(manifest_offset)?;
+        self.manifest.validate(manifest_offset, true)?;
         let manifest = serde_json::to_vec(&self.manifest).map_err(io::Error::other)?;
         if manifest.len() > MAX_MANIFEST {
             return Err(invalid("archive manifest exceeds 16 MiB"));
