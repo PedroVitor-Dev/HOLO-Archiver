@@ -347,13 +347,13 @@ impl Writer<'_> {
 
 fn checked_metadata(path: &Path) -> io::Result<Metadata> {
     let metadata = fs::symlink_metadata(path)?;
-    let mut link = metadata.file_type().is_symlink();
+    let link = metadata.file_type().is_symlink();
     #[cfg(windows)]
-    {
+    let link = {
         use std::os::windows::fs::MetadataExt;
         const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        link |= metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0;
-    }
+        link || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    };
     if link || !(metadata.is_file() || metadata.is_dir()) {
         return Err(invalid(format!(
             "unsupported source entry: {}",
