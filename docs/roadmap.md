@@ -124,6 +124,8 @@ A primeira entrega adicionou leitura por deslocamento com um buffer definido pel
 
 ## 8. Qualidade, desempenho e compatibilidade
 
+**Em andamento.** A matriz Rust foi ampliada para verificar arquitetura, formatação, lint, build release, testes de recuperação e leitura cruzada com a CLI publicada. Fuzzing, medições de desempenho e auditoria de componentes seguem nesta etapa. [Validação](../CONTRIBUTING.md#validar-alterações)
+
 - Montar CI para Rust em Windows x64, Linux x64 e macOS ARM64. Executar formatação, lint, testes, fixtures cruzadas, cenários de falha e builds release. Definir versões mínimas suportadas após testar nessas plataformas.
 - Adicionar fuzzing para cápsulas, manifesto, .hdict, codecs, caminhos e entradas da GUI vindas do núcleo. Estabelecer limites de bytes de saída, entradas, profundidade, metadados, símbolos e memória. Exercitar arquivos de expansão extrema, acesso concorrente, cancelamento e diretórios com links.
 - Comparar perfis de proteção com menor sobrecarga, incluindo agrupamento de payloads pequenos e controle de redundância. Usar máquina de referência e corpus fixos para três famílias de medição: pasta cotidiana, conjunto com versões duplicadas e arquivo grande de alta entropia. Medir p50/p95, pico de RSS, taxa de leitura/escrita, tamanho final, ganho líquido e tempo de reparo.

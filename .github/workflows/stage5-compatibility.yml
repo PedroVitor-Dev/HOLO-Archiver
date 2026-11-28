@@ -1,4 +1,4 @@
-name: Stage 5 compatibility
+name: Archive quality and compatibility
 
 on:
   push:
@@ -16,14 +16,30 @@ jobs:
         include:
           - id: windows
             runner: windows-2022
+            host: x86_64-pc-windows-msvc
           - id: linux
             runner: ubuntu-24.04
+            host: x86_64-unknown-linux-gnu
           - id: macos-arm
             runner: macos-15
+            host: aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: rustup show active-toolchain
+      - name: Verify native Rust toolchain
+        shell: pwsh
+        env:
+          HOLO_EXPECTED_HOST: ${{ matrix.host }}
+        run: |
+          $info = rustc -vV
+          $info
+          if ($LASTEXITCODE -ne 0 -or $info -notcontains "host: $env:HOLO_EXPECTED_HOST") {
+            throw "Expected a native Rust toolchain for $env:HOLO_EXPECTED_HOST."
+          }
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo build --release --locked --bin holo
       - run: cargo test --release --locked
       - run: cargo test --release --locked stage5_export_exchange -- --ignored --nocapture
         env:
@@ -50,3 +66,20 @@ jobs:
       - run: cargo test --release --locked stage5_import_exchange -- --ignored --nocapture
         env:
           HOLO_STAGE5_IMPORT: ${{ runner.temp }}/stage5-import
+      - name: Verify exchanged archives with the release CLI
+        shell: pwsh
+        env:
+          HOLO_STAGE5_IMPORT: ${{ runner.temp }}/stage5-import
+        run: |
+          cargo build --release --locked --bin holo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $binary = if ($IsWindows) { './target/release/holo.exe' } else { './target/release/holo' }
+          foreach ($producer in @('windows', 'linux', 'macos-arm')) {
+            $archive = Join-Path $env:HOLO_STAGE5_IMPORT "stage5-$producer/stage6-indexed-v1.holo"
+            & $binary verify $archive
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $hits = & $binary search $archive 'backup recovery' --semantic
+            if ($LASTEXITCODE -ne 0 -or $hits -notmatch '\tbackup\.txt$') {
+              throw "Release CLI failed to find the semantic fixture from $producer."
+            }
+          }
