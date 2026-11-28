@@ -579,3 +579,5 @@ mod hybrid;
 mod shared;
 
 mod profiles;
+
+mod parallel;

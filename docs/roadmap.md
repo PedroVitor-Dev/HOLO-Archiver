@@ -86,7 +86,7 @@ A [especificação v0.4](format-v0.4.md) documenta os codecs e o cache. A [avali
 
 **Aceite.** Artefatos gerados e lidos em Windows x64, Linux x64 e macOS ARM64 recuperam os hashes de referência. O corpus publicado mostra onde o neural oferece ganho e qual custo introduz. Inferência ocorre offline.
 
-**Em andamento.** A primeira rodada treinou um modelo INT8 de bytes, verificou equivalência entre inferência direta e cache, mediu o híbrido LZ + rede e comparou arquivos completos com RAR. O candidato fica na bancada enquanto o resultado em tamanho e tempo favorecer codecs atuais. A primeira prioridade de tamanho é medir proteção compartilhada e seus efeitos em reparo e acesso seletivo. [Resultados e comandos](model-evaluation.md#etapa-5--primeiro-treino-e-medições)
+**Em andamento.** A primeira rodada treinou um modelo INT8 de bytes, verificou equivalência entre inferência direta e cache, mediu o híbrido LZ + rede e comparou arquivos completos com RAR. O candidato fica na bancada enquanto o resultado em tamanho e tempo favorecer codecs atuais. A segunda rodada validou proteção compartilhada em disco, comparou Zstd 3 e 6 em arquivos completos e mediu paralelismo e viés online. O candidato de 256 KiB segue para corpus maior e revisão da perda concentrada. [Primeira rodada](model-evaluation.md#etapa-5--primeiro-treino-e-medições) · [Segunda rodada](stage-5-experiments.md)
 
 ## 6. Exploração virtual e busca semântica
 

@@ -96,3 +96,7 @@ cargo test --release --locked measure_archive_tools -- --ignored --nocapture
 ```
 
 Os candidatos vivem no código de teste. Os números deste corpus pequeno orientam os próximos experimentos. A Etapa 5 segue aberta para corpus maior, comparação com outros modelos, exportação de pesos, medição cruzada e critérios de promoção. Para contexto sobre predição neural seguida de codificação aritmética, veja o trabalho original do [NNCP](https://bellard.org/nncp/nncp.pdf).
+
+## Segunda rodada
+
+As prioridades acima foram retomadas com um protótipo de proteção compartilhada, medições Zstd em contêineres reais, paralelismo e adaptação de viés. [Resultados e reprodução](stage-5-experiments.md)
