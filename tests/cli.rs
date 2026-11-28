@@ -219,3 +219,65 @@ fn cli_round_trips_a_selected_arithmetic_block() -> io::Result<()> {
     assert_eq!(fs::read(root.join("restored.txt"))?, data);
     Ok(())
 }
+
+#[test]
+fn cli_structured_profile_uses_columnar_codec_and_preserves_fallback() -> io::Result<()> {
+    use std::fmt::Write;
+    let temp = tempfile::tempdir()?;
+    let root = temp.path();
+    fs::create_dir(root.join("input"))?;
+    let mut logs = String::new();
+    let mut mixed = String::new();
+    for id in 0..3000 {
+        writeln!(
+            &mut logs,
+            "request_id={id:07} status=ready duration={} attempts={} region=br",
+            id * 371 % 529,
+            id * 101 % 87
+        )
+        .unwrap();
+        if id % 2 == 0 {
+            writeln!(&mut mixed, "received id={id}").unwrap();
+        } else {
+            writeln!(&mut mixed, "(worker) state=ready, record={id}").unwrap();
+        }
+    }
+    fs::write(root.join("input/normal.log"), logs.as_bytes())?;
+    fs::write(root.join("input/mixed.log"), mixed.as_bytes())?;
+    let run = |args: &[&str]| {
+        let result = Command::new(env!("CARGO_BIN_EXE_holo"))
+            .args(args)
+            .current_dir(root)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        String::from_utf8(result.stdout).unwrap()
+    };
+    let base = run(&["pack", "input", "baseline.holo"]);
+    assert!(base.contains("columnar=0/0"));
+    let encoded = run(&["pack", "input", "structured.holo", "--structured"]);
+    assert!(
+        !encoded.split_once("columnar=").unwrap().1.starts_with("0/"),
+        "{encoded}"
+    );
+    assert!(
+        fs::metadata(root.join("structured.holo"))?.len()
+            < fs::metadata(root.join("baseline.holo"))?.len()
+    );
+    assert!(run(&["verify", "structured.holo"]).contains("archive\tIntact"));
+    run(&["unpack", "structured.holo", "restored"]);
+    assert_eq!(fs::read(root.join("restored/normal.log"))?, logs.as_bytes());
+    assert_eq!(fs::read(root.join("restored/mixed.log"))?, mixed.as_bytes());
+    let clean = fs::read(root.join("structured.holo"))?;
+    let mut damaged = clean.clone();
+    damaged[6..6 + 1102].fill(0);
+    fs::write(root.join("damaged-structured.holo"), damaged)?;
+    assert!(run(&["verify", "damaged-structured.holo"]).contains("archive\tRecovered"));
+    run(&["heal", "damaged-structured.holo", "healed-structured.holo"]);
+    assert_eq!(fs::read(root.join("healed-structured.holo"))?, clean);
+    Ok(())
+}

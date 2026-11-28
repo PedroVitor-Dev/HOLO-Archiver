@@ -14,7 +14,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | Comando | Comportamento |
 | --- | --- |
 | `holo --help` | Mostra os comandos disponíveis. |
-| `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict]` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
+| `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured]` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
 | `holo list ARQUIVO.holo` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. |
 | `holo unpack ARQUIVO.holo SAÍDA` | Restaura o conteúdo completo. Cria uma pasta para um contêiner de pasta ou um arquivo para um contêiner de arquivo único. |
 | `holo extract ARQUIVO.holo ENTRADA SAÍDA` | Extrai um arquivo pelo caminho exato mostrado por `list`, com `/` entre componentes. |
@@ -59,6 +59,10 @@ holo salvage arquivo-danificado.holo Arquivos.resgatados
 ```
 
 O resgate pode devolver código 0 mesmo com arquivos omitidos. Confira a contagem final e as linhas que começam com `missing`. Para automações, trate a saída textual como experimental.
+
+## Compactação estruturada
+
+Use `--structured` no final de `pack` para testar o codec colunar em blocos regulares de JSONL, NDJSON, logs e SQL. O resumo indica os blocos selecionados. O leitor escolhe o decoder automaticamente. Arquivos que contêm blocos colunares exigem HOLO 0.5.1 ou posterior. [Formato e medições](structured-compression.md)
 
 ## Dicionários .hdict
 

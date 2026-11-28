@@ -37,3 +37,5 @@ Um segundo teste confere que a leitura seletiva evita grupos alheios, e que a pe
 ```powershell
 cargo test --release --locked measure_v05_multigroup -- --ignored --nocapture
 ```
+
+A release 0.5.1 reserva o ID 4 para o codec colunar opcional. O layout de grupos e o marcador 00 05 são os mesmos. [Extensão, compatibilidade e benchmarks](structured-compression.md)

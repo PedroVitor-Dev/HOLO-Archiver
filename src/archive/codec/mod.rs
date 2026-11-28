@@ -1,4 +1,5 @@
 mod arithmetic;
+mod columnar;
 mod dictionary;
 mod route;
 
@@ -24,6 +25,7 @@ pub(super) enum Coding {
     Zstd,
     ZstdDictionary,
     Arithmetic,
+    Columnar,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -47,6 +49,7 @@ impl Coding {
             Self::Zstd => 1,
             Self::ZstdDictionary => 2,
             Self::Arithmetic => 3,
+            Self::Columnar => 4,
         })
     }
 }
@@ -58,6 +61,7 @@ impl Codec {
             Self::Legacy(LegacyCodec::Zstd) | Self::Id(1) => Ok(Coding::Zstd),
             Self::Id(2) => Ok(Coding::ZstdDictionary),
             Self::Id(3) => Ok(Coding::Arithmetic),
+            Self::Id(4) => Ok(Coding::Columnar),
             Self::Id(id) => Err(invalid(format!("unsupported block codec ID {id}"))),
         }
     }
@@ -70,6 +74,8 @@ pub struct RoutingStats {
     pub dictionary: usize,
     pub arithmetic: usize,
     pub arithmetic_trials: usize,
+    pub columnar: usize,
+    pub columnar_trials: usize,
     pub packed_bypass: usize,
     pub entropy_bypass: usize,
 }
@@ -78,6 +84,7 @@ pub(super) struct BlockEncoder<'a> {
     zstd: zstd::bulk::Compressor<'static>,
     dictionary: Option<(&'a Dictionary, zstd::bulk::Compressor<'static>)>,
     pub stats: RoutingStats,
+    pub structured: bool,
 }
 
 impl<'a> BlockEncoder<'a> {
@@ -92,6 +99,7 @@ impl<'a> BlockEncoder<'a> {
             zstd: zstd::bulk::Compressor::new(level)?,
             dictionary,
             stats: RoutingStats::default(),
+            structured: false,
         })
     }
 
@@ -142,7 +150,16 @@ impl<'a> BlockEncoder<'a> {
                 selected = (Coding::ZstdDictionary, Cow::Owned(candidate));
             }
         }
-        if !packed
+        if self.structured && !packed && domain.is_text() && columnar::eligible(path, data.len()) {
+            self.stats.columnar_trials += 1;
+            if let Some(candidate) = columnar::compress(data, &mut self.zstd)?
+                && candidate.len() + (selected.1.len() / 10).max(128) <= selected.1.len()
+            {
+                selected = (Coding::Columnar, Cow::Owned(candidate));
+            }
+        }
+        if selected.0 != Coding::Columnar
+            && !packed
             && domain.is_text()
             && data.len() >= 1024
             && protected_len(selected.1.len()) > protected_len(1)
@@ -169,6 +186,7 @@ impl<'a> BlockEncoder<'a> {
             Coding::Zstd => self.stats.zstd += 1,
             Coding::ZstdDictionary => self.stats.dictionary += 1,
             Coding::Arithmetic => self.stats.arithmetic += 1,
+            Coding::Columnar => self.stats.columnar += 1,
         }
         Ok(selected)
     }
@@ -238,6 +256,7 @@ impl BlockDecoder {
         match codec {
             Coding::Raw => Ok(data),
             Coding::Arithmetic => arithmetic::decode(&data, size, BytePredictor::new()),
+            Coding::Columnar => columnar::decompress(&data, size),
             Coding::Zstd => self
                 .zstd
                 .decompress(&data, size)

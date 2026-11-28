@@ -18,7 +18,9 @@ use crate::{MAX_INPUT, protected_len};
 pub use codec::{Dictionary, Domain, RoutingStats};
 pub use protection::{GroupHealth, GroupState};
 pub use recovery::{FileHealth, NamedGroup, SalvageReport, Verification};
-pub use writer::{PackStats, pack_path, pack_path_with_dictionary};
+pub use writer::{
+    PackOptions, PackStats, pack_path, pack_path_with_dictionary, pack_path_with_options,
+};
 
 pub const HEADER: &[u8; 6] = b"HOLO\x00\x05";
 const CODEC_HEADER: &[u8; 6] = b"HOLO\x00\x04";

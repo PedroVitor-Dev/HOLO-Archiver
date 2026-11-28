@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use holo_archiver::archive::{
-    Archive, Dictionary, Domain, GroupState, HEADER, pack_path_with_dictionary,
+    Archive, Dictionary, Domain, GroupState, HEADER, PackOptions, pack_path_with_options,
     write_recovered_bytes,
 };
 use holo_archiver::{MAX_ARCHIVE, unpack};
@@ -40,12 +40,8 @@ fn run() -> io::Result<()> {
             println!("{}", usage());
             Ok(())
         }
-        [command, input, output] if command == "pack" => {
-            run_pack(Path::new(input), Path::new(output), None)
-        }
-        [command, input, output, flag, package] if command == "pack" && flag == "--dict" => {
-            let dictionary = Dictionary::open(Path::new(package))?;
-            run_pack(Path::new(input), Path::new(output), Some(&dictionary))
+        [command, input, output, options @ ..] if command == "pack" => {
+            run_pack(Path::new(input), Path::new(output), options)
         }
         [command, operation, raw, output, domain, license, origin]
             if command == "dict" && operation == "create" =>
@@ -196,20 +192,44 @@ fn utf8(value: &OsStr) -> io::Result<&str> {
     })
 }
 
-fn run_pack(input: &Path, output: &Path, dictionary: Option<&Dictionary>) -> io::Result<()> {
-    let stats = pack_path_with_dictionary(input, output, dictionary)?;
+fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> io::Result<()> {
+    let mut dictionary = None;
+    let mut structured = false;
+    while !options.is_empty() {
+        match options {
+            [flag, rest @ ..] if flag == "--structured" && !structured => {
+                structured = true;
+                options = rest;
+            }
+            [flag, path, rest @ ..] if flag == "--dict" && dictionary.is_none() => {
+                dictionary = Some(Dictionary::open(Path::new(path))?);
+                options = rest;
+            }
+            _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, usage())),
+        }
+    }
+    let stats = pack_path_with_options(
+        input,
+        output,
+        PackOptions {
+            dictionary: dictionary.as_ref(),
+            structured,
+        },
+    )?;
     println!(
         "Original: {} B | Unique: {} B | Stored before protection: {} B | Archive: {} B",
         stats.original_bytes, stats.unique_bytes, stats.stored_bytes, stats.archive_bytes
     );
     let counts = stats.routing;
     println!(
-        "Blocks: raw={} zstd={} dictionary={} arithmetic={}/{} trials | bypass: signature={} entropy={}",
+        "Blocks: raw={} zstd={} dictionary={} arithmetic={}/{} trials columnar={}/{} trials | bypass: signature={} entropy={}",
         counts.raw,
         counts.zstd,
         counts.dictionary,
         counts.arithmetic,
         counts.arithmetic_trials,
+        counts.columnar,
+        counts.columnar_trials,
         counts.packed_bypass,
         counts.entropy_bypass
     );
@@ -257,5 +277,5 @@ fn open_input(path: &OsStr) -> io::Result<File> {
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict]\n  holo list INPUT.holo\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured]\n  holo list INPUT.holo\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
 }

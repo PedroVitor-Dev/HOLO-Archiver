@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use super::corpus::{self, Split};
 use super::io;
-use crate::archive::{Archive, GroupState, pack_path};
+use crate::archive::{Archive, GroupState, PackOptions, pack_path, pack_path_with_options};
 
 fn directory(variable: &str) -> io::Result<PathBuf> {
     env::var_os(variable)
@@ -23,6 +23,15 @@ fn stage5_export_exchange() -> io::Result<()> {
     let input = temp.path().join("corpus");
     corpus::write_split(&samples, Split::Test, &input)?;
     let stats = pack_path(&input, &output.join("stage5-v1.holo"))?;
+    let structured = pack_path_with_options(
+        &input,
+        &output.join("stage5-structured-v1.holo"),
+        PackOptions {
+            structured: true,
+            ..PackOptions::default()
+        },
+    )?;
+    assert!(structured.routing.columnar > 0);
     println!(
         "Exported {} B from {}/{}",
         stats.archive_bytes,
@@ -40,21 +49,21 @@ fn stage5_import_exchange() -> io::Result<()> {
     corpus::verify_manifest(&samples)?;
     let temp = tempfile::tempdir()?;
     for producer in ["windows", "linux", "macos-arm"] {
-        let original = input
-            .join(format!("stage5-{producer}"))
-            .join("stage5-v1.holo");
-        let mut archive = Archive::open(File::open(&original)?)?;
-        assert_eq!(archive.verify()?.state(), GroupState::Intact);
-        let output = temp.path().join(producer);
-        archive.extract(&output)?;
-        for sample in samples.iter().filter(|row| row.record.split == Split::Test) {
-            assert_eq!(fs::read(output.join(&sample.record.name))?, sample.data);
+        for variant in ["stage5-v1.holo", "stage5-structured-v1.holo"] {
+            let original = input.join(format!("stage5-{producer}")).join(variant);
+            let mut archive = Archive::open(File::open(&original)?)?;
+            assert_eq!(archive.verify()?.state(), GroupState::Intact);
+            let output = temp.path().join(format!("{producer}-{variant}"));
+            archive.extract(&output)?;
+            for sample in samples.iter().filter(|row| row.record.split == Split::Test) {
+                assert_eq!(fs::read(output.join(&sample.record.name))?, sample.data);
+            }
+            println!(
+                "{}/{} restored {producer} {variant}",
+                env::consts::OS,
+                env::consts::ARCH
+            );
         }
-        println!(
-            "{}/{} restored {producer} archive",
-            env::consts::OS,
-            env::consts::ARCH
-        );
     }
     Ok(())
 }

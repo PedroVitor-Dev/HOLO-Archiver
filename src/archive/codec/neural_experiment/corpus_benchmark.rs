@@ -6,7 +6,7 @@ use std::process::Command;
 
 use super::corpus::{self, Sample, Split};
 use super::*;
-use crate::archive::{Archive, pack_path};
+use crate::archive::{Archive, PackOptions, pack_path, pack_path_with_options};
 
 type Conversion<'a> = dyn Fn(&Path, &Path) -> io::Result<()> + 'a;
 
@@ -42,7 +42,7 @@ fn time_archives(
     packing.sort_by(f64::total_cmp);
     unpacking.sort_by(f64::total_cmp);
     sizes.sort_unstable();
-    if name == "holo" {
+    if name.starts_with("holo") {
         assert_eq!(sizes[0], sizes[4]);
     }
     println!(
@@ -95,6 +95,25 @@ fn stage5_archive_benchmarks() -> io::Result<()> {
             split,
             &samples,
             &|input, path| pack_path(input, path).map(|_| ()),
+            &|path, output| Archive::open(File::open(path)?)?.extract(output),
+        )?;
+        time_archives(
+            "holo-structured",
+            &directory,
+            split,
+            &samples,
+            &|input, path| {
+                let stats = pack_path_with_options(
+                    input,
+                    path,
+                    PackOptions {
+                        structured: true,
+                        ..PackOptions::default()
+                    },
+                )?;
+                assert!(stats.routing.columnar > 0);
+                Ok(())
+            },
             &|path, output| Archive::open(File::open(path)?)?.extract(output),
         )?;
         if let Some(rar) = env::var_os("HOLO_BENCH_RAR") {

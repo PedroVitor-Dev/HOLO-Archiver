@@ -26,6 +26,12 @@ pub struct PackStats {
     pub routing: RoutingStats,
 }
 
+#[derive(Default)]
+pub struct PackOptions<'a> {
+    pub dictionary: Option<&'a Dictionary>,
+    pub structured: bool,
+}
+
 pub fn pack_path(input: &Path, destination: &Path) -> io::Result<PackStats> {
     pack_path_with_dictionary(input, destination, None)
 }
@@ -35,7 +41,22 @@ pub fn pack_path_with_dictionary(
     destination: &Path,
     dictionary: Option<&Dictionary>,
 ) -> io::Result<PackStats> {
-    pack_in_format(input, destination, dictionary, 3, HEADER)
+    pack_path_with_options(
+        input,
+        destination,
+        PackOptions {
+            dictionary,
+            ..PackOptions::default()
+        },
+    )
+}
+
+pub fn pack_path_with_options(
+    input: &Path,
+    destination: &Path,
+    options: PackOptions<'_>,
+) -> io::Result<PackStats> {
+    pack_in_format(input, destination, options, 3, HEADER)
 }
 
 #[cfg(test)]
@@ -48,7 +69,10 @@ pub(super) fn pack_at_level(
     pack_in_format(
         input,
         destination,
-        dictionary,
+        PackOptions {
+            dictionary,
+            ..PackOptions::default()
+        },
         zstd_level,
         super::CODEC_HEADER,
     )
@@ -62,7 +86,7 @@ pub(super) fn pack_v04(input: &Path, destination: &Path) -> io::Result<PackStats
 fn pack_in_format(
     input: &Path,
     destination: &Path,
-    dictionary: Option<&Dictionary>,
+    options: PackOptions<'_>,
     zstd_level: i32,
     header: &[u8; 6],
 ) -> io::Result<PackStats> {
@@ -78,9 +102,12 @@ fn pack_in_format(
     require_new(destination)?;
 
     let mut staging = tempfile::NamedTempFile::new_in(output_parent)?;
+    let dictionary = options.dictionary;
+    let mut encoder = BlockEncoder::new(dictionary, zstd_level)?;
+    encoder.structured = options.structured;
     let mut writer = Writer {
         output: staging.as_file_mut(),
-        encoder: BlockEncoder::new(dictionary, zstd_level)?,
+        encoder,
         dictionary,
         manifest: Manifest {
             folder: meta.is_dir(),

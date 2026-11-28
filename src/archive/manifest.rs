@@ -116,6 +116,9 @@ impl Manifest {
         let mut chunk_hashes = HashSet::new();
         for chunk in &self.chunks {
             let coding = chunk.codec.coding()?;
+            if coding == Coding::Columnar && version < 5 {
+                return Err(invalid("columnar codec requires format 0.5"));
+            }
             uses_dictionary |= coding == Coding::ZstdDictionary;
             if matches!(chunk.codec, Codec::Id(_)) != (version >= 4) {
                 return Err(invalid(

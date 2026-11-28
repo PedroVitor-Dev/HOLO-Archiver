@@ -90,6 +90,8 @@ A [especificação v0.4](format-v0.4.md) documenta os codecs e o cache. A [avali
 
 O corpus v1 congelou 33 amostras, incluindo código real e conjuntos controlados. A terceira rodada mediu HOLO, RAR, 7-Zip, Zstd e um candidato INT8 contextual. O candidato ficou experimental. A matriz nativa de leitura cruzada está configurada para rodar no GitHub após o push. [Corpus e resultados](stage-5-corpus-results.md)
 
+A v0.5.1 adicionou um perfil estruturado opt-in para registros regulares. A transformação colunar venceu o Zstd 19 nos três conjuntos estruturados sintéticos e reduziu o contêiner misto em 18,4%. O seletor atual é determinístico. A ativação por padrão depende de amostras reais mais variadas. [Formato e benchmark](structured-compression.md)
+
 ## 6. Exploração virtual e busca semântica
 
 - Criar API de leitura lógica por entrada e intervalo, reutilizada pelo CLI, visualizador e busca. Ler chunks e trechos sob demanda, com orçamento de memória e cancelamento.

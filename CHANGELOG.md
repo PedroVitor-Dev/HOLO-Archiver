@@ -2,6 +2,12 @@
 
 As versões abaixo são marcos experimentais registrados no repositório. A especificação 1.0 vai definir o compromisso de compatibilidade estável.
 
+## 0.5.1
+
+- Opção experimental `pack --structured` para JSONL, NDJSON, logs e SQL com registros regulares.
+- Codec colunar reversível com Zstd e fallback por benefício mínimo no payload.
+- [Especificação e medições](docs/structured-compression.md).
+
 ## 0.5.0
 
 - Grupos de proteção RaptorQ compartilhados de até 256 KiB ao gravar novos arquivos.
