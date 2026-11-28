@@ -191,13 +191,40 @@ impl<R: Read + Seek> Archive<R> {
 
     pub fn extract_file(&mut self, name: &str, destination: &Path) -> io::Result<()> {
         let (manifest, reader) = self.parts();
-        let file = manifest
-            .entries
-            .iter()
-            .find(|entry| entry.path == name)
-            .and_then(|entry| entry.file.as_ref())
-            .ok_or_else(|| io::Error::new(ErrorKind::NotFound, "no file with that archive path"))?;
-        write_file(reader, file, destination)
+        write_file(reader, find_file(manifest, name)?, destination)
+    }
+
+    /// Read entry bytes at a logical offset, verifying each touched chunk.
+    ///
+    /// The caller bounds the result with its buffer and can cancel between calls.
+    /// At or beyond EOF, returns zero. An error may leave the buffer partially filled.
+    /// Use full extraction or verification to check the whole-file digest.
+    pub fn read_range(&mut self, name: &str, offset: u64, output: &mut [u8]) -> io::Result<usize> {
+        let (manifest, mut reader) = self.parts();
+        let file = find_file(manifest, name)?;
+        if output.is_empty() || offset >= file.size {
+            return Ok(0);
+        }
+
+        let mut skip = offset;
+        let mut written = 0;
+        for &id in &file.chunks {
+            let size = reader.chunks[id].size as u64;
+            if skip >= size {
+                skip -= size;
+                continue;
+            }
+            let chunk = reader.decoded_chunk(id)?;
+            let tail = &chunk[skip as usize..];
+            let count = tail.len().min(output.len() - written);
+            output[written..written + count].copy_from_slice(&tail[..count]);
+            written += count;
+            if written == output.len() {
+                break;
+            }
+            skip = 0;
+        }
+        Ok(written)
     }
 
     fn parts(&mut self) -> (&Manifest, ChunkReader<'_, R>) {
@@ -214,6 +241,15 @@ impl<R: Read + Seek> Archive<R> {
             },
         )
     }
+}
+
+fn find_file<'a>(manifest: &'a Manifest, name: &str) -> io::Result<&'a ArchivedFile> {
+    manifest
+        .entries
+        .iter()
+        .find(|entry| entry.path == name)
+        .and_then(|entry| entry.file.as_ref())
+        .ok_or_else(|| io::Error::new(ErrorKind::NotFound, "no file with that archive path"))
 }
 
 fn manifest_span(size: usize) -> u64 {
@@ -270,11 +306,15 @@ impl<R: Read + Seek> ChunkReader<'_, R> {
         )
     }
 
+    fn decoded_chunk(&mut self, id: usize) -> io::Result<Vec<u8>> {
+        let (payload, _) = self.recover(id)?.required(&format!("chunk:{id}"))?;
+        decode_chunk(&self.chunks[id], payload, self.decoder)
+    }
+
     fn decode(&mut self, file: &ArchivedFile, mut output: impl Write) -> io::Result<()> {
         let mut digest = blake3::Hasher::new();
         for &id in &file.chunks {
-            let (payload, _) = self.recover(id)?.required(&format!("chunk:{id}"))?;
-            let data = decode_chunk(&self.chunks[id], payload, self.decoder)?;
+            let data = self.decoded_chunk(id)?;
             digest.update(&data);
             output.write_all(&data)?;
         }

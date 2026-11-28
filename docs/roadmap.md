@@ -98,6 +98,8 @@ A v0.5.2 trata mudança de esquema em janelas. A medição separou o modo sólid
 
 ## 6. Exploração virtual e busca semântica
 
+**Em andamento.** A primeira entrega adicionou leitura por deslocamento com um buffer definido pelo chamador e prévia de texto pelo CLI. A leitura verifica os hashes dos chunks acessados. Os testes de I/O cobrem o formato intercalado e os grupos compartilhados. [Comandos](cli.md#compactar-e-extrair)
+
 - Criar API de leitura lógica por entrada e intervalo, reutilizada pelo CLI, visualizador e busca. Ler chunks e trechos sob demanda, com orçamento de memória e cancelamento.
 - Versionar o índice opcional, com IDs das entradas, offsets, origem dos trechos e IDs do modelo e tokenizador. Incluir o índice na proteção por grupo e medir tamanho, geração, tempo de consulta e impacto de índice ausente ou danificado.
 - Implementar segmentação determinística, embeddings locais pré-instaláveis e busca lexical para comparação e fallback. Testar consultas em português e inglês com julgamentos de relevância.

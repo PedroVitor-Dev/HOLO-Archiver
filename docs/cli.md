@@ -16,6 +16,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo --help` | Mostra os comandos disponíveis. |
 | `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured]` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
 | `holo list ARQUIVO.holo` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. |
+| `holo preview ARQUIVO.holo ENTRADA OFFSET TAMANHO` | Mostra uma prévia de texto a partir do deslocamento em bytes. O resultado termina no fim da entrada ou no limite solicitado, de até 65.536 bytes. |
 | `holo unpack ARQUIVO.holo SAÍDA` | Restaura o conteúdo completo. Cria uma pasta para um contêiner de pasta ou um arquivo para um contêiner de arquivo único. |
 | `holo extract ARQUIVO.holo ENTRADA SAÍDA` | Extrai um arquivo pelo caminho exato mostrado por `list`, com `/` entre componentes. |
 | `holo verify ARQUIVO.holo` | Verifica cabeçalho, grupos e arquivos. Imprime as contagens de símbolos e o estado final. |
@@ -31,11 +32,14 @@ Com uma pasta `Documentos` que contém `projetos/notas.txt`:
 ```powershell
 holo pack Documentos exemplo.holo
 holo list exemplo.holo
+holo preview exemplo.holo "projetos/notas.txt" 0 4096
 holo extract exemplo.holo "projetos/notas.txt" notas.recuperadas.txt
 holo unpack exemplo.holo Documentos.recuperados
 ```
 
 O conteúdo da pasta aparece diretamente dentro de `Documentos.recuperados`. A listagem consulta metadados. Para verificar também o conteúdo, use `verify`.
+
+A prévia lê os chunks necessários e confere o hash de cada chunk decodificado. Imprime o texto em UTF-8, substitui sequências UTF-8 inválidas e escapa caracteres de controle, preservando tabulações e quebras de linha. Use `verify` para conferir o hash do arquivo completo.
 
 ## Diagnosticar danos
 
@@ -78,7 +82,7 @@ holo verify exemplo.holo --dict-dir Cache
 holo unpack exemplo.holo Documentos.recuperados --dict-dir Cache
 ```
 
-A opção `--dict` habilita a tentativa. O `.holo` só recebe a dependência se o dicionário trouxer ganho suficiente. Se o resumo mostrar `Required dictionary`, compartilhe também o `.hdict`. A importação grava no cache com o nome derivado do BLAKE3. O `list` mostra a dependência mesmo se ela estiver ausente, e o `verify` indica os arquivos que dependem dela. A opção `--dict-dir CACHE` pode ser usada no final de `list`, `verify`, `heal`, `salvage`, `unpack` ou `extract`. [Especificação do pacote](format-v0.4.md#pacote-hdict-v1)
+A opção `--dict` habilita a tentativa. O `.holo` só recebe a dependência se o dicionário trouxer ganho suficiente. Se o resumo mostrar `Required dictionary`, compartilhe também o `.hdict`. A importação grava no cache com o nome derivado do BLAKE3. O `list` mostra a dependência mesmo se ela estiver ausente, e o `verify` indica os arquivos que dependem dela. A opção `--dict-dir CACHE` pode ser usada no final de `list`, `preview`, `verify`, `heal`, `salvage`, `unpack` ou `extract`. [Especificação do pacote](format-v0.4.md#pacote-hdict-v1)
 
 ## Compatibilidade e limites
 

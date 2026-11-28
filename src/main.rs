@@ -1,7 +1,7 @@
 use std::env;
 use std::ffi::OsStr;
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -28,7 +28,7 @@ fn run() -> io::Result<()> {
         && flag == "--dict-dir"
         && matches!(
             command.to_str(),
-            Some("list" | "verify" | "heal" | "salvage" | "unpack" | "extract")
+            Some("list" | "preview" | "verify" | "heal" | "salvage" | "unpack" | "extract")
         )
     {
         directory = Some(PathBuf::from(path));
@@ -73,6 +73,29 @@ fn run() -> io::Result<()> {
                 match entry.size {
                     Some(bytes) => println!("file\t{bytes}\t{}", entry.path),
                     None => println!("dir\t-\t{}", entry.path),
+                }
+            }
+            Ok(())
+        }
+        [command, input, entry, offset, length] if command == "preview" => {
+            let offset = utf8(offset)?.parse().map_err(io::Error::other)?;
+            let length: usize = utf8(length)?.parse().map_err(io::Error::other)?;
+            if length > 65_536 {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "preview length must be at most 65536 bytes",
+                ));
+            }
+            let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
+            let mut bytes = vec![0; length];
+            let count = archive.read_range(utf8(entry)?, offset, &mut bytes)?;
+            let text = String::from_utf8_lossy(&bytes[..count]);
+            let mut stdout = io::stdout().lock();
+            for ch in text.chars() {
+                match ch {
+                    '\n' | '\t' => write!(stdout, "{ch}")?,
+                    ch if ch.is_control() => write!(stdout, "{}", ch.escape_default())?,
+                    ch => write!(stdout, "{ch}")?,
                 }
             }
             Ok(())
@@ -278,5 +301,5 @@ fn open_input(path: &OsStr) -> io::Result<File> {
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured]\n  holo list INPUT.holo\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured]\n  holo list INPUT.holo\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
 }

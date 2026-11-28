@@ -29,6 +29,7 @@ fn cli_packs_lists_extracts_and_reads_legacy_archive() -> io::Result<()> {
     assert!(stats.contains("Original: 5 B | Unique: 5 B"));
     let list = run(&["list", "new.holo"]);
     assert_eq!(list, "dir\t-\tempty\nfile\t5\tnotes.txt\n");
+    assert_eq!(run(&["preview", "new.holo", "notes.txt", "2", "8"]), "tes");
     run(&["extract", "new.holo", "notes.txt", "selected.txt"]);
     assert_eq!(fs::read(temp.path().join("selected.txt"))?, b"notes");
     run(&["unpack", "new.holo", "restored"]);

@@ -55,6 +55,21 @@ fn shared_archive_keeps_selective_reads_and_repairs_across_groups() -> io::Resul
     let untouched = layout.groups.last().unwrap();
     let range = untouched.position..untouched.position + protected_len(untouched.length) as u64;
     archive.source.reads.clear();
+    let mut preview = [0; 128];
+    assert_eq!(
+        archive.read_range(samples[0].0, 17, &mut preview)?,
+        preview.len()
+    );
+    assert_eq!(preview, samples[0].1[17..145]);
+    assert!(!archive.source.reads.is_empty());
+    assert!(
+        archive
+            .source
+            .reads
+            .iter()
+            .all(|read| { read.end <= range.start || read.start >= range.end })
+    );
+    archive.source.reads.clear();
     let output = tmp.path().join("selected.bin");
     archive.extract_file(samples[0].0, &output)?;
     assert_eq!(fs::read(output)?, samples[0].1);

@@ -99,6 +99,37 @@ fn folder_round_trip_deduplicates_and_reads_only_selected_chunks() -> io::Result
         bytes: Cursor::new(bytes),
         reads: Vec::new(),
     })?;
+    archive.source.reads.clear();
+    let file = find_file(&archive.manifest, "repetido.bin")?;
+    let boundary = archive.manifest.chunks[file.chunks[0]].size;
+    let mut preview = [0; 32];
+    assert_eq!(
+        archive.read_range("repetido.bin", (boundary - 8) as u64, &mut preview)?,
+        preview.len()
+    );
+    assert_eq!(preview, shared[boundary - 8..boundary + 24]);
+    assert!(archive.source.reads.iter().all(|range| {
+        unrelated_positions.iter().all(|&position| {
+            range.end <= position || range.start >= position + crate::CAPSULE as u64
+        })
+    }));
+    assert_eq!(
+        archive.read_range("repetido.bin", 139_996, &mut preview)?,
+        4
+    );
+    assert_eq!(preview[..4], shared[139_996..]);
+    assert_eq!(
+        archive.read_range("repetido.bin", u64::MAX, &mut preview)?,
+        0
+    );
+    assert_eq!(archive.read_range("dados/zero.txt", 0, &mut preview)?, 0);
+    assert_eq!(
+        archive
+            .read_range("dados/vazio", 0, &mut preview)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::NotFound
+    );
     assert!(
         archive
             .entries()
