@@ -1,0 +1,128 @@
+# Roadmap do HOLO Archiver
+
+O HOLO é um arquivador desktop voltado ao uso cotidiano. A versão 1.0.0 terá um formato aberto documentado, CLI, HOLO Studio para Windows, recuperação de danos verificável e operação offline com os componentes instalados. O modo padrão preservará os bytes originais. A seleção automática de codec deverá respeitar o tipo de conteúdo, o tempo de processamento e o espaço ocupado.
+
+## Sequência de entrega
+
+| Etapa | Marco | Entrega | Depende de |
+| --- | --- | --- | --- |
+| 1 | 0.1.0 | CLI experimental, cápsulas e recuperação de arquivo único | — |
+| 2 | 0.2.0 | Arquivos e pastas, deduplicação e acesso seletivo | 1 |
+| 3 | 0.3.0 | Proteção por blocos, diagnóstico e reparo | 2 |
+| 4 | 0.4.0 | Roteador, codificação entrópica e .hdict | 2 |
+| 5 | 0.5.0 | Predição neural lossless e modelos pré-treinados | 4 |
+| 6 | 0.6.0 | Exploração e busca semântica offline | 2, 3 |
+| 7 | 0.7.0 | HOLO Studio para Windows | 3, 5, 6 |
+| 8 | 0.8.0 | Portabilidade, escala, robustez e atualização | 3–7 |
+| 9 | 1.0.0-rc | Congelamento do formato e validação da distribuição | 8 |
+| 10 | 1.0.0 | Lançamento estável e manutenção | 9 |
+
+Os marcos indicam versões-alvo. O contrato de compatibilidade começa na especificação 1.0. Os nomes de codec, identificadores, limites e defaults experimentais podem evoluir até o congelamento.
+
+## 1. Núcleo experimental e teste de recuperação
+
+- [x] Criar o pacote Rust com biblioteca para transformar bytes e binário holo para uso no terminal.
+- [x] Definir o layout binário experimental em offsets explícitos, sem dependência da representação de structs Rust.
+- [x] Proteger um arquivo de até 256 KiB com um bloco RaptorQ e escrever metadados repetidos em cada cápsula.
+- [x] Verificar BLAKE3 por cápsula antes da decodificação e BLAKE3 dos bytes recuperados antes de criar o arquivo de saída.
+- [x] Validar entrada vazia, limites de tamanho, perda do início, truncamento, reordenação, arquivos misturados e perda irrecuperável.
+- [x] Sobrescrever exatamente 20% dos bytes de um arquivo de teste em quatro cápsulas contíguas e comparar a saída byte a byte.
+- [x] Exercitar pack e unpack pela CLI e documentar a reprodução do experimento.
+
+Artefatos da etapa: Cargo.lock, código, testes automatizados e especificação experimental. Consulte [formato v0.1](format-v0.1.md).
+
+## 2. Contêiner de arquivos e pastas
+
+- Modelar entradas de arquivo/diretório, caminhos relativos, tamanhos, hashes, metadados opcionais e ordem canônica. Especificar nomes Unicode, colisões por caixa/normalização, limites de profundidade e regras de portabilidade.
+- Implementar scanner incremental e política explícita para links simbólicos, junctions e arquivos alterados durante leitura. Testar caminhos absolutos, UNC, nomes reservados do Windows, travessia e conflitos arquivo/diretório.
+- Integrar FastCDC com parâmetros versionados, variando tamanhos mínimo, médio e máximo em benchmarks. Deduplicar por BLAKE3 com identidade de conteúdo. Aplicar Zstd por bloco quando o resultado reduzir o tamanho, com armazenamento direto como fallback.
+- Definir manifesto canônico com referências a chunks, IDs de codec, comprimentos comprimido e original e raiz Merkle. Proteger o manifesto com o mesmo modelo de falhas dos dados. Criar conjunto de bytes de referência da serialização.
+- Implementar pack de diretório, list, unpack completo e extração seletiva. Usar escrita temporária no destino, finalização segura e política de sobrescrita explícita. Testar disco cheio, interrupção e seleção de uma entrada com chunk compartilhado.
+- Migrar o fluxo de memória integral para streaming, com limites de memória independentes do volume total de entrada ou índice em disco quando necessário.
+
+**Aceite.** Pasta com diretórios vazios, nomes Unicode e arquivos repetidos restaura integralmente. Extração seletiva acessa apenas o manifesto e os blocos requeridos. O ganho de deduplicação aparece no relatório com bytes originais, únicos e armazenados.
+
+## 3. RaptorQ em escala, inspeção e autocura
+
+- Definir grupos de proteção, símbolos por bloco, mapeamento de ESI, tamanhos máximos e reserva de decodificação. Projetar posicionamento e entrelaçamento para diluir danos contíguos e proteger o bootstrap e o manifesto.
+- Implementar scanner de ressincronização com limites de CPU e memória sob ruído. Validar cabeçalho, versão, comprimentos, checksum, limites de identificadores e identidade antes de alocar ou atribuir símbolos.
+- Criar verify com estado por grupo, contagem de símbolos válidos/duplicados/danificados e checagem de conteúdo. Diferenciar resultado recuperado, recuperável somente após decodificação e dados faltantes.
+- Implementar heal para gravar outro arquivo verificável, preservando o original. Adicionar salvage explícito de entradas completas verificadas quando algum grupo for irrecuperável. Relatar lacunas por arquivo.
+- Construir injetor de falhas com sementes reprodutíveis. Cobrir cápsulas apagadas, corrupção de cabeçalho, inversão esparsa de bytes, rajadas em múltiplas posições, prefixo/sufixo truncado, deslocamento, duplicatas e reordenação. Avaliar cenários de 5%, 10%, 20% e 30%, incluindo perdas concentradas e limiares acima da capacidade.
+- Publicar matriz por perfil com padrão de dano, distribuição por bloco, sucesso, sobrecarga, tempo e memória. Derivar a margem por bloco a partir dos resultados.
+
+**Aceite.** Arquivos marcados como íntegros ou reparados passam pela verificação integral de conteúdo. O relatório expressa a recuperação por cenário e por grupo. Com 25 símbolos de reparo para 100 fonte, 25 símbolos são 20% dos 125 gravados, antes da margem de decodificação. Um byte modificado pode inutilizar uma cápsula inteira. [RFC 6330](https://www.rfc-editor.org/rfc/rfc6330.html)
+
+## 4. Interface de codecs, roteamento e dicionários
+
+- Definir interface por bloco para armazenamento direto, Zstd, Zstd com dicionário tradicional e codec de predição. Identificar versão e requisitos do decodificador em cada referência. Reservar IDs numéricos e definir tratamento de codecs desconhecidos.
+- Implementar roteamento conservador por assinatura, extensão, amostra de entropia e ganho observado. Limitar custo da sondagem, registrar decisões e testar formatos já comprimidos, mídia, binários, código, logs e dados tabulares.
+- Separar preditor e codificador entrópico. Prototipar range coder como baseline para o fluxo autoregressivo e medir rANS incluindo custo de reversão ou armazenamento de distribuições. Fixar normalização, ordem de símbolos, colocação de blocos e comportamento para fluxos truncados por meio de vetores de referência.
+- Definir .hdict como pacote de dados declarativo com versão, domínio, arquitetura, parâmetros, licença, origem, limites e digest BLAKE3 completo. Validar dimensões, tamanhos e compatibilidade antes de alocar. Resolver por digest com cache e importação local.
+- Decidir, por perfil de portabilidade, entre incorporar o modelo e distribuir o modelo junto ao arquivo. Explicar dependências no list/verify e expor o identificador exato de qualquer modelo ausente.
+
+**Aceite.** O roteador mantém a restauração bit a bit, aplica fallback por ganho líquido e usa o codec gravado durante a leitura. Um dicionário ausente ou incompatível produz diagnóstico acionável.
+
+## 5. Compressão neural determinística
+
+- Montar corpus versionado e redistribuível, com licenças e hashes, separando treino, validação e teste. Cobrir código, JSON, SQL, logs e texto em português e inglês. Incluir dados fora de distribuição e controles de atribuição.
+- Medir armazenamento direto, Zstd rápido, Zstd -19 e 7-Zip -mx=9, além de um preditor estatístico. Registrar máquina, versões, comandos, threads, compressão, descompressão, bytes, memória e custos de FEC e modelos.
+- Desenvolver um modelo inicial de bytes leve e treinado fora do aplicativo. Comparar arquitetura recorrente pequena, RWKV e SSM por qualidade, custo por byte e complexidade de implementação antes de selecionar o perfil de lançamento.
+- Especificar pesos INT8/INT16, acumuladores, deslocamentos, saturação, desempates, estado inicial e resets. Manter referência escalar e comparar cada backend SIMD com vetores de estado e distribuições. Empregar CPU como referência interoperável.
+- Medir tamanho de arquivo, p50/p95 e memória com modelos frios/quentes, com e sem pesos incorporados. Ligar o especialista no perfil automático apenas se a melhora superar a sobrecarga e respeitar o orçamento de tempo.
+
+**Aceite.** Artefatos gerados e lidos em Windows x64, Linux x64 e macOS ARM64 recuperam os hashes de referência. O corpus publicado mostra onde o neural oferece ganho e qual custo introduz. Inferência ocorre offline.
+
+## 6. Exploração virtual e busca semântica
+
+- Criar API de leitura lógica por entrada e intervalo, reutilizada pelo CLI, visualizador e busca. Ler chunks e trechos sob demanda, com orçamento de memória e cancelamento.
+- Versionar o índice opcional, com IDs das entradas, offsets, origem dos trechos e IDs do modelo e tokenizador. Incluir o índice na proteção por grupo e medir tamanho, geração, tempo de consulta e impacto de índice ausente ou danificado.
+- Implementar segmentação determinística, embeddings locais pré-instaláveis e busca lexical para comparação e fallback. Testar consultas em português e inglês com julgamentos de relevância.
+- Fornecer list, search e prévia em memória. Confirmar com rastreamento de I/O a ausência de extração integral e evitar persistir trechos sensíveis em logs, cache ou arquivos temporários por padrão.
+- Validar formatação e extração de texto de documentos selecionados com limites de tamanho, tempo e quantidade de trechos. Tratar PDFs escaneados, OCR e montagem como unidade do sistema como extensões posteriores.
+
+**Aceite.** Consultas offline retornam arquivos e trechos navegáveis. O pacote permanece extraível com o índice ausente ou sem o modelo de embeddings disponível.
+
+## 7. HOLO Studio
+
+- Prototipar fluxo de abrir, criar, explorar, buscar, verificar e reparar. Selecionar WPF para foco Windows ou Avalonia se o custo de manutenção e distribuição justificar expansão. Documentar a decisão após uma integração mínima com Rust.
+- Definir interface versionada com eventos de progresso, erro estruturado e cancelamento. Avaliar subprocesso com protocolo estável e FFI C conforme distribuição, estabilidade de ABI e isolamento de falhas.
+- Implementar arrastar e soltar, presets de compactação e proteção, árvore de entradas, prévia, diagnóstico de saúde e gerenciador local de dicionários. Exibir custo estimado do perfil e permitir configurar destino e conflitos.
+- Implementar navegação por teclado, escala de texto, foco, leitores de tela e contraste. Medir responsividade durante tarefas longas e verificar que cancelar fecha arquivos e limpa temporários.
+- Distribuir instalador offline para Windows x64. Validar instalação, primeira execução, desinstalação e associação .holo opt-in em máquina limpa. Considerar menu de contexto após validar instalação e upgrade.
+
+**Aceite.** Uma pessoa consegue compactar uma pasta, buscar conteúdo, recuperar uma entrada e reparar uma cópia danificada pela GUI, em máquina sem conexão.
+
+## 8. Qualidade, desempenho e compatibilidade
+
+- Montar CI para Rust em Windows x64, Linux x64 e macOS ARM64. Executar formatação, lint, testes, fixtures cruzadas, cenários de falha e builds release. Definir versões mínimas suportadas após testar nessas plataformas.
+- Adicionar fuzzing para cápsulas, manifesto, .hdict, codecs, caminhos e entradas da GUI vindas do núcleo. Estabelecer limites de bytes de saída, entradas, profundidade, metadados, símbolos e memória. Exercitar arquivos de expansão extrema, acesso concorrente, cancelamento e diretórios com links.
+- Usar máquina de referência e corpus fixos para três famílias de medição: pasta cotidiana, conjunto com versões duplicadas e arquivo grande de alta entropia. Medir p50/p95, pico de RSS, taxa de leitura/escrita, tamanho final, ganho líquido e tempo de reparo.
+- Usar como metas iniciais para calibrar na primeira rodada: pack p95 até 5 s para pasta de 100 MiB no perfil rápido; verificações de memória com pasta de 10 GiB e orçamento de 512 MiB para a CLI; regressão máxima de 10% nos tempos p95 do baseline aprovado. Publicar máquina, armazenamento, tamanho do corpus e exclusões de amostra.
+- Auditar licenças de dependências, modelos e corpus. Publicar avisos, hashes, manifesto de componentes e instruções de build. Verificar operação no modo avião e identificar qualquer proposta de integração online como opcional.
+
+**Aceite.** Matriz de CI aprovada, limites exercitados com arquivos adversos e métricas acompanhadas de resultados reproduzíveis ou exceções documentadas.
+
+## 9. Candidata à versão estável
+
+- Congelar a especificação pública de cápsulas, manifesto, IDs, perfis, .hdict, codecs e limites. Publicar regras para leitura de versões anteriores, rejeição de recursos obrigatórios desconhecidos e migração dos experimentos.
+- Publicar fixtures mínimas e completas com hashes, resultados de recuperação, vetores de codecs e exemplos de incompatibilidade para implementações independentes.
+- Validar distribuição limpa e atualização incluindo assinaturas quando disponíveis, checksums, licenças, modelos opcionais e instruções offline. Rodar teste fim a fim de CLI, GUI e build para cada plataforma suportada.
+- Registrar limitações, política de correções, canal para relatos de falhas e critérios de bloqueio: perda silenciosa, gravação fora do destino, incompatibilidade de decodificação ou falha em perfil de recuperação anunciado.
+
+**Aceite.** Toda regressão bloqueante está resolvida e a matriz de compatibilidade usa os próprios artefatos candidatos à distribuição.
+
+## 10. Lançamento 1.0.0
+
+- Finalizar release notes, guia de uso, especificação, benchmarks, corpus redistribuível, suporte por plataforma e declaração de dependências para leitura offline.
+- Gerar artefatos de distribuição e hashes a partir do commit aprovado. Preparar tag anotada local e instruções de publicação para o mantenedor conforme o fluxo do repositório.
+- Repetir o smoke test com os binários finais. Guardar fixtures estáveis, resultados de lançamento e processo de patches compatíveis com o formato 1.0.
+
+**Aceite.** Arquivos gerados pela 1.0.0 passam na matriz de leitura e recuperação documentada. CLI, GUI Windows e documentação saem juntos com seus checksums.
+
+## Pós-1.0
+
+- **Mídia perceptual.** Adotar somente com opt-in e identificação explícita por entrada; definir métricas de qualidade e interoperabilidade dos modelos. Um modo com resíduo exige teste de restauração integral.
+- **Montagem no sistema operacional.** Exploração interna está no escopo 1.0. Montagem como unidade depende de integração, permissões e validação por plataforma.
+- **P2P e catálogo comunitário online.** Tratar como componentes opcionais. Definir transporte, descoberta, confiança e verificação por identidade antes da implementação. Cápsulas identificáveis fornecem os dados do protocolo de armazenamento.
+- **Reconstrução contextual.** Qualquer conteúdo inferido deve ser exportado separadamente e identificado como estimativa. A recuperação íntegra exige hash de conteúdo correspondente.

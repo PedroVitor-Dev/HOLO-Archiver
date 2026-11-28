@@ -1,0 +1,13 @@
+[package]
+name = "holo-archiver"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[[bin]]
+name = "holo"
+path = "src/main.rs"
+
+[dependencies]
+blake3 = "1"
+raptorq = "2"
