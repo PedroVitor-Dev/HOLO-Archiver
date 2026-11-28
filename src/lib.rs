@@ -129,6 +129,45 @@ mod tests {
     }
 
     #[test]
+    fn recovers_with_twenty_percent_of_bytes_in_random_capsules_overwritten() {
+        let data = sample(12 * SYMBOL);
+        let archive = pack(&data).unwrap();
+        let capsule_count = archive.len() / CAPSULE;
+        assert_eq!(capsule_count, 20);
+
+        for seed in 1..=64_u32 {
+            let mut damaged = archive.clone();
+            let mut indices: Vec<_> = (0..capsule_count).collect();
+            let mut state = seed;
+            for position in 0..(capsule_count / 5) {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                let selected = position + state as usize % (capsule_count - position);
+                indices.swap(position, selected);
+                let start = indices[position] * CAPSULE;
+                for byte in &mut damaged[start..start + CAPSULE] {
+                    *byte ^= 0xff;
+                }
+            }
+            let recovered = unpack(&damaged).unwrap_or_else(|error| panic!("seed {seed}: {error}"));
+            assert_eq!(recovered, data, "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn rejects_twenty_percent_of_bytes_overwritten_across_all_capsules() {
+        let data = sample(12 * SYMBOL);
+        let mut archive = pack(&data).unwrap();
+        // Change every fifth byte, touching all capsules while keeping the same byte loss rate.
+        assert_eq!(archive.len() % 5, 0);
+        for byte in archive.iter_mut().step_by(5) {
+            *byte ^= 0xff;
+        }
+        assert_eq!(unpack(&archive).unwrap_err().kind(), ErrorKind::InvalidData);
+    }
+
+    #[test]
     fn recovers_with_truncation_and_capsules_out_of_order() {
         let data = sample(10 * SYMBOL);
         let archive = pack(&data).unwrap();

@@ -18,6 +18,6 @@ O leitor ignora cápsulas com versão, magic ou checksum inválidos, ignora dupl
 
 A leitura usa fronteiras alinhadas a 1.102 bytes. Admite substituição em posições fixas, perda de cápsulas inteiras, reordenação e truncamento final. Remover ou inserir parte de uma cápsula no meio desalinha as seguintes. A quantidade de cápsulas válidas e a decodificação do bloco determinam o resultado.
 
-O teste de 20% cria 20 cápsulas e sobrescreve os 4.408 primeiros bytes, correspondentes a quatro cápsulas fonte completas. A validação compara o conteúdo recuperado byte a byte. A taxa obtida vale para esse cenário. A matriz com outros padrões de dano está prevista na etapa 3 do roadmap.
+O teste de 20% cria 20 cápsulas e sobrescreve os 4.408 primeiros bytes, correspondentes a quatro cápsulas fonte completas. A validação compara o conteúdo recuperado byte a byte. Um segundo teste sobrescreve 4.408 bytes em quatro cápsulas distintas escolhidas por sorteio, repetido com 64 sementes fixas. Um terceiro teste sobrescreve um byte a cada cinco, também totalizando 4.408 bytes. Esse padrão atinge todas as cápsulas e resulta em erro de recuperação. A matriz com outros padrões de dano está prevista na etapa 3 do roadmap.
 
 [RFC 6330](https://www.rfc-editor.org/rfc/rfc6330.html)

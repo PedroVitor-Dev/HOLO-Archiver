@@ -27,6 +27,7 @@ Os marcos indicam versões-alvo. O contrato de compatibilidade começa na especi
 - [x] Verificar BLAKE3 por cápsula antes da decodificação e BLAKE3 dos bytes recuperados antes de criar o arquivo de saída.
 - [x] Validar entrada vazia, limites de tamanho, perda do início, truncamento, reordenação, arquivos misturados e perda irrecuperável.
 - [x] Sobrescrever exatamente 20% dos bytes de um arquivo de teste em quatro cápsulas contíguas e comparar a saída byte a byte.
+- [x] Sobrescrever os mesmos 20% em cápsulas escolhidas por 64 sementes pseudoaleatórias e testar o caso irrecuperável com dano distribuído por todas as cápsulas.
 - [x] Exercitar pack e unpack pela CLI e documentar a reprodução do experimento.
 
 Artefatos da etapa: Cargo.lock, código, testes automatizados e especificação experimental. Consulte [formato v0.1](format-v0.1.md).
