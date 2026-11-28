@@ -44,6 +44,15 @@ fn stage5_export_exchange() -> io::Result<()> {
         },
     )?;
     assert!(irregular.routing.columnar_drift > 0);
+    let semantic_input = temp.path().join("backup.txt");
+    fs::write(&semantic_input, "Cópias de segurança com restauração.")?;
+    let plain = temp.path().join("plain.holo");
+    pack_path(&semantic_input, &plain)?;
+    let mut archive = Archive::open(File::open(plain)?)?;
+    assert_eq!(
+        archive.write_semantic_index(&output.join("stage6-indexed-v1.holo"))?,
+        1
+    );
     println!(
         "Exported {} B from {}/{}",
         stats.archive_bytes,
@@ -76,6 +85,20 @@ fn stage5_import_exchange() -> io::Result<()> {
                 env::consts::ARCH
             );
         }
+        let indexed = input
+            .join(format!("stage5-{producer}"))
+            .join("stage6-indexed-v1.holo");
+        let mut archive = Archive::open(File::open(indexed)?)?;
+        assert_eq!(archive.verify()?.state(), GroupState::Intact);
+        let hits = archive.search_semantic("backup recovery")?.unwrap();
+        assert_eq!(hits[0].path, "backup.txt");
+        let mut text = vec![0; hits[0].length];
+        let offset = hits[0].offset;
+        let read = archive.read_range("backup.txt", offset, &mut text)?;
+        assert_eq!(
+            &text[..read],
+            "Cópias de segurança com restauração.".as_bytes()
+        );
         let original = input
             .join(format!("stage5-{producer}"))
             .join("stage5-drift-v1.holo");

@@ -70,6 +70,13 @@ impl<R: Read + Seek> Archive<R> {
             groups: self.metadata_health.clone(),
             files: Vec::new(),
         };
+        if let Some(outcome) = self.index_outcome()? {
+            report.groups.push(NamedGroup {
+                name: "semantic-index".into(),
+                health: outcome.health,
+                error: None,
+            });
+        }
         let first_chunk = report.groups.len();
         let (manifest, mut reader) = self.parts();
         let mut shared_reports = Vec::new();
@@ -159,30 +166,20 @@ impl<R: Read + Seek> Archive<R> {
         require_new(destination)?;
         self.check_dictionary()?;
         let mut staging = tempfile::NamedTempFile::new_in(parent(destination))?;
-        staging.write_all(&self.footer[..6])?;
-        if let Some(layout) = &self.shared {
-            for (id, group) in layout.groups.iter().enumerate() {
-                let (payload, _) = group
-                    .recover(&mut self.source, self.end)?
-                    .required(&format!("group:{id}"))?;
-                staging.write_all(&pack(&payload)?)?;
-            }
+        if let Some(descriptor) = self.manifest.index.clone() {
+            let bytes = self.index_outcome()?.and_then(|outcome| outcome.bytes);
+            self.write_indexed_copy(
+                staging.as_file_mut(),
+                bytes.as_deref().map(|bytes| (descriptor, bytes)),
+            )?;
         } else {
-            let width = if self.interleaved { STRIPE } else { 1 };
-            let (manifest, mut reader) = self.parts();
-            for start in (0..manifest.chunks.len()).step_by(width) {
-                let mut frames = Vec::with_capacity(width);
-                for id in start..(start + width).min(manifest.chunks.len()) {
-                    let (payload, _) = reader.recover(id)?.required(&format!("chunk:{id}"))?;
-                    frames.push(pack(&payload)?);
-                }
-                write_stripe(&mut staging, &frames)?;
+            staging.write_all(&self.footer[..6])?;
+            self.write_data_groups(staging.as_file_mut())?;
+            for segment in self.canonical.chunks(MAX_INPUT) {
+                staging.write_all(&pack(segment)?)?;
             }
+            staging.write_all(&pack(&self.footer)?)?;
         }
-        for segment in self.canonical.chunks(MAX_INPUT) {
-            staging.write_all(&pack(segment)?)?;
-        }
-        staging.write_all(&pack(&self.footer)?)?;
         let report =
             Archive::open_with_dictionary_dir(staging.reopen()?, self.decoder.directory())?
                 .verify()?;
@@ -195,6 +192,29 @@ impl<R: Read + Seek> Archive<R> {
             return Err(invalid(error));
         }
         publish_file(staging, destination)
+    }
+
+    pub(super) fn write_data_groups(&mut self, output: &mut impl Write) -> io::Result<()> {
+        if let Some(layout) = &self.shared {
+            for (id, group) in layout.groups.iter().enumerate() {
+                let (payload, _) = group
+                    .recover(&mut self.source, self.end)?
+                    .required(&format!("group:{id}"))?;
+                output.write_all(&pack(&payload)?)?;
+            }
+        } else {
+            let width = if self.interleaved { STRIPE } else { 1 };
+            let (manifest, mut reader) = self.parts();
+            for start in (0..manifest.chunks.len()).step_by(width) {
+                let mut frames = Vec::with_capacity(width);
+                for id in start..(start + width).min(manifest.chunks.len()) {
+                    let (payload, _) = reader.recover(id)?.required(&format!("chunk:{id}"))?;
+                    frames.push(pack(&payload)?);
+                }
+                write_stripe(&mut *output, &frames)?;
+            }
+        }
+        Ok(())
     }
 
     pub fn salvage(&mut self, destination: &Path) -> io::Result<SalvageReport> {

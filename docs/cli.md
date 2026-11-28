@@ -17,7 +17,8 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured]` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
 | `holo list ARQUIVO.holo` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. |
 | `holo preview ARQUIVO.holo ENTRADA OFFSET TAMANHO` | Mostra uma prévia de texto a partir do deslocamento em bytes. O resultado termina no fim da entrada ou no limite solicitado, de até 65.536 bytes. |
-| `holo search ARQUIVO.holo CONSULTA` | Busca texto exato dentro do contêiner e mostra o deslocamento e o caminho de cada ocorrência. |
+| `holo search ARQUIVO.holo CONSULTA [--semantic]` | Busca texto exato ou ordena trechos por conceitos em um índice local. |
+| `holo index ARQUIVO.holo SAÍDA.holo` | Escreve uma cópia com índice semântico interno protegido. |
 | `holo unpack ARQUIVO.holo SAÍDA` | Restaura o conteúdo completo. Cria uma pasta para um contêiner de pasta ou um arquivo para um contêiner de arquivo único. |
 | `holo extract ARQUIVO.holo ENTRADA SAÍDA` | Extrai um arquivo pelo caminho exato mostrado por `list`, com `/` entre componentes. |
 | `holo verify ARQUIVO.holo` | Verifica cabeçalho, grupos e arquivos. Imprime as contagens de símbolos e o estado final. |
@@ -51,6 +52,15 @@ holo search exemplo.holo "reunião de projeto"
 O comando busca a sequência UTF-8 exata nos bytes das entradas, distinguindo caixa e acentos. Imprime o deslocamento em bytes a partir de zero e o caminho, separados por tabulação. Encontra ocorrências que cruzam blocos e inclui ocorrências sobrepostas. A busca lê e verifica os blocos em memória, sem criar arquivos nem imprimir o conteúdo encontrado.
 
 O CLI aceita consultas de até 4.096 bytes e examina até 64 MiB de conteúdo lógico por chamada. Retorna até 100 ocorrências e avisa em stderr quando um limite torna a busca parcial. Consultas sem ocorrências produzem saída vazia.
+
+## Buscar por conceitos
+
+```powershell
+holo index exemplo.holo exemplo.indexado.holo
+holo search exemplo.indexado.holo "backup recovery" --semantic
+```
+
+A busca semântica mostra deslocamento, comprimento, pontuação e caminho, separados por tabulação. Use o deslocamento e o comprimento em `preview` para abrir um resultado. Quando o índice está indisponível ou não produz resultados, o comando avisa em stderr e retorna as colunas da busca exata. [Formatos, limites e modelo](format-v0.6.md)
 
 ## Diagnosticar danos
 
@@ -93,12 +103,13 @@ holo verify exemplo.holo --dict-dir Cache
 holo unpack exemplo.holo Documentos.recuperados --dict-dir Cache
 ```
 
-A opção `--dict` habilita a tentativa. O `.holo` só recebe a dependência se o dicionário trouxer ganho suficiente. Se o resumo mostrar `Required dictionary`, compartilhe também o `.hdict`. A importação grava no cache com o nome derivado do BLAKE3. O `list` mostra a dependência mesmo se ela estiver ausente, e o `verify` indica os arquivos que dependem dela. A opção `--dict-dir CACHE` pode ser usada no final de `list`, `preview`, `search`, `verify`, `heal`, `salvage`, `unpack` ou `extract`. [Especificação do pacote](format-v0.4.md#pacote-hdict-v1)
+A opção `--dict` habilita a tentativa. O `.holo` só recebe a dependência se o dicionário trouxer ganho suficiente. Se o resumo mostrar `Required dictionary`, compartilhe também o `.hdict`. A importação grava no cache com o nome derivado do BLAKE3. O `list` mostra a dependência mesmo se ela estiver ausente, e o `verify` indica os arquivos que dependem dela. A opção `--dict-dir CACHE` pode ser usada no final de `list`, `preview`, `search`, `index`, `verify`, `heal`, `salvage`, `unpack` ou `extract`. [Especificação do pacote](format-v0.4.md#pacote-hdict-v1)
 
 ## Compatibilidade e limites
 
 | Formato | Escrita por `pack` | Leitura |
 | --- | --- | --- |
+| v0.6 | Via `holo index` | Todos os comandos de leitura e recuperação. |
 | v0.5 | Sim | Todos os comandos de leitura e recuperação. |
 | v0.4 | — | Todos os comandos de leitura e recuperação. |
 | v0.3 | — | Todos os comandos de leitura e recuperação. |

@@ -109,17 +109,34 @@ fn run() -> io::Result<()> {
             }
             Ok(())
         }
+        [command, input, output] if command == "index" => {
+            let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
+            let count = archive.write_semantic_index(Path::new(output))?;
+            println!("Indexed {count} passages.");
+            Ok(())
+        }
+        [command, input, query, flag] if command == "search" && flag == "--semantic" => {
+            let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
+            let query = utf8(query)?;
+            if let Some(hits) = archive.search_semantic(query)?
+                && !hits.is_empty()
+            {
+                let mut stdout = io::stdout().lock();
+                for hit in hits {
+                    writeln!(
+                        stdout,
+                        "{}\t{}\t{:.6}\t{}",
+                        hit.offset, hit.length, hit.score, hit.path
+                    )?;
+                }
+                return Ok(());
+            }
+            eprintln!("holo: no semantic results; using exact search");
+            print_exact_search(&mut archive, query)
+        }
         [command, input, query] if command == "search" => {
             let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
-            let report = archive.search_text(utf8(query)?, 64 * 1024 * 1024, 100)?;
-            let mut stdout = io::stdout().lock();
-            for hit in report.hits {
-                writeln!(stdout, "{}\t{}", hit.offset, hit.path)?;
-            }
-            if report.truncated {
-                eprintln!("holo: partial search after {} bytes", report.scanned_bytes);
-            }
-            Ok(())
+            print_exact_search(&mut archive, utf8(query)?)
         }
         [command, input] if command == "verify" => {
             let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
@@ -321,6 +338,18 @@ fn open_input(path: &OsStr) -> io::Result<File> {
     Ok(file)
 }
 
+fn print_exact_search(archive: &mut Archive<File>, query: &str) -> io::Result<()> {
+    let report = archive.search_text(query, 64 * 1024 * 1024, 100)?;
+    let mut stdout = io::stdout().lock();
+    for hit in report.hits {
+        writeln!(stdout, "{}\t{}", hit.offset, hit.path)?;
+    }
+    if report.truncated {
+        eprintln!("holo: partial search after {} bytes", report.scanned_bytes);
+    }
+    Ok(())
+}
+
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured]\n  holo list INPUT.holo\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo search INPUT.holo QUERY\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured]\n  holo list INPUT.holo\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
 }

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
 use super::codec::{Codec, Coding, check_digest};
+use super::semantic::IndexDescriptor;
 use super::{CHUNK_MAX, HEADER, invalid, protected_len};
 
 pub(super) const MAX_ENTRIES: usize = 50_000;
@@ -23,6 +24,8 @@ pub(super) struct Manifest {
     pub dictionary: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub protection_groups: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<IndexDescriptor>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -110,6 +113,11 @@ impl Manifest {
             .is_some_and(|digest| version < 4 || !check_digest(digest))
         {
             return Err(invalid("invalid dictionary digest in manifest"));
+        }
+        if self.index.is_some() != (version == 6)
+            || self.index.as_ref().is_some_and(|index| !index.valid())
+        {
+            return Err(invalid("invalid semantic index descriptor"));
         }
         let mut uses_dictionary = false;
         let mut offset = HEADER.len() as u64;

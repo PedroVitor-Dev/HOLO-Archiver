@@ -168,6 +168,15 @@ fn folder_round_trip_deduplicates_and_reads_only_selected_chunks() -> io::Result
         preview.len()
     );
     assert_eq!(preview, shared[boundary - 8..boundary + 24]);
+    let mut cancel = 0;
+    let error = archive
+        .read_range_until("repetido.bin", (boundary - 8) as u64, &mut preview, || {
+            cancel += 1;
+            cancel == 2
+        })
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Interrupted);
+    assert_eq!(cancel, 2);
     assert!(archive.source.reads.iter().all(|range| {
         unrelated_positions.iter().all(|&position| {
             range.end <= position || range.start >= position + crate::CAPSULE as u64
@@ -237,6 +246,7 @@ fn canonical_manifest_matches_reference_and_rejects_ambiguous_paths() -> io::Res
         folder: true,
         dictionary: None,
         protection_groups: None,
+        index: None,
         chunks: Vec::new(),
         entries: vec![Entry {
             path: "café".into(),
@@ -277,6 +287,7 @@ fn canonical_manifest_matches_reference_and_rejects_ambiguous_paths() -> io::Res
                 folder: true,
                 dictionary: None,
                 protection_groups: None,
+                index: None,
                 chunks: vec![],
                 entries
             }
@@ -748,3 +759,122 @@ fn measure_interleaving_bursts() -> io::Result<()> {
 }
 
 mod v05;
+
+#[test]
+fn semantic_index_ranks_bilingual_queries_and_survives_optional_index_loss() -> io::Result<()> {
+    use std::time::Instant;
+
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("input");
+    fs::create_dir(&input)?;
+    let corpus = [
+        (
+            "archive.md",
+            "Cópias com restauração de arquivos após danos.",
+        ),
+        ("billing.txt", "Invoice tracking and client payments."),
+        ("calendar.txt", "Calendário de reuniões e encontros."),
+        ("photo.txt", "Hotel accommodation and travel photographs."),
+    ];
+    for (path, text) in corpus {
+        fs::write(input.join(path), text)?;
+    }
+    let plain = temp.path().join("plain.holo");
+    let output = temp.path().join("indexed.holo");
+    super::pack_path(&input, &plain)?;
+    let mut archive = Archive::open(File::open(&plain)?)?;
+    assert!(archive.search_semantic("backup")?.is_none());
+    let start = Instant::now();
+    assert_eq!(archive.write_semantic_index(&output)?, corpus.len());
+    let build = start.elapsed();
+    let bytes = fs::read(&output)?;
+    let mut archive = Archive::open(Trace {
+        bytes: Cursor::new(bytes.clone()),
+        reads: Vec::new(),
+    })?;
+    let queries = [
+        ("backup recovery", "archive.md"),
+        ("fatura cobrança", "billing.txt"),
+        ("meeting schedule", "calendar.txt"),
+        ("viagem hospedagem", "photo.txt"),
+    ];
+    let mut total = std::time::Duration::ZERO;
+    for (query, expected) in queries {
+        archive.source.reads.clear();
+        let start = Instant::now();
+        let hits = archive.search_semantic(query)?.unwrap();
+        total += start.elapsed();
+        assert_eq!(hits[0].path, expected);
+        let (offset, length) = (hits[0].offset, hits[0].length);
+        let data_end = u64::from_le_bytes(archive.footer[6..14].try_into().unwrap());
+        assert!(
+            archive
+                .source
+                .reads
+                .iter()
+                .all(|range| range.start >= data_end)
+        );
+        let mut passage = vec![0; length];
+        assert_eq!(archive.read_range(expected, offset, &mut passage)?, length);
+        assert_eq!(
+            passage,
+            corpus
+                .iter()
+                .find(|(p, _)| *p == expected)
+                .unwrap()
+                .1
+                .as_bytes()
+        );
+        assert!(archive.search_text(query, 1024, 10)?.hits.is_empty());
+    }
+    assert!(archive.search_semantic("xyzzy")?.is_none());
+    let start = archive.index_offset as usize;
+    let protected = protected_len(archive.manifest.index.as_ref().unwrap().size);
+    println!(
+        "build={build:?} query_mean={:?} protected_index={protected} archive_delta={}",
+        total / queries.len() as u32,
+        bytes.len() as u64 - fs::metadata(plain)?.len()
+    );
+    let index = archive.index_outcome()?.unwrap().bytes.unwrap();
+    let mut foreign: serde_json::Value = serde_json::from_slice(&index)?;
+    foreign["model"] = serde_json::Value::String("different-model".into());
+    let foreign = serde_json::to_vec(&foreign)?;
+    let descriptor = super::semantic::IndexDescriptor::for_bytes(&foreign);
+    let mut foreign_archive = Vec::new();
+    archive.write_indexed_copy(&mut foreign_archive, Some((descriptor, &foreign)))?;
+    let mut foreign_archive = Archive::open(Cursor::new(foreign_archive))?;
+    assert!(foreign_archive.search_semantic("backup")?.is_none());
+    let restored = temp.path().join("foreign-model");
+    foreign_archive.extract(&restored)?;
+    assert_eq!(
+        fs::read(restored.join(corpus[0].0))?,
+        corpus[0].1.as_bytes()
+    );
+    let mut recoverable = bytes.clone();
+    recoverable[start..start + crate::CAPSULE].fill(0);
+    let mut recoverable = Archive::open(Cursor::new(recoverable))?;
+    assert!(recoverable.search_semantic("backup")?.is_some());
+    assert_eq!(recoverable.verify()?.state(), GroupState::Recovered);
+
+    for physically_removed in [false, true] {
+        let mut damaged = bytes.clone();
+        if physically_removed {
+            damaged.drain(start..start + protected);
+        } else {
+            damaged[start..start + protected].fill(0);
+        }
+        let mut damaged = Archive::open(Cursor::new(damaged))?;
+        assert!(damaged.search_semantic("backup")?.is_none());
+        let out = temp.path().join(format!("restored-{physically_removed}"));
+        damaged.extract(&out)?;
+        assert_eq!(fs::read(out.join(corpus[0].0))?, corpus[0].1.as_bytes());
+        let healed = temp
+            .path()
+            .join(format!("healed-{physically_removed}.holo"));
+        damaged.heal(&healed)?;
+        let mut healed = Archive::open(File::open(healed)?)?;
+        assert_eq!(healed.verify()?.state(), GroupState::Intact);
+        assert!(healed.manifest.index.is_none());
+    }
+    Ok(())
+}

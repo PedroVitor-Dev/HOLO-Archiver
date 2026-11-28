@@ -3,6 +3,7 @@ mod manifest;
 mod protection;
 mod recovery;
 mod search;
+mod semantic;
 mod shared;
 mod writer;
 
@@ -20,11 +21,13 @@ pub use codec::{Dictionary, Domain, RoutingStats};
 pub use protection::{GroupHealth, GroupState};
 pub use recovery::{FileHealth, NamedGroup, SalvageReport, Verification};
 pub use search::{TextHit, TextSearch};
+pub use semantic::SemanticHit;
 pub use writer::{
     PackOptions, PackStats, pack_path, pack_path_with_dictionary, pack_path_with_options,
 };
 
 pub const HEADER: &[u8; 6] = b"HOLO\x00\x05";
+const INDEX_HEADER: &[u8; 6] = b"HOLO\x00\x06";
 const CODEC_HEADER: &[u8; 6] = b"HOLO\x00\x04";
 const INTERLEAVED_HEADER: &[u8; 6] = b"HOLO\x00\x03";
 const LEGACY_HEADER: &[u8; 6] = b"HOLO\x00\x02";
@@ -43,6 +46,7 @@ pub struct Archive<R> {
     manifest: Manifest,
     canonical: Vec<u8>,
     footer: Vec<u8>,
+    index_offset: u64,
     decoder: BlockDecoder,
 }
 
@@ -63,6 +67,7 @@ impl<R: Read + Seek> Archive<R> {
             .ok_or_else(|| invalid("archive is missing its footer"))?;
         let expected_footer = |bytes: &[u8]| {
             if !bytes.starts_with(HEADER)
+                && !bytes.starts_with(INDEX_HEADER)
                 && !bytes.starts_with(CODEC_HEADER)
                 && !bytes.starts_with(INTERLEAVED_HEADER)
                 && !bytes.starts_with(LEGACY_HEADER)
@@ -75,9 +80,17 @@ impl<R: Read + Seek> Archive<R> {
                 && offset >= HEADER.len() as u64
                 && offset
                     .checked_add(manifest_span(size))
-                    .is_some_and(|logical| logical.abs_diff(footer_guess) <= DRIFT)
+                    .is_some_and(|logical| {
+                        let allowance = if bytes[5] == 6 {
+                            protected_len(MAX_INPUT) as u64
+                        } else {
+                            0
+                        };
+                        logical <= footer_guess.saturating_add(DRIFT)
+                            && footer_guess <= logical.saturating_add(allowance + DRIFT)
+                    })
         };
-        let (footer, mut footer_health) = recover(
+        let (footer, footer_health) = recover(
             &mut source,
             end,
             &contiguous(footer_guess, FOOTER_SIZE),
@@ -88,9 +101,6 @@ impl<R: Read + Seek> Archive<R> {
         .required("footer")?;
         let manifest_offset = u64::from_le_bytes(footer[6..14].try_into().unwrap());
         let manifest_size = u32::from_le_bytes(footer[14..18].try_into().unwrap()) as usize;
-        if manifest_offset + manifest_span(manifest_size) != footer_guess {
-            footer_health.state = GroupState::Recovered;
-        }
         let interleaved = matches!(footer[5], 3 | 4);
 
         let mut header = [0; HEADER.len()];
@@ -131,6 +141,22 @@ impl<R: Read + Seek> Archive<R> {
         let manifest: Manifest =
             serde_json::from_slice(&canonical).map_err(|error| invalid(error.to_string()))?;
         manifest.validate(manifest_offset, footer[5])?;
+        let index_offset = manifest_offset + manifest_span(manifest_size);
+        let footer_offset = index_offset
+            + manifest
+                .index
+                .as_ref()
+                .map_or(0, |index| protected_len(index.size) as u64);
+        if footer_offset.abs_diff(footer_guess) > DRIFT
+            && !(manifest.index.is_some()
+                && footer_guess >= index_offset.saturating_sub(DRIFT)
+                && footer_guess < footer_offset)
+        {
+            return Err(invalid("index layout does not match the footer"));
+        }
+        if footer_offset != footer_guess {
+            metadata_health[0].health.state = GroupState::Recovered;
+        }
         if serde_json::to_vec(&manifest).map_err(io::Error::other)? != canonical {
             return Err(invalid("manifest is not canonical"));
         }
@@ -150,6 +176,7 @@ impl<R: Read + Seek> Archive<R> {
             manifest,
             canonical,
             footer,
+            index_offset,
             decoder,
         })
     }
@@ -202,6 +229,17 @@ impl<R: Read + Seek> Archive<R> {
     /// At or beyond EOF, returns zero. An error may leave the buffer partially filled.
     /// Use full extraction or verification to check the whole-file digest.
     pub fn read_range(&mut self, name: &str, offset: u64, output: &mut [u8]) -> io::Result<usize> {
+        self.read_range_until(name, offset, output, || false)
+    }
+
+    /// Like read_range, checking for cancellation before reading each chunk.
+    pub fn read_range_until(
+        &mut self,
+        name: &str,
+        offset: u64,
+        output: &mut [u8],
+        mut cancelled: impl FnMut() -> bool,
+    ) -> io::Result<usize> {
         let (manifest, mut reader) = self.parts();
         let file = find_file(manifest, name)?;
         if output.is_empty() || offset >= file.size {
@@ -215,6 +253,12 @@ impl<R: Read + Seek> Archive<R> {
             if skip >= size {
                 skip -= size;
                 continue;
+            }
+            if cancelled() {
+                return Err(io::Error::new(
+                    ErrorKind::Interrupted,
+                    "range read cancelled",
+                ));
             }
             let chunk = reader.decoded_chunk(id)?;
             let tail = &chunk[skip as usize..];

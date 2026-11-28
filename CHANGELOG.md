@@ -2,6 +2,11 @@
 
 As versões abaixo são marcos experimentais registrados no repositório. A especificação 1.0 vai definir o compromisso de compatibilidade estável.
 
+## 0.6.0
+
+- Leitura seletiva cancelável, prévia de texto e busca exata dentro do arquivo.
+- Índice semântico bilíngue offline em grupo RaptorQ opcional, com extração disponível após perda do grupo.
+- [Especificação, limites e validação](docs/format-v0.6.md).
 ## 0.5.2
 
 - A opção estruturada separa variantes de esquema em janelas de 1.024 linhas, preserva registros raros como literais e suporta RLE em colunas categóricas.

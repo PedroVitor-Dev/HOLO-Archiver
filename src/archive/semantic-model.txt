@@ -1,0 +1,40 @@
+backup backups copia copias seguranca backupcopy
+recovery recover restore restores restauracao restaurar recuperacao recuperar
+corruption corrupt damaged damage corrupcao corrompido danos danificado
+compression compress compactacao compactar compressao comprimir
+speed fast throughput latency rapido velocidade latencia desempenho
+document documents documento documentos
+password passwords senha senhas passphrase
+encryption encrypt criptografia criptografar encrypted
+finance financial budget orcamento financeiro financas
+payment payments pagamento pagamentos cobranca billing
+meeting meetings reuniao reunioes encontro
+schedule calendar agenda calendario horario
+invoice invoices fatura faturas nota fiscal
+travel trip viagem viagens
+flight flights voo voos
+hotel lodging hospedagem accommodation
+software codigo code programa programacao software
+database databases banco dados sqlite
+search query busca pesquisa procurar find
+images image photo photos imagem imagens foto fotos
+audio sound musica som audio
+permission permissions acesso access permissao permissoes
+error errors erro erros falha failure failures
+deploy release deployment implantacao deploy publicacao
+weather clima meteorologia tempo previsao forecast
+storage disk disco armazenamento storage drive
+network networking rede redes
+security secure seguranca protecao
+folder directory pasta diretorio
+project projects projeto projetos
+customer client cliente clientes
+contract contracts contrato contratos
+health healthcare saude hospital
+education school escola ensino educacao
+delivery shipment entrega envio
+inventory estoque inventario
+temperature temperatures temperatura temperaturas
+monitor monitoring monitoramento supervisao
+battery batteries bateria baterias
+resource resources recurso recursos

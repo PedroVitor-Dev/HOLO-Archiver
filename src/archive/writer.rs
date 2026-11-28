@@ -115,6 +115,7 @@ fn pack_in_format(
             entries: Vec::new(),
             dictionary: None,
             protection_groups: (header == HEADER).then(Vec::new),
+            index: None,
         },
         ids: HashMap::new(),
         stripe: Vec::new(),
