@@ -575,3 +575,5 @@ fn measure_archive_tools() -> io::Result<()> {
 }
 
 mod hybrid;
+
+mod shared;
