@@ -72,7 +72,20 @@ impl<R: Read + Seek> Archive<R> {
         };
         let first_chunk = report.groups.len();
         let (manifest, mut reader) = self.parts();
+        let mut shared_reports = Vec::new();
         for id in 0..manifest.chunks.len() {
+            if let Some(layout) = reader.shared {
+                let group_id = layout.locations[id].group;
+                if group_id == shared_reports.len() {
+                    let outcome = layout.groups[group_id].recover(reader.source, reader.end)?;
+                    shared_reports.push(NamedGroup {
+                        name: format!("group:{group_id}"),
+                        health: outcome.health,
+                        error: None,
+                    });
+                    reader.cached_group = Some((group_id, outcome));
+                }
+            }
             let mut outcome = reader.recover(id)?;
             let error = outcome
                 .bytes
@@ -87,6 +100,8 @@ impl<R: Read + Seek> Archive<R> {
                 error: error.map(|error| error.to_string()),
             });
         }
+
+        report.groups.extend(shared_reports);
 
         for entry in &manifest.entries {
             let Some(file) = &entry.file else { continue };
@@ -145,16 +160,24 @@ impl<R: Read + Seek> Archive<R> {
         self.check_dictionary()?;
         let mut staging = tempfile::NamedTempFile::new_in(parent(destination))?;
         staging.write_all(&self.footer[..6])?;
-        let interleaved = self.interleaved;
-        let (manifest, mut reader) = self.parts();
-        let width = if interleaved { STRIPE } else { 1 };
-        for start in (0..manifest.chunks.len()).step_by(width) {
-            let mut frames = Vec::with_capacity(width);
-            for id in start..(start + width).min(manifest.chunks.len()) {
-                let (payload, _) = reader.recover(id)?.required(&format!("chunk:{id}"))?;
-                frames.push(pack(&payload)?);
+        if let Some(layout) = &self.shared {
+            for (id, group) in layout.groups.iter().enumerate() {
+                let (payload, _) = group
+                    .recover(&mut self.source, self.end)?
+                    .required(&format!("group:{id}"))?;
+                staging.write_all(&pack(&payload)?)?;
             }
-            write_stripe(&mut staging, &frames)?;
+        } else {
+            let width = if self.interleaved { STRIPE } else { 1 };
+            let (manifest, mut reader) = self.parts();
+            for start in (0..manifest.chunks.len()).step_by(width) {
+                let mut frames = Vec::with_capacity(width);
+                for id in start..(start + width).min(manifest.chunks.len()) {
+                    let (payload, _) = reader.recover(id)?.required(&format!("chunk:{id}"))?;
+                    frames.push(pack(&payload)?);
+                }
+                write_stripe(&mut staging, &frames)?;
+            }
         }
         for segment in self.canonical.chunks(MAX_INPUT) {
             staging.write_all(&pack(segment)?)?;

@@ -445,7 +445,8 @@ fn measure_archive_tools() -> io::Result<()> {
     use std::path::Path;
     use std::process::Command;
 
-    use crate::archive::{Archive, pack_path};
+    use crate::archive::Archive;
+    use crate::archive::writer::pack_v04 as pack_path;
 
     let rar = std::env::var_os("HOLO_BENCH_RAR").ok_or_else(|| {
         io::Error::new(

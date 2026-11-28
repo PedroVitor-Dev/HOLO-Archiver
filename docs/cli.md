@@ -80,9 +80,10 @@ A opção `--dict` habilita a tentativa. O `.holo` só recebe a dependência se 
 
 | Formato | Escrita por `pack` | Leitura |
 | --- | --- | --- |
-| v0.4 | Sim | Todos os comandos de leitura e recuperação. |
+| v0.5 | Sim | Todos os comandos de leitura e recuperação. |
+| v0.4 | — | Todos os comandos de leitura e recuperação. |
 | v0.3 | — | Todos os comandos de leitura e recuperação. |
 | v0.2 | — | Todos os comandos de leitura e recuperação. O reparo mantém o formato de origem. |
 | v0.1 | — | `unpack` para arquivos únicos experimentais. |
 
-O formato atual preserva nomes portáveis, diretórios vazios e bytes de arquivos comuns. Os limites de nomes, tamanho do manifesto, tipos de entrada e ressincronização estão em [v0.2](format-v0.2.md), [v0.3](format-v0.3.md) e [v0.4](format-v0.4.md).
+O formato atual preserva nomes portáveis, diretórios vazios e bytes de arquivos comuns. Os limites de nomes, tamanho do manifesto, tipos de entrada e ressincronização estão em [v0.2](format-v0.2.md), [v0.3](format-v0.3.md) [v0.4](format-v0.4.md) e [v0.5](format-v0.5.md).

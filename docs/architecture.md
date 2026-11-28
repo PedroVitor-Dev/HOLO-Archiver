@@ -8,7 +8,7 @@ flowchart LR
     B --> C["BLAKE3 identifica blocos repetidos"]
     C --> D["Roteador seleciona o codec do bloco"]
     D --> E["RaptorQ gera símbolos de reparo"]
-    E --> F["Cápsulas entrelaçadas"]
+    E --> F["Cápsulas em grupos compartilhados"]
     F --> G["Contêiner .holo"]
     M["Manifesto e rodapé protegidos"] --> G
 ```
@@ -16,7 +16,7 @@ flowchart LR
 1. O scanner lê arquivos em fluxo e o FastCDC determina pontos de corte a partir dos dados. Blocos iguais podem ser encontrados mesmo quando uma edição desloca bytes num arquivo.
 2. O BLAKE3 identifica blocos repetidos. Blocos únicos passam por uma sondagem de conteúdo. O roteador pode escolher armazenamento direto, Zstd, Zstd com dicionário ou o preditor estatístico com codificação aritmética. A comparação inclui o custo do quadro protegido.
 3. O manifesto liga cada caminho à sequência de blocos e registra os hashes dos arquivos. O rodapé localiza o manifesto e guarda seu hash. Cada bloco tem um hash dos dados restaurados e outro do payload armazenado.
-4. O RaptorQ protege cada grupo de cápsulas. Cada cápsula tem checksum próprio e, na v0.3, cápsulas de até quatro grupos de dados são intercaladas. Uma região física danificada pode afetar menos símbolos de cada grupo.
+4. O RaptorQ protege cada grupo de cápsulas. Cada cápsula tem checksum próprio. Na v0.5, payloads de vários blocos dividem o mesmo grupo de proteção de até 256 KiB. As v0.3 e v0.4 mantêm o layout entrelaçado anterior.
 5. O leitor abre os metadados e localiza os blocos necessários. Quando há falhas de alinhamento, procura cápsulas válidas numa janela limitada. A restauração verifica os hashes antes de publicar o destino.
 
 ## Compactação, recuperação e privacidade
@@ -35,7 +35,8 @@ Os hashes verificam a integridade entre regiões do formato. O conteúdo do arqu
 | [Codecs e roteador](../src/archive/codec/mod.rs) | Seleção por bloco, IDs, preditor e resolução de dicionários. |
 | [Manifesto](../src/archive/manifest.rs) | Esquema, ordem canônica, limites e validação de caminhos. |
 | [Leitura e extração](../src/archive/mod.rs) | Leitura seletiva, verificação dos conteúdos e publicação da saída. |
-| [Proteção](../src/archive/protection.rs) | Posicionamento, entrelaçamento e busca por cápsulas válidas. |
+| [Proteção](../src/archive/protection.rs) | Posicionamento, entrelaçamento legado e busca por cápsulas válidas. |
+| [Proteção compartilhada](../src/archive/shared.rs) | Mapeamento de grupos e leitura direta na v0.5. |
 | [Diagnóstico e recuperação](../src/archive/recovery.rs) | Verificação, reparo e resgate de entradas. |
 | [Testes de CLI](../tests/cli.rs) | Exercícios de ponta a ponta no executável. |
 

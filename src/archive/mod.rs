@@ -2,6 +2,7 @@ mod codec;
 mod manifest;
 mod protection;
 mod recovery;
+mod shared;
 mod writer;
 
 use std::fs::{self, File};
@@ -19,7 +20,8 @@ pub use protection::{GroupHealth, GroupState};
 pub use recovery::{FileHealth, NamedGroup, SalvageReport, Verification};
 pub use writer::{PackStats, pack_path, pack_path_with_dictionary};
 
-pub const HEADER: &[u8; 6] = b"HOLO\x00\x04";
+pub const HEADER: &[u8; 6] = b"HOLO\x00\x05";
+const CODEC_HEADER: &[u8; 6] = b"HOLO\x00\x04";
 const INTERLEAVED_HEADER: &[u8; 6] = b"HOLO\x00\x03";
 const LEGACY_HEADER: &[u8; 6] = b"HOLO\x00\x02";
 const CHUNK_MIN: usize = 4 * 1024;
@@ -31,6 +33,7 @@ pub struct Archive<R> {
     source: R,
     end: u64,
     interleaved: bool,
+    shared: Option<shared::Layout>,
     header_intact: bool,
     metadata_health: Vec<NamedGroup>,
     manifest: Manifest,
@@ -56,6 +59,7 @@ impl<R: Read + Seek> Archive<R> {
             .ok_or_else(|| invalid("archive is missing its footer"))?;
         let expected_footer = |bytes: &[u8]| {
             if !bytes.starts_with(HEADER)
+                && !bytes.starts_with(CODEC_HEADER)
                 && !bytes.starts_with(INTERLEAVED_HEADER)
                 && !bytes.starts_with(LEGACY_HEADER)
             {
@@ -83,7 +87,7 @@ impl<R: Read + Seek> Archive<R> {
         if manifest_offset + manifest_span(manifest_size) != footer_guess {
             footer_health.state = GroupState::Recovered;
         }
-        let interleaved = footer[5] >= 3;
+        let interleaved = matches!(footer[5], 3 | 4);
 
         let mut header = [0; HEADER.len()];
         source.rewind()?;
@@ -126,11 +130,17 @@ impl<R: Read + Seek> Archive<R> {
         if serde_json::to_vec(&manifest).map_err(io::Error::other)? != canonical {
             return Err(invalid("manifest is not canonical"));
         }
+        let shared = manifest
+            .protection_groups
+            .as_deref()
+            .map(|hashes| shared::Layout::new(&manifest.chunks, hashes, manifest_offset))
+            .transpose()?;
         let decoder = BlockDecoder::new(manifest.dictionary.as_deref(), directory)?;
         Ok(Self {
             source,
             end,
             interleaved,
+            shared,
             header_intact,
             metadata_health,
             manifest,
@@ -195,6 +205,8 @@ impl<R: Read + Seek> Archive<R> {
                 source: &mut self.source,
                 end: self.end,
                 interleaved: self.interleaved,
+                shared: self.shared.as_ref(),
+                cached_group: None,
                 chunks: &self.manifest.chunks,
                 decoder: &mut self.decoder,
             },
@@ -223,6 +235,8 @@ struct ChunkReader<'a, R> {
     source: &'a mut R,
     end: u64,
     interleaved: bool,
+    shared: Option<&'a shared::Layout>,
+    cached_group: Option<(usize, Outcome)>,
     chunks: &'a [Chunk],
     decoder: &'a mut BlockDecoder,
 }
@@ -230,6 +244,16 @@ struct ChunkReader<'a, R> {
 impl<R: Read + Seek> ChunkReader<'_, R> {
     fn recover(&mut self, id: usize) -> io::Result<Outcome> {
         let chunk = &self.chunks[id];
+        if let Some(layout) = self.shared {
+            return shared::read_chunk(
+                self.source,
+                self.end,
+                layout,
+                id,
+                chunk,
+                &mut self.cached_group,
+            );
+        }
         let digest = chunk
             .payload_hash
             .as_deref()

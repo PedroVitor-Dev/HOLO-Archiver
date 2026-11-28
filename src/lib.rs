@@ -6,7 +6,7 @@ use std::io::{self, ErrorKind};
 use raptorq::{Decoder, Encoder, EncodingPacket, ObjectTransmissionInformation};
 
 pub const MAX_INPUT: usize = 256 * 1024;
-const SYMBOL: usize = 1024;
+pub(crate) const SYMBOL: usize = 1024;
 pub(crate) const MAGIC: &[u8; 6] = b"HOLO\x00\x01";
 const DIGEST_START: usize = 10;
 const PACKET_START: usize = DIGEST_START + 32;

@@ -15,7 +15,7 @@ use super::{
     CHUNK_AVG, CHUNK_MAX, CHUNK_MIN, FOOTER_SIZE, HEADER, invalid, parent, publish_file,
     require_new,
 };
-use crate::{MAX_INPUT, pack};
+use crate::{MAX_INPUT, pack, protected_len};
 
 #[derive(Debug)]
 pub struct PackStats {
@@ -35,14 +35,36 @@ pub fn pack_path_with_dictionary(
     destination: &Path,
     dictionary: Option<&Dictionary>,
 ) -> io::Result<PackStats> {
-    pack_at_level(input, destination, dictionary, 3)
+    pack_in_format(input, destination, dictionary, 3, HEADER)
 }
 
+#[cfg(test)]
 pub(super) fn pack_at_level(
     input: &Path,
     destination: &Path,
     dictionary: Option<&Dictionary>,
     zstd_level: i32,
+) -> io::Result<PackStats> {
+    pack_in_format(
+        input,
+        destination,
+        dictionary,
+        zstd_level,
+        super::CODEC_HEADER,
+    )
+}
+
+#[cfg(test)]
+pub(super) fn pack_v04(input: &Path, destination: &Path) -> io::Result<PackStats> {
+    pack_at_level(input, destination, None, 3)
+}
+
+fn pack_in_format(
+    input: &Path,
+    destination: &Path,
+    dictionary: Option<&Dictionary>,
+    zstd_level: i32,
+    header: &[u8; 6],
 ) -> io::Result<PackStats> {
     let input: std::path::PathBuf = input.components().collect();
     let meta = checked_metadata(&input)?;
@@ -65,9 +87,12 @@ pub(super) fn pack_at_level(
             chunks: Vec::new(),
             entries: Vec::new(),
             dictionary: None,
+            protection_groups: (header == HEADER).then(Vec::new),
         },
         ids: HashMap::new(),
         stripe: Vec::new(),
+        group: Vec::new(),
+        logical_offset: header.len() as u64,
         discovered: 0,
         refs: 0,
         stats: PackStats {
@@ -78,7 +103,7 @@ pub(super) fn pack_at_level(
             routing: RoutingStats::default(),
         },
     };
-    writer.output.write_all(HEADER)?;
+    writer.output.write_all(header)?;
     writer.stats.archive_bytes = HEADER.len() as u64;
 
     if meta.is_dir() {
@@ -95,7 +120,7 @@ pub(super) fn pack_at_level(
             file: Some(file),
         });
     }
-    let stats = writer.finish()?;
+    let stats = writer.finish(header)?;
     publish_file(staging, destination)?;
     Ok(stats)
 }
@@ -107,6 +132,8 @@ struct Writer<'a> {
     manifest: Manifest,
     ids: HashMap<blake3::Hash, usize>,
     stripe: Vec<Vec<u8>>,
+    group: Vec<u8>,
+    logical_offset: u64,
     discovered: usize,
     refs: usize,
     stats: PackStats,
@@ -208,12 +235,20 @@ impl Writer<'_> {
                 .map(|dict| dict.digest().to_hex().to_string());
         }
         let payload = payload.as_ref();
-        let offset = self.stats.archive_bytes;
-        let frame = pack(payload)?;
-        self.stats.archive_bytes += frame.len() as u64;
-        self.stripe.push(frame);
-        if self.stripe.len() == STRIPE {
-            self.flush_stripe()?;
+        let offset = self.logical_offset;
+        self.logical_offset += protected_len(payload.len()) as u64;
+        if self.manifest.protection_groups.is_some() {
+            if self.group.len() + payload.len() > MAX_INPUT {
+                self.flush_group()?;
+            }
+            self.group.extend_from_slice(payload);
+        } else {
+            let frame = pack(payload)?;
+            self.stats.archive_bytes += frame.len() as u64;
+            self.stripe.push(frame);
+            if self.stripe.len() == STRIPE {
+                self.flush_stripe()?;
+            }
         }
         self.manifest.chunks.push(Chunk {
             offset,
@@ -235,6 +270,22 @@ impl Writer<'_> {
         Ok(())
     }
 
+    fn flush_group(&mut self) -> io::Result<()> {
+        if !self.group.is_empty() {
+            let groups = self
+                .manifest
+                .protection_groups
+                .as_mut()
+                .expect("shared writer");
+            groups.push(blake3::hash(&self.group).to_hex().to_string());
+            let frame = pack(&self.group)?;
+            self.output.write_all(&frame)?;
+            self.stats.archive_bytes += frame.len() as u64;
+            self.group.clear();
+        }
+        Ok(())
+    }
+
     fn append_frame(&mut self, data: &[u8]) -> io::Result<u64> {
         let offset = self.stats.archive_bytes;
         let frame = pack(data)?;
@@ -243,10 +294,11 @@ impl Writer<'_> {
         Ok(offset)
     }
 
-    fn finish(mut self) -> io::Result<PackStats> {
+    fn finish(mut self, header: &[u8; 6]) -> io::Result<PackStats> {
         self.flush_stripe()?;
+        self.flush_group()?;
         let manifest_offset = self.stats.archive_bytes;
-        self.manifest.validate(manifest_offset, HEADER[5])?;
+        self.manifest.validate(manifest_offset, header[5])?;
         let manifest = serde_json::to_vec(&self.manifest).map_err(io::Error::other)?;
         if manifest.len() > MAX_MANIFEST {
             return Err(invalid("archive manifest exceeds 16 MiB"));
@@ -255,7 +307,7 @@ impl Writer<'_> {
             self.append_frame(segment)?;
         }
         let mut footer = [0; FOOTER_SIZE];
-        footer[..6].copy_from_slice(HEADER);
+        footer[..6].copy_from_slice(header);
         footer[6..14].copy_from_slice(&manifest_offset.to_le_bytes());
         footer[14..18].copy_from_slice(&(manifest.len() as u32).to_le_bytes());
         footer[18..].copy_from_slice(blake3::hash(&manifest).as_bytes());

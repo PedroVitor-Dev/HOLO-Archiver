@@ -21,6 +21,8 @@ pub(super) struct Manifest {
     pub entries: Vec<Entry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dictionary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protection_groups: Option<Vec<String>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -149,7 +151,12 @@ impl Manifest {
                 "archive dictionary reference does not match its codecs",
             ));
         }
-        if offset != manifest_offset {
+        if self.protection_groups.is_some() != (version >= 5) {
+            return Err(invalid(
+                "protection group table does not match the archive version",
+            ));
+        }
+        if version < 5 && offset != manifest_offset {
             return Err(invalid("manifest offset does not match the chunk table"));
         }
 

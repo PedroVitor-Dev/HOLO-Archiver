@@ -2,6 +2,14 @@
 
 As versões abaixo são marcos experimentais registrados no repositório. A especificação 1.0 vai definir o compromisso de compatibilidade estável.
 
+## 0.5.0
+
+- Grupos de proteção RaptorQ compartilhados de até 256 KiB ao gravar novos arquivos.
+- Leitura direta dos símbolos fonte para extração seletiva, reconstrução por grupo sob demanda e diagnóstico de reparos danificados.
+- Resgate de entradas completas em grupos irrecuperáveis quando os próprios símbolos fonte estão íntegros.
+- Compatibilidade de leitura com v0.4 e versões anteriores já suportadas.
+- [Especificação e matriz de recuperação v0.5](docs/format-v0.5.md).
+
 ## 0.4.0
 
 - Roteamento por assinatura, amostra de conteúdo, domínio e ganho no quadro protegido.

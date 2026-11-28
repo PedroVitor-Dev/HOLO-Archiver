@@ -7,7 +7,7 @@
 
 Arquivador local e offline em desenvolvimento para empacotar, explorar e recuperar arquivos `.holo`. O projeto quer combinar compactação lossless competitiva com o WinRAR, visualização sob demanda e integração com o sistema operacional.
 
-A versão experimental **0.4.0** inclui uma CLI para compactar arquivos e pastas, listar entradas, extrair uma seleção, verificar danos, reparar uma cópia e resgatar arquivos íntegros. Escolhe entre armazenamento direto, Zstd e codificação aritmética com um preditor estatístico. Aceita dicionários Zstd locais no formato .hdict e usa FastCDC, BLAKE3 e RaptorQ. A compressão neural, a visualização interna e a integração com o Explorador de Arquivos estão no [roadmap](docs/roadmap.md).
+A versão experimental **0.5.0** inclui uma CLI para compactar arquivos e pastas, listar entradas, extrair uma seleção, verificar danos, reparar uma cópia e resgatar arquivos íntegros. Escolhe entre armazenamento direto, Zstd e codificação aritmética com um preditor estatístico. Aceita dicionários Zstd locais no formato .hdict e usa FastCDC, BLAKE3 e grupos compartilhados RaptorQ de até 256 KiB. A compressão neural, a visualização interna e a integração com o Explorador de Arquivos estão no [roadmap](docs/roadmap.md).
 
 ## Primeiros passos
 
@@ -24,7 +24,7 @@ Use uma pasta existente como entrada e um caminho novo para a saída. O [manual 
 
 ## Estado da proteção
 
-A recuperação depende dos símbolos válidos disponíveis em cada grupo. Na amostra sintética da v0.3, apagar 20% das cápsulas de dados permitiu recuperar 10 de 12 tentativas com perdas sorteadas e 1 de 12 com dano contíguo. O tamanho final nessa amostra foi 190.652 bytes para 92.000 bytes de dados de alta entropia. A [especificação v0.3](docs/format-v0.3.md) inclui o cenário, a sobrecarga e os passos para reproduzir os resultados.
+A recuperação depende dos símbolos válidos disponíveis em cada grupo. A v0.5 foi 14,8% menor que a v0.4 na amostra sintética com oito grupos compartilhados. Na amostra sintética da v0.3, apagar 20% das cápsulas de dados permitiu recuperar 10 de 12 tentativas com perdas sorteadas e 1 de 12 com dano contíguo. O tamanho final nessa amostra foi 190.652 bytes para 92.000 bytes de dados de alta entropia. As especificações incluem cenários, sobrecarga e comandos para reproduzir os resultados. [Matriz v0.5](docs/format-v0.5.md) · [Matriz v0.3](docs/format-v0.3.md)
 
 ## Documentação
 
@@ -32,6 +32,7 @@ A recuperação depende dos símbolos válidos disponíveis em cada grupo. Na am
 | --- | --- |
 | [Manual da CLI](docs/cli.md) | Compilar, compactar, extrair, verificar e recuperar. |
 | [Arquitetura](docs/architecture.md) | Como o formato funciona, estrutura do código e custo da proteção. |
+| [Especificação v0.5](docs/format-v0.5.md) | Grupos compartilhados, leitura seletiva e reparo. |
 | [Especificação v0.4](docs/format-v0.4.md) | Codecs, roteamento e formato .hdict. |
 | [Especificação v0.3](docs/format-v0.3.md) | Layout de recuperação e matriz de danos. |
 | [Viabilidade do modelo próprio](docs/model-evaluation.md) | Treino INT8, comparação de tamanho e velocidade e testes contra RAR. |

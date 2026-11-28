@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 use super::*;
 use crate::archive::codec::BlockDecoder;
 use crate::archive::manifest::Manifest;
-use crate::archive::{Archive, decode_chunk, invalid, pack_path};
+use crate::archive::writer::pack_v04 as pack_path;
+use crate::archive::{Archive, decode_chunk, invalid};
 use crate::{CAPSULE, MAX_INPUT, pack, parse_capsule, unpack};
 
 const HEADER: &[u8] = b"HOLO\x00\xF1";

@@ -1,4 +1,5 @@
 use super::codec::{Codec, Coding, LegacyCodec};
+use super::writer::pack_v04 as pack_path;
 use std::io::{Cursor, SeekFrom};
 use std::ops::Range;
 
@@ -144,6 +145,7 @@ fn canonical_manifest_matches_reference_and_rejects_ambiguous_paths() -> io::Res
     let manifest = Manifest {
         folder: true,
         dictionary: None,
+        protection_groups: None,
         chunks: Vec::new(),
         entries: vec![Entry {
             path: "café".into(),
@@ -183,10 +185,11 @@ fn canonical_manifest_matches_reference_and_rejects_ambiguous_paths() -> io::Res
             Manifest {
                 folder: true,
                 dictionary: None,
+                protection_groups: None,
                 chunks: vec![],
                 entries
             }
-            .validate(HEADER.len() as u64, HEADER[5])
+            .validate(HEADER.len() as u64, CODEC_HEADER[5])
             .is_err()
         );
     }
@@ -652,3 +655,5 @@ fn measure_interleaving_bursts() -> io::Result<()> {
     }
     Ok(())
 }
+
+mod v05;
