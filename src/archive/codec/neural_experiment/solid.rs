@@ -170,5 +170,19 @@ fn stage5_solid_and_geometry_benchmark() -> io::Result<()> {
             metadata + physical
         );
     }
+    for divisor in [3, 4, 5] {
+        let physical = layout
+            .groups
+            .iter()
+            .map(|group| {
+                let source = group.length.div_ceil(SYMBOL);
+                (source + source.div_ceil(divisor) + 4) * CAPSULE
+            })
+            .sum::<usize>();
+        println!(
+            "repair budget simulation ceil(source/{divisor}) + 4: total {} B",
+            metadata + physical
+        );
+    }
     Ok(())
 }

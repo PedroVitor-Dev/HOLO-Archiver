@@ -41,6 +41,13 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo build --release --locked --bin holo
       - run: cargo test --release --locked
+      - name: Verify component inventory
+        if: matrix.id == 'windows'
+        shell: pwsh
+        run: |
+          cargo fetch --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./benchmarks/components.ps1 -Check
       - run: cargo test --release --locked stage5_export_exchange -- --ignored --nocapture
         env:
           HOLO_STAGE5_EXPORT: ${{ runner.temp }}/stage5-export

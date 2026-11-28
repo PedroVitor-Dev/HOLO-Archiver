@@ -40,6 +40,8 @@ A recuperação depende dos símbolos válidos disponíveis em cada grupo. A v0.
 | [Viabilidade do modelo próprio](docs/model-evaluation.md) | Treino INT8, comparação de tamanho e velocidade e testes contra RAR. |
 | [Experimentos da Etapa 5](docs/stage-5-experiments.md) | Proteção compartilhada, perfis Zstd, paralelismo e ajuste de viés. |
 | [Corpus e resultados da Etapa 5](docs/stage-5-corpus-results.md) | Corpus congelado, comparação com RAR e 7-Zip e validação cruzada. |
+| [Qualidade e desempenho](docs/stage-8-quality.md) | Matriz, benchmarks e limites medidos. |
+| [Componentes e licenças](docs/components.md) | Inventário, hashes e proveniência. |
 | [Roadmap até a 1.0.0](docs/roadmap.md) | Marcos, dependências, critérios de aceite e meta de compactação. |
 | [Registro de decisões](docs/decisions.md) | Alternativas, motivos e condições para rever decisões. |
 | [Histórico](CHANGELOG.md) | Evolução do formato e da CLI por versão experimental. |
