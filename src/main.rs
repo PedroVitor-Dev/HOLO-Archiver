@@ -49,6 +49,10 @@ fn run() -> io::Result<()> {
             println!("{}", usage());
             Ok(())
         }
+        [command] if command == "studio-protocol" => {
+            println!("1");
+            Ok(())
+        }
         [command, input, output, options @ ..] if command == "pack" => {
             run_pack(Path::new(input), Path::new(output), options)
         }
