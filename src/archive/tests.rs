@@ -426,11 +426,9 @@ fn sparse_byte_damage_in_each_capsule_exhausts_all_data_groups() -> io::Result<(
     Ok(())
 }
 
-#[test]
-fn opens_and_heals_a_legacy_contiguous_archive() -> io::Result<()> {
+fn contiguous_fixture(original: &[u8]) -> io::Result<Vec<u8>> {
     use crate::pack;
 
-    let original = protection_fixture()?;
     let mut archive = Archive::open(Cursor::new(original))?;
     let mut old = LEGACY_HEADER.to_vec();
     let (manifest, mut reader) = archive.parts();
@@ -452,6 +450,12 @@ fn opens_and_heals_a_legacy_contiguous_archive() -> io::Result<()> {
     footer[14..18].copy_from_slice(&(canonical.len() as u32).to_le_bytes());
     footer[18..].copy_from_slice(blake3::hash(&canonical).as_bytes());
     old.extend(pack(&footer)?);
+    Ok(old)
+}
+
+#[test]
+fn opens_and_heals_a_legacy_contiguous_archive() -> io::Result<()> {
+    let old = contiguous_fixture(&protection_fixture()?)?;
     let mut legacy = Archive::open(Cursor::new(&old))?;
     assert_eq!(legacy.verify()?.state(), GroupState::Intact);
     let temp = tempfile::tempdir()?;
@@ -549,6 +553,81 @@ fn measure_recovery_patterns() -> io::Result<()> {
             println!(
                 "{percent}% {profile}: {count} erased; {success}/12 recovered; max group lost={most_lost}; min margin={}; {:.2?} total",
                 smallest_margin,
+                start.elapsed()
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn interleaving_can_save_a_burst_that_exhausts_a_contiguous_group() -> io::Result<()> {
+    let mut interleaved = protection_fixture()?;
+    let mut contiguous = contiguous_fixture(&interleaved)?;
+    let start = HEADER.len();
+    let end = start + 12 * crate::CAPSULE;
+    interleaved[start..end].fill(0);
+    contiguous[start..end].fill(0);
+    let interleaved = Archive::open(Cursor::new(interleaved))?.verify()?;
+    let contiguous = Archive::open(Cursor::new(contiguous))?.verify()?;
+    assert_eq!(interleaved.state(), GroupState::Recovered);
+    assert_eq!(contiguous.state(), GroupState::Missing);
+    Ok(())
+}
+
+#[test]
+fn losing_an_entire_metadata_group_reports_which_group_is_missing() -> io::Result<()> {
+    let original = protection_fixture()?;
+    let archive = Archive::open(Cursor::new(&original))?;
+    let manifest_start = u64::from_le_bytes(archive.footer[6..14].try_into().unwrap()) as usize;
+    let footer_start = original.len() - protected_len(FOOTER_SIZE);
+    for (group, range) in [
+        ("manifest:0", manifest_start..footer_start),
+        ("footer", footer_start..original.len()),
+    ] {
+        let mut damaged = original.clone();
+        damaged[range].fill(0);
+        let error = Archive::open(Cursor::new(damaged))
+            .err()
+            .expect("archive with missing metadata should fail to open");
+        assert_eq!(error.kind(), ErrorKind::InvalidData);
+        assert!(error.to_string().starts_with(group), "{error}");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "exhaustive burst sweep on the synthetic archive"]
+fn measure_interleaving_bursts() -> io::Result<()> {
+    let interleaved = protection_fixture()?;
+    let contiguous = contiguous_fixture(&interleaved)?;
+    let archive = Archive::open(Cursor::new(&interleaved))?;
+    let slots: usize = archive
+        .manifest
+        .chunks
+        .iter()
+        .map(|chunk| protected_len(chunk.stored) / crate::CAPSULE)
+        .sum();
+    println!(
+        "data capsules: {slots}; v0.2: {} B; v0.3: {} B",
+        contiguous.len(),
+        interleaved.len()
+    );
+    for percent in [5, 10, 20, 30] {
+        let count = (slots * percent).div_ceil(100);
+        let placements = slots - count + 1;
+        for (profile, original) in [("v0.2", &contiguous), ("v0.3", &interleaved)] {
+            let start = std::time::Instant::now();
+            let mut recovered = 0;
+            for slot in 0..placements {
+                let mut damaged = original.clone();
+                let offset = HEADER.len() + slot * crate::CAPSULE;
+                damaged[offset..offset + count * crate::CAPSULE].fill(0);
+                let report = Archive::open(Cursor::new(damaged))?.verify()?;
+                recovered += usize::from(report.state() == GroupState::Recovered);
+            }
+            println!(
+                "{percent}% {profile} {count} erased: {recovered}/{placements} recovered in {:.2?}",
                 start.elapsed()
             );
         }

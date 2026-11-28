@@ -50,3 +50,20 @@ cargo test --release --locked measure_recovery_patterns -- --ignored --nocapture
 ```
 
 A proteção atual penaliza especialmente arquivos pequenos e dados que já têm alta entropia. As próximas medições de compactação devem contabilizar Zstd ou codec neural, pesos necessários, índice e proteção usando o tamanho final no disco.
+
+### Comparação direta com o layout contíguo da v0.2
+
+A comparação reconstrói uma v0.2 com os mesmos oito grupos, payloads e símbolos de reparo da v0.3. Para cada taxa, o teste apaga a rajada em todas as posições iniciais possíveis nas 159 cápsulas de dados. O rodapé e o manifesto ficam intactos. A diferença de tamanho foi 1.102 bytes, uma cápsula adicional para o manifesto da v0.3 nesta amostra.
+
+| Cápsulas apagadas | Posições testadas por versão | v0.2 contígua | v0.3 entrelaçada |
+| ---: | ---: | ---: | ---: |
+| 8 (5%) | 152 | 134 | 152 |
+| 16 (10%) | 144 | 10 | 144 |
+| 32 (20%) | 128 | 0 | 9 |
+| 48 (30%) | 112 | 0 | 0 |
+
+Na amostra, o maior ganho ocorreu na rajada de 16 cápsulas. A partir de 32, a maioria das posições ainda excede a capacidade de pelo menos um grupo. Um teste distinto apaga integralmente o manifesto ou o rodapé e confirma que o leitor identifica o grupo ausente antes que o resgate possa começar.
+
+```powershell
+cargo test --release --locked measure_interleaving_bursts -- --ignored --nocapture
+```

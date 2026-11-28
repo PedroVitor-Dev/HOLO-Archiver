@@ -62,7 +62,7 @@ A implementação, os limites e a comparação inicial dos três perfis FastCDC 
 
 **Aceite.** Arquivos marcados como íntegros ou reparados passam pela verificação integral de conteúdo. O relatório expressa a recuperação por cenário e por grupo. Com 25 símbolos de reparo para 100 fonte, 25 símbolos são 20% dos 125 gravados, antes da margem de decodificação. Um byte modificado pode inutilizar uma cápsula inteira. [RFC 6330](https://www.rfc-editor.org/rfc/rfc6330.html)
 
-Resultados, sobrecarga, limites e reprodução estão na [especificação HOLO 0.3](format-v0.3.md).
+Resultados, sobrecarga, limites e reprodução estão na [especificação HOLO 0.3](format-v0.3.md), com uma comparação exaustiva das posições de rajadas entre o layout contíguo v0.2 e o entrelaçado v0.3 na amostra sintética.
 
 ## 4. Interface de codecs, roteamento e dicionários
 
