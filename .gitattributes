@@ -1,1 +1,2 @@
 benchmarks/stage5/v1/snapshots/** -text -whitespace
+benchmarks/stage9/v1/*.holo binary

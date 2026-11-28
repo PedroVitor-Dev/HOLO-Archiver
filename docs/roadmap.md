@@ -136,6 +136,8 @@ A primeira entrega adicionou leitura por deslocamento com um buffer definido pel
 
 ## 9. Candidata à versão estável
 
+**Em andamento.** O contrato de leitura e as primeiras amostras foram registrados para validar a candidata. Os testes incluem restauração byte a byte, recuperação, consulta semântica e rejeição de versão desconhecida. [Contrato e amostras](release-format.md)
+
 - Congelar a especificação pública de cápsulas, manifesto, IDs, perfis, .hdict, codecs e limites. Publicar regras para leitura de versões anteriores, rejeição de recursos obrigatórios desconhecidos e migração dos experimentos.
 - Publicar fixtures mínimas e completas com hashes, resultados de recuperação, vetores de codecs e exemplos de incompatibilidade para implementações independentes.
 - Validar distribuição limpa e atualização incluindo assinaturas quando disponíveis, checksums, licenças, modelos opcionais e instruções offline. Rodar teste fim a fim de CLI, GUI e build para cada plataforma suportada.
