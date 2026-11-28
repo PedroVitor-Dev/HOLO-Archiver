@@ -112,7 +112,7 @@ A primeira entrega adicionou leitura por deslocamento com um buffer definido pel
 
 ## 7. HOLO Studio
 
-**Em andamento.** O protótipo WPF para Windows x64 abre arquivos, lista entradas, busca texto e mostra prévia. O subprocesso Rust roda fora da interface e aceita cancelamento nas operações de leitura. [Compilação e integração](studio.md)
+**Critério funcional validado.** O fluxo offline de criação, busca, recuperação de entrada e reparo passou no Windows. O Studio distribui um instalador por usuário e oferece dois perfis de compactação com a proteção RaptorQ padrão. Variações da intensidade de proteção ficam vinculadas à comparação da Etapa 8. A instalação isolada foi validada localmente. A associação opt-in em ambiente limpo está no workflow do Studio. [Instalação e uso](studio.md)
 
 - Prototipar fluxo de abrir, criar, explorar, buscar, verificar e reparar. Selecionar WPF para foco Windows ou Avalonia se o custo de manutenção e distribuição justificar expansão. Documentar a decisão após uma integração mínima com Rust.
 - Definir interface versionada com eventos de progresso, erro estruturado e cancelamento. Avaliar subprocesso com protocolo estável e FFI C conforme distribuição, estabilidade de ABI e isolamento de falhas.

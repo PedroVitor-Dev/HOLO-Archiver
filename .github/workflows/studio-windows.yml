@@ -1,0 +1,54 @@
+name: HOLO Studio Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-workflow:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build offline package
+        shell: pwsh
+        run: ./studio/package.ps1
+      - name: Install, register, run and uninstall
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'holo-package'
+          Expand-Archive ./target/studio/HOLO-Studio-Windows-x64-offline.zip -DestinationPath $package
+          $exe = & (Join-Path $package 'setup.ps1') -Associate
+          $class = 'HKCU:\Software\Classes\PedroVitor.HoloStudio\shell\open\command'
+          $extension = 'HKCU:\Software\Classes\.holo\OpenWithProgids'
+          $expected = '"' + $exe + '" "%1"'
+          try {
+            if ((Get-Item -LiteralPath $class).GetValue('') -ne $expected) { throw 'Invalid open command.' }
+            if ('PedroVitor.HoloStudio' -notin (Get-Item -LiteralPath $extension).Property) {
+              throw 'File association was not registered.'
+            }
+            $work = Join-Path $env:RUNNER_TEMP 'holo-workflow'
+            New-Item -ItemType Directory -Path $work | Out-Null
+            $process = Start-Process -FilePath $exe -ArgumentList ('--smoke-workflow "' + $work + '"') -WindowStyle Hidden -PassThru
+            if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'Studio workflow timed out.' }
+            if ($process.ExitCode -ne 0) {
+              Get-Content (Join-Path $work 'smoke-error.txt')
+              throw 'Studio workflow failed.'
+            }
+          } finally {
+            & (Join-Path (Split-Path -Parent $exe) 'setup.ps1') -Uninstall
+          }
+          if ((Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $class)) {
+            throw 'Uninstall left the application or file association registered.'
+          }
+          if ('PedroVitor.HoloStudio' -in (Get-Item -LiteralPath $extension).Property) {
+            throw 'Uninstall left the file extension registered.'
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: HOLO-Studio-Windows-x64-offline
+          path: target/studio/HOLO-Studio-Windows-x64-offline.zip
+          if-no-files-found: error

@@ -13,7 +13,7 @@
   <Grid Margin="24" FocusManager.FocusedElement="{Binding ElementName=OpenArchive}">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-      <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
     <DockPanel Grid.Row="0" Margin="0,0,0,18">
       <Image Name="Logo" Width="46" Height="46" Margin="0,0,12,0" DockPanel.Dock="Left"/>
@@ -30,11 +30,30 @@
       <TextBox Name="Query" VerticalContentAlignment="Center" Padding="8,4"
                ToolTip="Busca exata no conteúdo" AutomationProperties.Name="Texto da busca exata" IsEnabled="False"/>
     </DockPanel>
-    <Grid Grid.Row="2">
+    <WrapPanel Grid.Row="2" Margin="0,0,0,12">
+      <Button Name="Create" Content="_Criar"/>
+      <Button Name="Extract" Content="E_xtrair entrada"/>
+      <Button Name="Verify" Content="_Verificar"/>
+      <Button Name="Heal" Content="_Reparar cópia"/>
+      <Button Name="Index" Content="_Indexar cópia"/>
+      <Button Name="Dictionary" Content="_Dicionários"/>
+      <CheckBox Name="Semantic" Content="Busca semântica" VerticalAlignment="Center" Margin="4,0,14,0"/>
+      <ComboBox Name="Scale" SelectedIndex="0" Width="76" VerticalAlignment="Center"
+                AutomationProperties.Name="Escala de texto">
+        <ComboBoxItem Content="100%"/><ComboBoxItem Content="125%"/><ComboBoxItem Content="150%"/>
+      </ComboBox>
+    </WrapPanel>
+    <Grid Grid.Row="3">
       <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <TextBlock Name="RowsTitle" Text="Entradas" Margin="0,0,0,8" FontWeight="SemiBold"/>
-      <ListView Name="Rows" Grid.Row="1" AutomationProperties.Name="Entradas e resultados"
+      <TreeView Name="Tree" Grid.Row="1" AutomationProperties.Name="Árvore de entradas"
+                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+        <TreeView.ItemTemplate><HierarchicalDataTemplate ItemsSource="{Binding Children}">
+          <TextBlock Text="{Binding Label}" ToolTip="{Binding Path}"/>
+        </HierarchicalDataTemplate></TreeView.ItemTemplate>
+      </TreeView>
+      <ListView Visibility="Collapsed" Name="Rows" Grid.Row="1" AutomationProperties.Name="Entradas e resultados"
                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
         <ListView.View><GridView>
           <GridViewColumn Header="Caminho" Width="240" DisplayMemberBinding="{Binding Path}"/>
@@ -48,7 +67,12 @@
                FontFamily="Consolas" Padding="12" VerticalScrollBarVisibility="Auto"
                AutomationProperties.Name="Prévia de texto"/>
     </Grid>
-    <TextBlock Name="Status" Grid.Row="3" Margin="0,12,0,0" TextWrapping="Wrap"
+    <DockPanel Grid.Row="4" Margin="0,12,0,0">
+      <ProgressBar Name="Progress" DockPanel.Dock="Right" Width="110" Height="6"
+                   IsIndeterminate="True" Visibility="Collapsed" Margin="12,0,0,0"
+                   AutomationProperties.Name="Operação em andamento"/>
+      <TextBlock Name="Status" TextWrapping="Wrap"
                Text="Abra um arquivo .holo ou arraste-o para esta janela." AutomationProperties.LiveSetting="Polite"/>
+    </DockPanel>
   </Grid>
 </Window>

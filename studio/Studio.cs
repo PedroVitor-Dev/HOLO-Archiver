@@ -17,11 +17,14 @@ namespace HoloStudio
     {
         public string Path { get; set; }
         public string Detail { get; set; }
+        public string Label { get { return System.IO.Path.GetFileName(Path) + "  ·  " + Detail; } }
+        public List<Row> Children { get; private set; }
+        public Row() { Children = new List<Row>(); }
         internal ulong Offset;
         internal bool Directory;
     }
 
-    internal sealed class Studio
+    internal sealed partial class Studio
     {
         private readonly Window window;
         private readonly Engine engine;
@@ -29,6 +32,7 @@ namespace HoloStudio
         private readonly TextBlock archiveName, rowsTitle, previewTitle, status;
         private readonly TextBox query, preview;
         private readonly ListView rows;
+        private readonly TreeView tree;
         private List<Row> entries;
         private string archive;
         private bool busy, protocolChecked;
@@ -48,15 +52,17 @@ namespace HoloStudio
             query = Control<TextBox>("Query");
             preview = Control<TextBox>("Preview");
             rows = Control<ListView>("Rows");
+            tree = Control<TreeView>("Tree");
+            WireActions();
 
             open.Click += async (sender, args) => await PickArchive();
-            restoreList.Click += (sender, args) => ShowRows(entries, "Entradas");
+            restoreList.Click += (sender, args) => ShowEntries();
             search.Click += async (sender, args) => await Search();
             cancel.Click += (sender, args) => engine.Cancel();
+            tree.SelectedItemChanged += async (sender, args) => await SelectRow(args.NewValue as Row);
             rows.SelectionChanged += async (sender, args) => {
                 var row = rows.SelectedItem as Row;
-                if (!busy && row != null)
-                    await ShowPreview(row);
+                await SelectRow(row);
             };
             query.KeyDown += async (sender, args) => {
                 if (args.Key == Key.Enter) {
@@ -68,7 +74,7 @@ namespace HoloStudio
                 if (args.Key == Key.O && Keyboard.Modifiers == ModifierKeys.Control && !busy) {
                     args.Handled = true;
                     await PickArchive();
-                } else if (args.Key == Key.Escape && busy) {
+                } else if (args.Key == Key.Escape && busy && !writes) {
                     args.Handled = true;
                     engine.Cancel();
                 }
@@ -85,8 +91,9 @@ namespace HoloStudio
             window.Closing += (sender, args) => {
                 if (busy) {
                     args.Cancel = true;
-                    engine.Cancel();
-                    status.Text = "Cancelando. Aguarde para fechar a janela.";
+                    closeRequested = true;
+                    if (!writes) engine.Cancel();
+                    status.Text = "Aguardando a operação para fechar a janela.";
                 }
             };
         }
@@ -114,12 +121,8 @@ namespace HoloStudio
         private async Task OpenArchive(string path)
         {
             await Operate("Lendo as entradas…", async () => {
-                if (!protocolChecked) {
-                    if ((await engine.Read("studio-protocol")).Trim() != "1")
-                        throw new IOException("Versão do motor incompatível com o Studio.");
-                    protocolChecked = true;
-                }
-                string output = await engine.Read("list", path);
+                await CheckProtocol();
+                string output = await engine.Read(WithCache("list", path));
                 var parsed = new List<Row>();
                 string dictionaryStatus = null;
                 foreach (string line in Lines(output)) {
@@ -140,7 +143,7 @@ namespace HoloStudio
                 archiveName.Text = Path.GetFileName(path);
                 archiveName.ToolTip = path;
                 query.Clear();
-                ShowRows(entries, "Entradas");
+                ShowEntries();
                 if (dictionaryStatus != null && dictionaryStatus != "available")
                     status.Text = "Dicionário externo indisponível. Algumas entradas podem exigir o dicionário.";
             });
@@ -152,20 +155,21 @@ namespace HoloStudio
             if (busy || archive == null || string.IsNullOrWhiteSpace(phrase))
                 return;
             await Operate("Buscando no conteúdo…", async () => {
-                EngineReply hitList = await engine.Run("search", archive, phrase);
+                EngineReply hitList = await engine.Run(semantic.IsChecked == true
+                    ? WithCache("search", archive, phrase, "--semantic") : WithCache("search", archive, phrase));
                 if (hitList.ExitCode != 0)
                     throw new IOException(hitList.Error.Trim());
                 var parsed = new List<Row>();
                 foreach (string line in Lines(hitList.Output)) {
                     string[] fields = line.Split('\t');
                     ulong offset;
-                    if (fields.Length != 2 || !ulong.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out offset))
+                    if ((fields.Length != 2 && fields.Length != 4) || !ulong.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out offset))
                         throw new IOException("Resposta de busca inválida.");
-                    parsed.Add(new Row { Path = fields[1], Offset = offset, Detail = fields[0] });
+                    parsed.Add(new Row { Path = fields[fields.Length - 1], Offset = offset, Detail = fields[0] });
                 }
-                ShowRows(parsed, "Resultados da busca exata");
+                ShowRows(parsed, semantic.IsChecked == true ? "Resultados da busca semântica" : "Resultados da busca exata");
                 if (!string.IsNullOrWhiteSpace(hitList.Error))
-                    status.Text = parsed.Count + " resultado(s). A busca atingiu um limite.";
+                    status.Text = parsed.Count + " resultado(s). " + hitList.Error.Trim();
             });
         }
 
@@ -178,47 +182,157 @@ namespace HoloStudio
                 return;
             }
             await Operate("Carregando a prévia…", async () => {
-                preview.Text = await engine.Read("preview", archive, row.Path,
-                    row.Offset.ToString(CultureInfo.InvariantCulture), "16384");
+                preview.Text = await engine.Read(WithCache("preview", archive, row.Path,
+                    row.Offset.ToString(CultureInfo.InvariantCulture), "16384"));
                 status.Text = "Prévia de texto a partir do byte " + row.Offset + " (até 16 KiB).";
             });
         }
 
+        private Row SelectedRow()
+        {
+            return (tree.Visibility == Visibility.Visible ? tree.SelectedItem : rows.SelectedItem) as Row;
+        }
+
+        private async Task SelectRow(Row row)
+        {
+            SetActionState();
+            if (!busy && row != null)
+                await ShowPreview(row);
+        }
+
+        private void ShowEntries()
+        {
+            var roots = new List<Row>();
+            var parents = new Dictionary<string, Row>(StringComparer.Ordinal);
+            foreach (Row row in entries) {
+                row.Children.Clear();
+                int slash = row.Path.LastIndexOf('/');
+                if (slash < 0)
+                    roots.Add(row);
+                else
+                    parents[row.Path.Substring(0, slash)].Children.Add(row);
+                if (row.Directory)
+                    parents.Add(row.Path, row);
+            }
+            rows.Visibility = Visibility.Collapsed;
+            rows.ItemsSource = null;
+            tree.Visibility = Visibility.Visible;
+            tree.ItemsSource = roots;
+            rowsTitle.Text = "Entradas";
+            previewTitle.Text = "Prévia";
+            preview.Clear();
+            status.Text = entries.Count + " item(ns).";
+            SetActionState();
+        }
         private void ShowRows(List<Row> data, string title)
         {
+            tree.Visibility = Visibility.Collapsed;
+            rows.Visibility = Visibility.Visible;
             rows.ItemsSource = data;
+            SetActionState();
             rowsTitle.Text = title;
             previewTitle.Text = "Prévia";
             preview.Clear();
             status.Text = data.Count + " item(ns).";
         }
 
-        private async Task Operate(string message, Func<Task> action)
+        private async Task<bool> Operate(string message, Func<Task> action)
         {
             if (busy)
-                return;
+                return false;
             SetBusy(true);
             status.Text = message;
-            try { await action(); }
+            try { await action(); return true; }
             catch (OperationCanceledException) { status.Text = "Operação cancelada."; }
             catch (IOException error) { status.Text = error.Message; }
             catch (System.ComponentModel.Win32Exception error) {
                 status.Text = "Não foi possível iniciar o motor HOLO. " + error.Message;
             }
-            finally { SetBusy(false); }
+            finally {
+                writes = false;
+                SetBusy(false);
+                if (closeRequested) window.Close();
+            }
+            return false;
         }
 
         private void SetBusy(bool value)
         {
             busy = value;
-            open.IsEnabled = rows.IsEnabled = !value;
+            Control<ProgressBar>("Progress").Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            open.IsEnabled = rows.IsEnabled = tree.IsEnabled = !value;
             query.IsEnabled = search.IsEnabled = restoreList.IsEnabled = !value && archive != null;
-            cancel.IsEnabled = value;
+            SetActionState();
         }
 
         private static string[] Lines(string text)
         {
             return text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        private async Task SmokeWorkflow(string root)
+        {
+            string input = Path.Combine(root, "Entrada");
+            Directory.CreateDirectory(Path.Combine(input, "Equipe"));
+            string text = "Reunião de projeto e calendário";
+            File.WriteAllText(Path.Combine(input, "Equipe", "notas.txt"), text);
+            string archivePath = Path.Combine(root, "novo.holo");
+            await PackArchive(input, archivePath, false, null);
+            if (entries == null || entries.Count != 2 || tree.Items.Count != 1)
+                throw new IOException("Falha ao criar e listar: " + status.Text);
+            query.Text = "projeto";
+            await Search();
+            if (rows.Items.Count != 1)
+                throw new IOException("Falha na busca exata: " + status.Text);
+            var row = (Row)rows.Items[0];
+            await ShowPreview(row);
+            if (!preview.Text.StartsWith(query.Text, StringComparison.Ordinal))
+                throw new IOException("Falha na prévia: " + status.Text);
+
+            string exported = Path.Combine(root, "exportado.txt");
+            if (!await ExtractEntry(row, exported) || File.ReadAllText(exported) != text)
+                throw new IOException("Falha na extração: " + status.Text);
+
+            string indexed = Path.Combine(root, "indexado.holo");
+            if (!await MakeCopy("index", indexed))
+                throw new IOException("Falha na indexação: " + status.Text);
+            await OpenArchive(indexed);
+            semantic.IsChecked = true;
+            query.Text = "meeting schedule";
+            await Search();
+            if (rows.Items.Count != 1 || ((Row)rows.Items[0]).Path != "Equipe/notas.txt")
+                throw new IOException("Falha na busca semântica: " + status.Text);
+
+            byte[] damaged = File.ReadAllBytes(archivePath);
+            damaged[10] ^= 0xff;
+            string damagedPath = Path.Combine(root, "danificado.holo");
+            File.WriteAllBytes(damagedPath, damaged);
+            await OpenArchive(damagedPath);
+            if (!await VerifyArchive() || !preview.Text.Contains("archive\tRecovered"))
+                throw new IOException("Falha no diagnóstico: " + status.Text);
+            string healed = Path.Combine(root, "reparado.holo");
+            if (!await MakeCopy("heal", healed))
+                throw new IOException("Falha no reparo: " + status.Text);
+            await OpenArchive(healed);
+            if (!await VerifyArchive() || !preview.Text.Contains("archive\tIntact"))
+                throw new IOException("O arquivo reparado falhou na verificação: " + status.Text);
+
+            string cancelledPath = Path.Combine(root, "cancelado.holo");
+            string large = Path.Combine(input, "cancel.bin");
+            byte[] data = new byte[12 * 1024 * 1024];
+            new Random(7).NextBytes(data);
+            File.WriteAllBytes(large, data);
+            var pending = WriteOutput(cancelledPath, staging => new[] { "pack", input, staging });
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            await window.Dispatcher.InvokeAsync(() => engine.Cancel(), System.Windows.Threading.DispatcherPriority.Input);
+            if (timer.Elapsed > TimeSpan.FromSeconds(2))
+                throw new IOException("A interface demorou a atender ao cancelamento.");
+            try {
+                await pending;
+                throw new IOException("Cancelamento sem confirmação.");
+            } catch (OperationCanceledException) { }
+            if (File.Exists(cancelledPath) || Directory.GetDirectories(root, ".holo-studio-*").Length != 0)
+                throw new IOException("A operação cancelada deixou saída temporária.");
         }
 
         [STAThread]
@@ -257,7 +371,19 @@ namespace HoloStudio
                             application.Shutdown(studio.preview.Text.StartsWith(args[2], StringComparison.Ordinal) ? 0 : 1);
                         } catch (Exception) { application.Shutdown(1); }
                     };
-                } else if (args.Length == 1) {
+                } else if (args.Length == 2 && args[0] == "--smoke-workflow") {
+                    main.ShowInTaskbar = false;
+                    main.WindowStyle = WindowStyle.None;
+                    main.Visibility = Visibility.Hidden;
+                    main.Loaded += async (sender, eventArgs) => {
+                        try {
+                            await studio.SmokeWorkflow(Path.GetFullPath(args[1]));
+                            application.Shutdown(0);
+                        } catch (Exception error) {
+                            File.WriteAllText(Path.Combine(args[1], "smoke-error.txt"), error.ToString());
+                            application.Shutdown(1);
+                        }
+                    };                } else if (args.Length == 1) {
                     main.Loaded += async (sender, eventArgs) => await studio.OpenArchive(Path.GetFullPath(args[0]));
                 }
                 return application.Run(main);

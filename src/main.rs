@@ -32,6 +32,7 @@ fn run() -> io::Result<()> {
                 "list"
                     | "preview"
                     | "search"
+                    | "index"
                     | "verify"
                     | "heal"
                     | "salvage"

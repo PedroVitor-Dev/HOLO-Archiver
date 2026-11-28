@@ -7,7 +7,7 @@
 
 Arquivador local e offline em desenvolvimento para empacotar, explorar e recuperar arquivos `.holo`. O projeto quer combinar compactação lossless competitiva com o WinRAR, visualização sob demanda e integração com o sistema operacional.
 
-A versão experimental **0.6.0** inclui compactação, prévia sob demanda, busca textual, busca semântica offline com índice opcional, extração seletiva, verificação, reparo e resgate. Usa FastCDC, BLAKE3, grupos RaptorQ de até 256 KiB, Zstd e um codec aritmético com preditor estatístico. Aceita dicionários Zstd locais em formato .hdict. O [protótipo do HOLO Studio](docs/studio.md) já abre, explora e busca em arquivos pelo Windows. O [roadmap](docs/roadmap.md) detalha as próximas entregas.
+A versão experimental **0.6.0** inclui compactação, prévia sob demanda, busca textual, busca semântica offline com índice opcional, extração seletiva, verificação, reparo e resgate. Usa FastCDC, BLAKE3, grupos RaptorQ de até 256 KiB, Zstd e um codec aritmético com preditor estatístico. Aceita dicionários Zstd locais em formato .hdict. O [HOLO Studio para Windows](docs/studio.md) compacta pastas, explora e busca no arquivo, extrai entradas, verifica e repara cópias. O [roadmap](docs/roadmap.md) detalha as próximas entregas.
 
 ## Primeiros passos
 

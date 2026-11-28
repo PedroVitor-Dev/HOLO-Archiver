@@ -1,24 +1,35 @@
 # HOLO Studio
 
-O protótipo Windows x64 abre arquivos `.holo` pelo seletor, por arrastar e soltar ou passando o caminho na linha de comando. A coluna de entradas mostra arquivos e pastas. Selecione um arquivo para ler até 16 KiB de texto em memória. A busca exata mostra onde cada ocorrência começa e abre a prévia a partir desse byte.
+O HOLO Studio para Windows x64 compacta arquivos e pastas, navega pela árvore de entradas, mostra prévias de texto, busca conteúdo e recupera uma entrada. Use **Verificar** para diagnosticar danos e **Reparar cópia** para gravar o resultado em um novo arquivo.
 
-## Compilar e abrir
+## Instalar offline
 
-Na raiz do repositório, com Rust e o .NET Framework 4.8 do Windows:
+Extraia o ZIP do Studio e execute o instalador na pasta extraída em uma sessão de PowerShell:
+
+```powershell
+.\setup.ps1
+```
+
+Para registrar o Studio como opção de abertura de arquivos `.holo`, use `.\setup.ps1 -Associate`. O Windows continua encarregado de escolher o aplicativo padrão. O instalador funciona por usuário, inclui o motor Rust e adiciona atalhos de abertura e desinstalação. Requer Windows x64 com .NET Framework 4.8.
+
+Para desinstalar, use a lista de aplicativos do Windows ou execute o `setup.ps1 -Uninstall` da pasta de instalação. A desinstalação preserva o cache de dicionários e arquivos do usuário.
+
+## Usar
+
+- **Criar** abre um arquivo ou pasta e oferece o perfil rápido ou o perfil estruturado para registros. A tela de resultados mostra tamanho original, tamanho armazenado e tamanho do contêiner. Os dois perfis usam a proteção RaptorQ padrão do formato.
+- **Abrir** aceita o seletor, Ctrl+O, arrastar um arquivo ou o caminho na linha de comando. Use as setas para navegar pelas entradas e o seletor de escala para ajustar o texto.
+- **Buscar** usa correspondência exata ou o índice semântico. **Indexar cópia** gera a versão indexada. Selecione um resultado para abrir a prévia a partir do deslocamento encontrado.
+- **Extrair entrada**, **Reparar cópia** e **Indexar cópia** exigem um caminho novo. Esc cancela operações que oferecem cancelamento. O Studio usa uma pasta temporária no destino para os arquivos em gravação e limpa essa pasta após falha ou cancelamento.
+- **Dicionários** inspeciona e importa pacotes `.hdict` para o cache do usuário. A janela usa os dicionários importados ao abrir arquivos e permite selecionar um pacote na compactação.
+
+## Compilar e empacotar
 
 ```powershell
 .\studio\build.ps1
 .\target\studio\HoloStudio.exe
+.\studio\package.ps1
 ```
 
-Mantenha `holo.exe` junto de `HoloStudio.exe`. Use Ctrl+O para abrir um arquivo, Enter para repetir a busca e Esc para cancelar uma leitura. O seletor, a lista e a prévia têm nomes de acessibilidade. A interface segue as cores de janela do Windows.
+WPF mantém o foco desta versão no Windows. O Studio exige a versão `1` do protocolo exibida por `holo studio-protocol`. O motor Rust roda como subprocesso assíncrono. A integração transporta código de saída, stdout e stderr. Um indicador informa que a operação está em andamento.
 
-## Integração com Rust
-
-O protótipo usa WPF para entregar primeiro no Windows. O compilador do .NET Framework permitiu validar a interface neste ambiente com o motor Rust real. A escolha evita uma dependência de UI de terceiros nesta entrega. Avalonia permanece uma opção se a distribuição multiplataforma passar a fazer parte do escopo. [SDK desktop e WPF](https://learn.microsoft.com/en-us/dotnet/core/project-sdk/msbuild-props-desktop)
-
-O Studio inicia o `holo.exe` ao lado do aplicativo e exige que `studio-protocol` devolva `1`. A interface v1 consome a saída UTF-8 do `list`, `search` exato e `preview`. O código de saída indica falha, e stderr fornece o diagnóstico ou aviso de busca parcial. A UI consome os dois fluxos enquanto a operação roda. As operações atuais são de leitura e podem ser interrompidas encerrando o subprocesso.
-
-O teste local compilou o executável x64, abriu um contêiner real e validou busca e prévia com Unicode, espaços e aspas. O teste foi seguido de inspeção visual da janela no Windows.
-
-Ainda faltam criação de arquivos, busca semântica na janela, exportação, diagnóstico, reparo, gerenciador de dicionários e instalador para concluir a Etapa 7.
+O teste integrado exercita criação, árvore, busca exata e semântica, prévia, extração, diagnóstico, reparo e cancelamento com limpeza. A validação local testou também o pacote instalado em um destino isolado e sua desinstalação. O workflow Windows verifica a associação opcional e publica o ZIP como artefato da execução.
