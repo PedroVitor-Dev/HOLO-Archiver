@@ -105,7 +105,7 @@ p50 / p95 em ms. As colunas do RAR m5 sólido rr10 usam todas as threads. Com `-
 | Mídia | 28,6 / 31,8 | 72,8 / 74,4 | 77,3 / 79,2 | 82,7 / 84,2 | 259,1 / 264,0 |
 | Alta entropia | 140,6 / 148,5 | 87,9 / 89,5 | 141,2 / 147,1 | 150,6 / 154,5 | 722,8 / 734,0 |
 
-O RAR m3 não tem registro de recuperação e falhou nas sete restaurações com dano de cada família. O HOLO venceu a extração de uma entrada em quatro famílias. Nelas, levou de 28 a 39 ms, dos quais de 3 a 11 ms dentro da CLI. O resto foi criar e encerrar o processo. Também venceu a restauração com dano em cinco famílias, porque não precisa reconstruir o arquivo antes de extrair. O pico de working set do HOLO ficou entre 6,5 e 10,8 MiB. O RAR usou de 16 a 52 MiB na extração e de 27 a 597 MiB no pack.
+O p95 de 6.489,4 ms no pack dos arquivos pequenos veio da primeira rodada, que abriu os arquivos recém-criados e pagou a varredura do antivírus. O RAR rodava depois e já os encontrava verificados. A bancada agora lê cada entrada uma vez antes de medir, e o [pack mais rápido](#pack-mais-rápido) usa essa versão. O RAR m3 não tem registro de recuperação e falhou nas sete restaurações com dano de cada família. O HOLO venceu a extração de uma entrada em quatro famílias. Nelas, levou de 28 a 39 ms, dos quais de 3 a 11 ms dentro da CLI. O resto foi criar e encerrar o processo. Também venceu a restauração com dano em cinco famílias, porque não precisa reconstruir o arquivo antes de extrair. O pico de working set do HOLO ficou entre 6,5 e 10,8 MiB. O RAR usou de 16 a 52 MiB na extração e de 27 a 597 MiB no pack.
 
 ### Cache frio
 
@@ -132,7 +132,7 @@ O `encode` dos arquivos pequenos, das versões e do misto gasta a maior parte do
 | Arquivos pequenos | 314 | 368,1 → 47,2 ms | 858,0 → 500,4 ms |
 | Versões | 0 | 109,6 → 22,0 ms | 198,3 → 107,9 ms |
 
-Esses tempos de pack incluem um script intermediário que guardou o resumo da CLI. O `scan` abre os metadados de cada arquivo três vezes. Nos arquivos pequenos, o manifesto protegido ocupa 1.024.860 B, 24,8% do arquivo final. Na extração, ler, conferir e decodificar o `.holo` custou cerca de 3% do tempo. O resto foi criar, gravar e sincronizar 2.000 arquivos, um de cada vez. Nos dados incompressíveis, o `capsule-check` calcula o BLAKE3 de cada cápsula de 1.102 B. Nos blocos armazenados sem compressão, o hash do payload e o do conteúdo cobrem os mesmos bytes.
+Esses tempos de pack incluem um script intermediário que guardou o resumo da CLI. O [pack mais rápido](#pack-mais-rápido) aplica essa conclusão sem mudar nenhuma escolha. O `scan` abre os metadados de cada arquivo três vezes. Nos arquivos pequenos, o manifesto protegido ocupa 1.024.860 B, 24,8% do arquivo final. Na extração, ler, conferir e decodificar o `.holo` custou cerca de 3% do tempo. O resto foi criar, gravar e sincronizar 2.000 arquivos, um de cada vez. Nos dados incompressíveis, o `capsule-check` calcula o BLAKE3 de cada cápsula de 1.102 B. Nos blocos armazenados sem compressão, o hash do payload e o do conteúdo cobrem os mesmos bytes.
 
 ## Entrega 2 · Extração de pastas com gravação paralela
 
@@ -172,17 +172,43 @@ A meta da entrega era 20% menos tempo p95 na extração de uma pasta com muitos 
 
 Com sete rodadas, o p95 é a pior delas e varia bastante. Nas famílias de arquivos grandes, rodadas alternadas dos dois binários, com 11 medições cada, deram p50 igual ou melhor para a versão nova. O p95 oscilou na mesma faixa nos dois. O binário antigo marcou 94,6 e 173,9 ms em duas rodadas da extração de versões. O pack, cujo código não mudou, variou até 26% no p95 entre as sessões. Com cache quente, o HOLO continua atrás do RAR m3 em registros e alta entropia. Na alta entropia, `capsule-check` e `content-check` dominam a leitura saudável. Nos registros, domina o `decode`.
 
-### Próximos passos
+## Pack mais rápido
+
+### Pack sem tentativas perdidas
+
+Cada contexto binário do preditor começa em `[1, 1]` e soma um por bit. Uma sequência com `k` uns em `m` bits recebe, então, a probabilidade `k! (m - k)! / (m + 1)!`, em qualquer ordem. O comprimento ideal do bloco sai das contagens de pares de bytes, sem rodar o codificador. O cálculo é exato enquanto nenhum contexto chega à reescala de 4.096. Com uma margem de 16 bits para o arredondamento inteiro e o bit final, ele é um limite inferior do tamanho que o codificador devolve. Nos testes, ficou no máximo 4 bytes abaixo do real. O roteador pula a sondagem quando o limite já perde do Zstd no prefixo. Pula também a tentativa completa quando o limite não conseguiria reduzir, ao mesmo tempo, o payload e o quadro protegido, como a escolha exige. A escolha de cada bloco continua a mesma. Os contêineres das seis famílias e das quatro divisões do corpus da Etapa 5 saíram idênticos byte a byte, no perfil padrão e no rápido. Nos arquivos pequenos, as 314 tentativas completas caíram para zero. [Estimador](../src/archive/codec/arithmetic.rs) · [Roteamento](format-v0.4.md#roteamento-automático)
+
+### Uma abertura a menos por arquivo
+
+No Windows, consultar metadados pelo caminho custa uma abertura completa, e o pack fazia duas consultas por arquivo além da abertura para leitura. Agora a listagem da pasta identifica os arquivos comuns. Cada um é aberto sem seguir links, e o próprio handle fornece os metadados iniciais. Links e outros pontos de nova análise continuam recusados pelos atributos do handle. A conferência final pelo caminho, que detecta um arquivo trocado durante a leitura, continua igual. No Unix, a ordem `lstat` e depois abertura foi mantida, porque o `lstat` é barato e evita bloquear num FIFO. Com essa mudança, o `scan` dos arquivos pequenos caiu de cerca de 300 para 197 ms. [Empacotamento](../src/archive/writer.rs)
+
+### Resultado do pack
+
+p50 / p95 em ms, com cache quente e as entradas lidas uma vez antes de medir. Os tamanhos não mudaram.
+
+| Família | HOLO antes | HOLO depois | RAR m3 | RAR m5 sólido rr10 | RAR m5 sólido rr10, 1 thread |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Misto | 75,6 / 81,4 | 53,9 / 55,1 | 107,4 / 110,4 | 142,7 / 145,4 | 286,4 / 311,2 |
+| Arquivos pequenos | 818,8 / 831,3 | 419,4 / 436,9 | 639,7 / 656,4 | 916,4 / 944,6 | 1.228,8 / 1.267,2 |
+| Versões | 163,2 / 168,0 | 88,7 / 91,9 | 149,7 / 152,0 | 166,3 / 169,5 | 359,8 / 391,8 |
+| Registros | 290,6 / 306,9 | 289,0 / 295,7 | 197,2 / 210,6 | 322,9 / 374,8 | 1.871,7 / 1.991,2 |
+| Mídia | 132,5 / 137,1 | 131,7 / 133,5 | 205,2 / 222,7 | 315,7 / 330,6 | 1.088,4 / 1.105,6 |
+| Alta entropia | 354,9 / 364,0 | 352,9 / 371,4 | 779,6 / 816,8 | 814,3 / 850,1 | 4.542,3 / 4.611,8 |
+
+O pack dos arquivos pequenos caiu 49% no p50 e 47% no p95. O do misto caiu 29%, e o das versões, 46%. O motor do HOLO continua usando uma thread, e mesmo assim ficou mais rápido que o RAR m3 com todas as threads em cinco famílias. Nos registros, o `encode` ainda leva 85% do pack. Ele inclui o Zstd de referência e 632 tentativas do codec colunar, que venceu em 592 blocos.
+
+## Próximos passos
 
 | Frente | Evidência | Direção |
 | --- | --- | --- |
-| Pack de texto e de muitos arquivos pequenos | O codec aritmético custou de 58% a 87% do `encode` sem vencer em nenhum bloco dessas famílias. `scan` levou 39% nos arquivos pequenos | Prever o ganho do codec aritmético sem codificar a amostra, mantendo os blocos em que ele vence no corpus da Etapa 5. Reaproveitar os metadados da listagem sem perder a detecção de mudanças durante o pack. |
+| Pack de registros | `encode` 85%, com o codec colunar escolhido em 592 de 632 blocos | Medir o custo de cada etapa do codec colunar e da tentativa de esquema variável. |
+| Scan de muitos arquivos pequenos | `scan` ainda leva 50% do pack dos arquivos pequenos | Medir a conferência final pelo caminho contra uma checagem pela identidade do arquivo no handle. |
 | Manifesto | 24,8% do arquivo nos arquivos pequenos | Entrega 3: manifesto binário e compactado, com os hashes em formato bruto. |
 | Hashes na leitura saudável | `capsule-check` 36% e `content-check` 16% na alta entropia | Evitar o segundo hash quando payload e conteúdo são os mesmos bytes. Medir o checksum por cápsula contra um mapa de integridade por grupo. |
 | Tamanho em dados incompressíveis | 1,33× o RAR em mídia e alta entropia | Entrega 3: contrato de recuperação por perfil, cabeçalho menor por símbolo e manifesto binário. |
 | Versões | 34× o RAR sólido | Entrega 3: delta contra uma base semelhante, com cadeias limitadas. |
 
-### Reproduzir
+## Reproduzir
 
 ```powershell
 cargo build --release --locked --bin holo
@@ -192,4 +218,4 @@ $env:HOLO_BENCH_OUT = 'resultado.json'
 cargo test --release --locked cli_benchmark_against_rar -- --ignored --nocapture
 ```
 
-`HOLO_BENCH_RUNS` muda o número de rodadas. `HOLO_BENCH_FAMILIES`, `HOLO_BENCH_TOOLS` e `HOLO_BENCH_OPERATIONS` aceitam listas separadas por vírgula. `HOLO_BENCH_BIN` aponta outro executável do HOLO. O cache frio exige Windows. Sem `HOLO_BENCH_RAR`, a bancada mede só o HOLO.
+`HOLO_BENCH_RUNS` muda o número de rodadas. `HOLO_BENCH_FAMILIES`, `HOLO_BENCH_TOOLS` e `HOLO_BENCH_OPERATIONS` aceitam listas separadas por vírgula. `HOLO_BENCH_BIN` aponta outro executável do HOLO. O cache frio exige Windows. Sem `HOLO_BENCH_RAR`, a bancada mede só o HOLO. A família opcional `stage5`, com todas as divisões do corpus congelado, só roda quando aparece em `HOLO_BENCH_FAMILIES`.
