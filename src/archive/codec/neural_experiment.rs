@@ -607,6 +607,8 @@ mod corpus;
 
 mod corpus_benchmark;
 
+mod cli_benchmark;
+
 mod contextual;
 
 mod exchange;
