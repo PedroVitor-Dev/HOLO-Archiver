@@ -1,4 +1,5 @@
 pub mod archive;
+pub mod profile;
 
 use std::collections::HashSet;
 use std::io::{self, ErrorKind};
@@ -34,6 +35,7 @@ pub fn pack(input: &[u8]) -> io::Result<Vec<u8>> {
             "input exceeds 256 KiB",
         ));
     }
+    let _protect = profile::scope(profile::Phase::Protect);
     let source_count = input.len().max(1).div_ceil(SYMBOL);
     let data = if input.is_empty() { &[0][..] } else { input };
     let encoder = Encoder::new(data, transmission(input.len()));

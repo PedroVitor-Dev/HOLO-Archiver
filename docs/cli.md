@@ -106,6 +106,27 @@ holo unpack exemplo.holo Documentos.recuperados --dict-dir Cache
 
 A opção `--dict` habilita a tentativa. O `.holo` só recebe a dependência se o dicionário trouxer ganho suficiente. Se o resumo mostrar `Required dictionary`, compartilhe também o `.hdict`. A importação grava no cache com o nome derivado do BLAKE3. O `list` mostra a dependência mesmo se ela estiver ausente, e o `verify` indica os arquivos que dependem dela. A opção `--dict-dir CACHE` pode ser usada no final de `list`, `preview`, `search`, `index`, `verify`, `heal`, `salvage`, `unpack`, `unpack-dir` ou `extract`. [Especificação do pacote](format-v0.4.md#pacote-hdict-v1)
 
+## Medir fases
+
+Com a variável `HOLO_PROFILE` definida, qualquer comando escreve no stderr o tempo acumulado de cada fase do motor, depois da saída normal. Cada linha tem quatro campos separados por tabulação: `profile`, a fase, o número de chamadas e os nanossegundos. A última linha, `total`, cobre o comando inteiro, sem o tempo de iniciar o processo. As fases não se sobrepõem, então a diferença entre `total` e a soma delas é o custo fora dos pontos medidos, como fechar arquivos.
+
+```powershell
+$env:HOLO_PROFILE = '1'
+holo unpack-dir exemplo.holo Documentos.restaurados
+Remove-Item Env:HOLO_PROFILE
+```
+
+| Fase | O que mede |
+| --- | --- |
+| `scan`, `source-read`, `chunking` | Listagem e metadados da origem, leitura dos arquivos e cortes do FastCDC sem a leitura. |
+| `chunk-hash`, `encode`, `protect` | Hashes e deduplicação, roteamento e compressão, RaptorQ e montagem das cápsulas. |
+| `archive-write`, `manifest` | Escrita do `.holo`, validação e serialização do manifesto. |
+| `open`, `archive-read`, `capsule-check` | Abertura do arquivo, leitura saudável dos símbolos fonte e conferência das cápsulas e do payload. |
+| `recover`, `decode`, `content-check` | Reconstrução de grupos danificados, descompressão e hashes do conteúdo restaurado. |
+| `output-create`, `output-write`, `sync`, `publish` | Criação, escrita e gravação em disco das saídas e a renomeação atômica final. |
+
+Sem a variável, a CLI não escreve essas linhas e cada ponto medido custa uma leitura atômica. A [bancada contra o RAR](desempenho-contra-rar.md) usa esses tempos para atribuir o custo de cada fase.
+
 ## Compatibilidade e limites
 
 | Formato | Escrita por `pack` | Leitura |

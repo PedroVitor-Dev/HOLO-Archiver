@@ -4,21 +4,44 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Instant;
 
 use holo_archiver::archive::{
     Archive, Dictionary, Domain, GroupState, HEADER, PackOptions, pack_path_with_options,
     write_recovered_bytes,
 };
-use holo_archiver::{MAX_ARCHIVE, unpack};
+use holo_archiver::{MAX_ARCHIVE, profile, unpack};
 
 fn main() -> ExitCode {
-    match run() {
+    let profiling = env::var_os("HOLO_PROFILE").is_some_and(|value| !value.is_empty());
+    if profiling {
+        profile::enable();
+    }
+    let started = Instant::now();
+    let result = run();
+    if profiling {
+        print_profile(started);
+    }
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("holo: {error}");
             ExitCode::FAILURE
         }
     }
+}
+
+/// Phase timers for benchmarks, as tab-separated `profile`, phase, calls and nanoseconds.
+fn print_profile(started: Instant) {
+    let mut stderr = io::stderr().lock();
+    for total in profile::totals() {
+        let _ = writeln!(
+            stderr,
+            "profile	{}	{}	{}",
+            total.phase, total.calls, total.nanos
+        );
+    }
+    let _ = writeln!(stderr, "profile	total	1	{}", started.elapsed().as_nanos());
 }
 
 fn run() -> io::Result<()> {

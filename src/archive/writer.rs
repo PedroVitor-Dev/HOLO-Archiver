@@ -15,6 +15,7 @@ use super::{
     CHUNK_AVG, CHUNK_MAX, CHUNK_MIN, FOOTER_SIZE, HEADER, invalid, parent, publish_file,
     require_new,
 };
+use crate::profile::{self, Phase, TimedRead};
 use crate::{MAX_INPUT, pack, protected_len};
 
 #[derive(Debug)]
@@ -101,7 +102,9 @@ fn pack_in_format(
     }
     require_new(destination)?;
 
-    let mut staging = tempfile::NamedTempFile::new_in(output_parent)?;
+    let mut staging = profile::time(Phase::OutputCreate, || {
+        tempfile::NamedTempFile::new_in(output_parent)
+    })?;
     let dictionary = options.dictionary;
     let mut encoder = BlockEncoder::new(dictionary, zstd_level)?;
     encoder.structured = options.structured;
@@ -169,6 +172,7 @@ struct Writer<'a> {
 
 impl Writer<'_> {
     fn walk(&mut self, dir: &Path, prefix: &str, before: &Metadata) -> io::Result<()> {
+        let scan = profile::scope(Phase::Scan);
         let mut children = Vec::new();
         for child in fs::read_dir(dir)? {
             self.discovered += 1;
@@ -182,6 +186,7 @@ impl Writer<'_> {
             children.push(name);
         }
         children.sort_unstable();
+        drop(scan);
         for name in children {
             let path = dir.join(&name);
             let relative = if prefix.is_empty() {
@@ -190,7 +195,7 @@ impl Writer<'_> {
                 format!("{prefix}/{name}")
             };
             check_path(&relative)?;
-            let meta = checked_metadata(&path)?;
+            let meta = profile::time(Phase::Scan, || checked_metadata(&path))?;
             if meta.is_dir() {
                 self.manifest.entries.push(Entry {
                     path: relative.clone(),
@@ -205,6 +210,7 @@ impl Writer<'_> {
                 });
             }
         }
+        let _scan = profile::scope(Phase::Scan);
         unchanged(before, &checked_metadata(dir)?)
     }
 
@@ -214,14 +220,25 @@ impl Writer<'_> {
         before: &Metadata,
         relative: &str,
     ) -> io::Result<ArchivedFile> {
+        let scan = profile::scope(Phase::Scan);
         let file = File::open(path)?;
         unchanged(before, &file.metadata()?)?;
+        drop(scan);
         let mut hash = blake3::Hasher::new();
         let mut size = 0;
         let mut chunks = Vec::new();
         let mut packed = false;
-        let source = (&file).take(before.len().saturating_add(1));
-        for item in StreamCDC::new(source, CHUNK_MIN, CHUNK_AVG, CHUNK_MAX) {
+        let source = TimedRead(
+            (&file).take(before.len().saturating_add(1)),
+            Phase::SourceRead,
+        );
+        let mut boundaries = StreamCDC::new(source, CHUNK_MIN, CHUNK_AVG, CHUNK_MAX);
+        loop {
+            let chunking = profile::scope_excluding(Phase::Chunking, Phase::SourceRead);
+            let Some(item) = boundaries.next() else {
+                break;
+            };
+            drop(chunking);
             let data = item.map_err(io::Error::other)?.data;
             self.refs += 1;
             size += data.len() as u64;
@@ -231,9 +248,10 @@ impl Writer<'_> {
             if size == data.len() as u64 {
                 packed = packed_signature(&data);
             }
-            hash.update(&data);
+            profile::time(Phase::ChunkHash, || hash.update(&data));
             chunks.push(self.store_chunk(relative, &data, packed)?);
         }
+        let _scan = profile::scope(Phase::Scan);
         unchanged(before, &file.metadata()?)?;
         unchanged(before, &checked_metadata(path)?)?;
         if size != before.len() {
@@ -248,15 +266,18 @@ impl Writer<'_> {
     }
 
     fn store_chunk(&mut self, path: &str, data: &[u8], packed: bool) -> io::Result<usize> {
+        let hashing = profile::scope(Phase::ChunkHash);
         let hash = blake3::hash(data);
         if let Some(&id) = self.ids.get(&hash) {
             return Ok(id);
         }
+        drop(hashing);
         let id = self.manifest.chunks.len();
         if id == MAX_CHUNKS {
             return Err(invalid("too many unique chunks"));
         }
-        let (codec, payload) = self.encoder.encode(path, data, packed)?;
+        let (codec, payload) =
+            profile::time(Phase::Encode, || self.encoder.encode(path, data, packed))?;
         if codec == Coding::ZstdDictionary && self.manifest.dictionary.is_none() {
             self.manifest.dictionary = self
                 .dictionary
@@ -284,7 +305,9 @@ impl Writer<'_> {
             size: data.len(),
             codec: codec.tag(),
             hash: hash.to_hex().to_string(),
-            payload_hash: Some(blake3::hash(payload).to_hex().to_string()),
+            payload_hash: Some(profile::time(Phase::ChunkHash, || {
+                blake3::hash(payload).to_hex().to_string()
+            })),
         });
         self.ids.insert(hash, id);
         self.stats.unique_bytes += data.len() as u64;
@@ -293,7 +316,9 @@ impl Writer<'_> {
     }
 
     fn flush_stripe(&mut self) -> io::Result<()> {
-        write_stripe(&mut self.output, &self.stripe)?;
+        profile::time(Phase::ArchiveWrite, || {
+            write_stripe(&mut self.output, &self.stripe)
+        })?;
         self.stripe.clear();
         Ok(())
     }
@@ -305,9 +330,10 @@ impl Writer<'_> {
                 .protection_groups
                 .as_mut()
                 .expect("shared writer");
-            groups.push(blake3::hash(&self.group).to_hex().to_string());
+            let digest = profile::time(Phase::Protect, || blake3::hash(&self.group));
+            groups.push(digest.to_hex().to_string());
             let frame = pack(&self.group)?;
-            self.output.write_all(&frame)?;
+            profile::time(Phase::ArchiveWrite, || self.output.write_all(&frame))?;
             self.stats.archive_bytes += frame.len() as u64;
             self.group.clear();
         }
@@ -317,7 +343,7 @@ impl Writer<'_> {
     fn append_frame(&mut self, data: &[u8]) -> io::Result<u64> {
         let offset = self.stats.archive_bytes;
         let frame = pack(data)?;
-        self.output.write_all(&frame)?;
+        profile::time(Phase::ArchiveWrite, || self.output.write_all(&frame))?;
         self.stats.archive_bytes += frame.len() as u64;
         Ok(offset)
     }
@@ -326,8 +352,10 @@ impl Writer<'_> {
         self.flush_stripe()?;
         self.flush_group()?;
         let manifest_offset = self.stats.archive_bytes;
-        self.manifest.validate(manifest_offset, header[5])?;
-        let manifest = serde_json::to_vec(&self.manifest).map_err(io::Error::other)?;
+        let manifest = profile::time(Phase::Manifest, || {
+            self.manifest.validate(manifest_offset, header[5])?;
+            serde_json::to_vec(&self.manifest).map_err(io::Error::other)
+        })?;
         if manifest.len() > MAX_MANIFEST {
             return Err(invalid("archive manifest exceeds 16 MiB"));
         }

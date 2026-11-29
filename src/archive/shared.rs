@@ -3,6 +3,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use super::manifest::Chunk;
 use super::protection::{GroupHealth, GroupState, Outcome, contiguous, recover};
 use super::{HEADER, invalid};
+use crate::profile::{self, Phase};
 use crate::{CAPSULE, MAX_INPUT, SYMBOL, parse_capsule, protected_len};
 
 pub(super) struct Group {
@@ -69,6 +70,7 @@ impl Layout {
 
 impl Group {
     pub fn recover(&self, source: &mut (impl Read + Seek), end: u64) -> io::Result<Outcome> {
+        let _recover = profile::scope(Phase::Recover);
         recover(
             source,
             end,
@@ -103,6 +105,7 @@ pub(super) fn read_chunk(
         && *cached_id == location.group
         && let Some(data) = &outcome.bytes
     {
+        let _check = profile::scope(Phase::CapsuleCheck);
         let payload = &data[start..stop];
         let mut health = outcome.health;
         let bytes = has_expected_hash(payload).then(|| payload.to_vec());
@@ -118,8 +121,11 @@ pub(super) fn read_chunk(
     let offset = group.position + (first * CAPSULE) as u64;
     let mut frame = vec![0; expected * CAPSULE];
     if offset + frame.len() as u64 <= end {
-        source.seek(SeekFrom::Start(offset))?;
-        source.read_exact(&mut frame)?;
+        profile::time(Phase::ArchiveRead, || {
+            source.seek(SeekFrom::Start(offset))?;
+            source.read_exact(&mut frame)
+        })?;
+        let check = profile::scope(Phase::CapsuleCheck);
         let mut payload = Vec::with_capacity(chunk.stored);
         for (index, bytes) in frame.as_chunks::<CAPSULE>().0.iter().enumerate() {
             let Some(capsule) = parse_capsule(bytes) else {
@@ -137,7 +143,9 @@ pub(super) fn read_chunk(
             let finish = (stop - symbol_start).min(SYMBOL);
             payload.extend_from_slice(&capsule.packet[4 + begin..4 + finish]);
         }
-        if payload.len() == chunk.stored && has_expected_hash(&payload) {
+        let intact = payload.len() == chunk.stored && has_expected_hash(&payload);
+        drop(check);
+        if intact {
             return Ok(Outcome {
                 bytes: Some(payload),
                 health: GroupHealth {
@@ -156,6 +164,7 @@ pub(super) fn read_chunk(
         *cache = Some((location.group, group.recover(source, end)?));
     }
     let (_, outcome) = cache.as_ref().expect("shared recovery recorded an outcome");
+    let _check = profile::scope(Phase::CapsuleCheck);
     let bytes = outcome
         .bytes
         .as_ref()

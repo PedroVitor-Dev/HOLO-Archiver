@@ -5,6 +5,7 @@ As versões abaixo são marcos experimentais registrados no repositório. A espe
 ## Em desenvolvimento
 
 - A CLI e a compactação pelo Explorador avaliam automaticamente a transformação estruturada. O perfil rápido continua disponível no Studio e com `--no-structured`.
+- A variável `HOLO_PROFILE` faz a CLI informar o tempo de cada fase do motor no stderr. [Manual](docs/cli.md#medir-fases)
 
 ## 0.6.0
 
