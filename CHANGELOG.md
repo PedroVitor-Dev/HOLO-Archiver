@@ -7,6 +7,7 @@ As versões abaixo são marcos experimentais registrados no repositório. A espe
 - A CLI e a compactação pelo Explorador avaliam automaticamente a transformação estruturada. O perfil rápido continua disponível no Studio e com `--no-structured`.
 - A variável `HOLO_PROFILE` faz a CLI informar o tempo de cada fase do motor no stderr. [Manual](docs/cli.md#medir-fases)
 - A extração de pastas e o resgate gravam e sincronizam os arquivos já verificados em quatro threads auxiliares, com até 16 MiB na fila. A pasta continua publicada só depois de todas as sincronizações. Em 2.000 arquivos pequenos, o p95 da extração caiu de 1.613 para 603 ms. [Medições](docs/desempenho-contra-rar.md#entrega-2--extração-de-pastas-com-gravação-paralela)
+- A leitura de blocos na ordem do arquivo busca o restante dos símbolos fonte do grupo numa única requisição. Com cache frio, extrair um binário de 32 MiB caiu de 254 para 159 ms (p50). A prévia continua lendo só as cápsulas que usa. [Medições](docs/desempenho-contra-rar.md#leitura-antecipada-por-grupo)
 
 ## 0.6.0
 

@@ -239,6 +239,8 @@ impl<R: Read + Seek> Archive<R> {
         mut cancelled: impl FnMut() -> bool,
     ) -> io::Result<usize> {
         let (manifest, mut reader) = self.parts();
+        // Previews stay within the capsules they touch.
+        reader.read_ahead = false;
         let file = find_file(manifest, name)?;
         if output.is_empty() || offset >= file.size {
             return Ok(0);
@@ -279,7 +281,9 @@ impl<R: Read + Seek> Archive<R> {
                 end: self.end,
                 interleaved: self.interleaved,
                 shared: self.shared.as_ref(),
-                cached_group: None,
+                reads: shared::Reads::default(),
+                read_ahead: true,
+                highest: None,
                 chunks: &self.manifest.chunks,
                 decoder: &mut self.decoder,
             },
@@ -354,7 +358,11 @@ struct ChunkReader<'a, R> {
     end: u64,
     interleaved: bool,
     shared: Option<&'a shared::Layout>,
-    cached_group: Option<(usize, Outcome)>,
+    reads: shared::Reads,
+    /// Whether consecutive new chunks may fetch the rest of their group in one read.
+    read_ahead: bool,
+    /// The highest chunk ID read so far, to detect reads in archive order.
+    highest: Option<usize>,
     chunks: &'a [Chunk],
     decoder: &'a mut BlockDecoder,
 }
@@ -363,13 +371,17 @@ impl<R: Read + Seek> ChunkReader<'_, R> {
     fn recover(&mut self, id: usize) -> io::Result<Outcome> {
         let chunk = &self.chunks[id];
         if let Some(layout) = self.shared {
+            // Chunks are stored in first-use order, so the next new ID follows the last one read.
+            let ahead = self.read_ahead && self.highest.is_some_and(|highest| id == highest + 1);
+            self.highest = self.highest.max(Some(id));
             return shared::read_chunk(
                 self.source,
                 self.end,
                 layout,
                 id,
                 chunk,
-                &mut self.cached_group,
+                &mut self.reads,
+                ahead,
             );
         }
         let digest = chunk

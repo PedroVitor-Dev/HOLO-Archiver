@@ -89,7 +89,7 @@ impl<R: Read + Seek> Archive<R> {
                         health: outcome.health,
                         error: None,
                     });
-                    reader.cached_group = Some((group_id, outcome));
+                    reader.reads.recovered = Some((group_id, outcome));
                 }
             }
             let mut outcome = reader.recover(id)?;

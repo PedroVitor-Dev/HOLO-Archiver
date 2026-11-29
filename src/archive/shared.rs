@@ -82,14 +82,52 @@ impl Group {
     }
 }
 
+/// Source capsules of one group, read ahead while a caller reads chunks in archive order.
+///
+/// The healthy read path otherwise asks for each chunk's capsules separately and skips the
+/// repair symbols between groups, which defeats read-ahead on a cold cache.
+#[derive(Default)]
+struct Window {
+    group: usize,
+    first: usize,
+    bytes: Vec<u8>,
+}
+
+/// What a reader keeps between chunks of a shared archive.
+#[derive(Default)]
+pub(super) struct Reads {
+    /// A reconstructed group, kept while its chunks are read.
+    pub recovered: Option<(usize, Outcome)>,
+    window: Window,
+}
+
+impl Window {
+    fn holds(&self, group: usize, first: usize, last: usize) -> bool {
+        self.group == group && first >= self.first && last < self.first + self.bytes.len() / CAPSULE
+    }
+
+    fn capsules(&self, first: usize, last: usize) -> &[u8] {
+        &self.bytes[(first - self.first) * CAPSULE..(last + 1 - self.first) * CAPSULE]
+    }
+}
+
+/// Read one chunk's payload, from its source capsules when they are intact.
+///
+/// With `ahead`, a read that misses the window also takes the rest of the group's source
+/// capsules, so the following chunks need no further requests.
 pub(super) fn read_chunk(
     source: &mut (impl Read + Seek),
     end: u64,
     layout: &Layout,
     id: usize,
     chunk: &Chunk,
-    cache: &mut Option<(usize, Outcome)>,
+    reads: &mut Reads,
+    ahead: bool,
 ) -> io::Result<Outcome> {
+    let Reads {
+        recovered: cache,
+        window,
+    } = reads;
     let location = &layout.locations[id];
     let group = &layout.groups[location.group];
     let start = location.start;
@@ -118,13 +156,40 @@ pub(super) fn read_chunk(
     let first = start / SYMBOL;
     let last = (stop - 1) / SYMBOL;
     let expected = last - first + 1;
-    let offset = group.position + (first * CAPSULE) as u64;
-    let mut frame = vec![0; expected * CAPSULE];
-    if offset + frame.len() as u64 <= end {
-        profile::time(Phase::ArchiveRead, || {
-            source.seek(SeekFrom::Start(offset))?;
-            source.read_exact(&mut frame)
-        })?;
+    let position = |esi: usize| group.position + (esi * CAPSULE) as u64;
+    let mut exact = Vec::new();
+    let mut readable = true;
+    let windowed = window.holds(location.group, first, last) || {
+        let rest = group.length.div_ceil(SYMBOL) - first;
+        let ahead = ahead && position(first + rest) <= end;
+        let count = if ahead { rest } else { expected };
+        readable = position(first + count) <= end;
+        if readable {
+            let buffer = if ahead {
+                window.group = location.group;
+                window.first = first;
+                &mut window.bytes
+            } else {
+                &mut exact
+            };
+            buffer.resize(count * CAPSULE, 0);
+            let read = profile::time(Phase::ArchiveRead, || {
+                source.seek(SeekFrom::Start(position(first)))?;
+                source.read_exact(buffer)
+            });
+            if read.is_err() {
+                window.bytes.clear();
+            }
+            read?;
+        }
+        ahead
+    };
+    if readable {
+        let frame = if windowed {
+            window.capsules(first, last)
+        } else {
+            &exact
+        };
         let check = profile::scope(Phase::CapsuleCheck);
         let mut payload = Vec::with_capacity(chunk.stored);
         for (index, bytes) in frame.as_chunks::<CAPSULE>().0.iter().enumerate() {
