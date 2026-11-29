@@ -8,6 +8,7 @@ As versões abaixo são marcos experimentais registrados no repositório. A espe
 - A variável `HOLO_PROFILE` faz a CLI informar o tempo de cada fase do motor no stderr. [Manual](docs/cli.md#medir-fases)
 - A extração de pastas e o resgate gravam e sincronizam os arquivos já verificados em quatro threads auxiliares, com até 16 MiB na fila. A pasta continua publicada só depois de todas as sincronizações. Em 2.000 arquivos pequenos, o p95 da extração caiu de 1.613 para 603 ms. [Medições](docs/desempenho-contra-rar.md#entrega-2--extração-de-pastas-com-gravação-paralela)
 - O pack pula a sondagem e a tentativa do codec aritmético quando um limite inferior exato mostra que ele não venceria. Os arquivos gerados são idênticos, e o pack dos 2.000 arquivos pequenos caiu de 822 para 511 ms (p50). O resumo passa a contar só as tentativas aritméticas que de fato codificaram o bloco. [Medições](docs/desempenho-contra-rar.md#pack-sem-tentativas-perdidas)
+- No Windows, o pack abre cada arquivo comum uma vez a menos: o tipo vem da listagem da pasta, e os metadados iniciais vêm do próprio handle, aberto sem seguir links. A conferência final pelo caminho continua. Nos 2.000 arquivos pequenos, o pack caiu mais 15%, para 432 ms (p50).
 - A leitura de blocos na ordem do arquivo busca o restante dos símbolos fonte do grupo numa única requisição. Com cache frio, extrair um binário de 32 MiB caiu de 254 para 159 ms (p50). A prévia continua lendo só as cápsulas que usa. [Medições](docs/desempenho-contra-rar.md#leitura-antecipada-por-grupo)
 
 ## 0.6.0

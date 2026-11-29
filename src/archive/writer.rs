@@ -145,7 +145,7 @@ fn pack_in_format(
             .and_then(|name| name.to_str())
             .ok_or_else(|| invalid("source filename must be valid UTF-8"))?;
         check_path(name)?;
-        let file = writer.read_file(&input, &meta, name)?;
+        let file = writer.read_file(&input, name)?;
         writer.manifest.entries.push(Entry {
             path: name.to_owned(),
             file: Some(file),
@@ -179,15 +179,18 @@ impl Writer<'_> {
             if self.discovered > MAX_ENTRIES {
                 return Err(invalid("too many archive entries"));
             }
-            let name = child?
+            let child = child?;
+            // The listing already knows the entry type, so regular files skip a path query.
+            let regular = child.file_type()?.is_file();
+            let name = child
                 .file_name()
                 .into_string()
                 .map_err(|_| invalid("source filename must be valid UTF-8"))?;
-            children.push(name);
+            children.push((name, regular));
         }
         children.sort_unstable();
         drop(scan);
-        for name in children {
+        for (name, regular) in children {
             let path = dir.join(&name);
             let relative = if prefix.is_empty() {
                 name
@@ -195,35 +198,30 @@ impl Writer<'_> {
                 format!("{prefix}/{name}")
             };
             check_path(&relative)?;
-            let meta = profile::time(Phase::Scan, || checked_metadata(&path))?;
-            if meta.is_dir() {
-                self.manifest.entries.push(Entry {
-                    path: relative.clone(),
-                    file: None,
-                });
-                self.walk(&path, &relative, &meta)?;
-            } else {
-                let file = self.read_file(&path, &meta, &relative)?;
-                self.manifest.entries.push(Entry {
-                    path: relative,
-                    file: Some(file),
-                });
+            if !regular {
+                let meta = profile::time(Phase::Scan, || checked_metadata(&path))?;
+                if meta.is_dir() {
+                    self.manifest.entries.push(Entry {
+                        path: relative.clone(),
+                        file: None,
+                    });
+                    self.walk(&path, &relative, &meta)?;
+                    continue;
+                }
             }
+            let file = self.read_file(&path, &relative)?;
+            self.manifest.entries.push(Entry {
+                path: relative,
+                file: Some(file),
+            });
         }
         let _scan = profile::scope(Phase::Scan);
         unchanged(before, &checked_metadata(dir)?)
     }
 
-    fn read_file(
-        &mut self,
-        path: &Path,
-        before: &Metadata,
-        relative: &str,
-    ) -> io::Result<ArchivedFile> {
-        let scan = profile::scope(Phase::Scan);
-        let file = File::open(path)?;
-        unchanged(before, &file.metadata()?)?;
-        drop(scan);
+    fn read_file(&mut self, path: &Path, relative: &str) -> io::Result<ArchivedFile> {
+        let (file, before) = profile::time(Phase::Scan, || open_source(path))?;
+        let before = &before;
         let mut hash = blake3::Hasher::new();
         let mut size = 0;
         let mut chunks = Vec::new();
@@ -373,8 +371,40 @@ impl Writer<'_> {
     }
 }
 
+/// Open a source file without following links, with the metadata it had when opened.
+fn open_source(path: &Path) -> io::Result<(File, Metadata)> {
+    #[cfg(windows)]
+    {
+        // Opening the entry itself replaces a separate query by path, which costs a full open
+        // on Windows. A link or other reparse point then shows up in the handle's attributes.
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(path)?;
+        let metadata = supported(path, file.metadata()?)?;
+        if !metadata.is_file() {
+            return Err(invalid("source changed during pack"));
+        }
+        Ok((file, metadata))
+    }
+    #[cfg(not(windows))]
+    {
+        // Checking first keeps links unfollowed and avoids blocking on a FIFO.
+        let before = checked_metadata(path)?;
+        let file = File::open(path)?;
+        unchanged(&before, &file.metadata()?)?;
+        Ok((file, before))
+    }
+}
+
 fn checked_metadata(path: &Path) -> io::Result<Metadata> {
-    let metadata = fs::symlink_metadata(path)?;
+    supported(path, fs::symlink_metadata(path)?)
+}
+
+/// Accept regular files and directories, rejecting links and Windows reparse points.
+fn supported(path: &Path, metadata: Metadata) -> io::Result<Metadata> {
     let link = metadata.file_type().is_symlink();
     #[cfg(windows)]
     let link = {
