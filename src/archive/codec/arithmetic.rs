@@ -54,6 +54,102 @@ impl Predictor for BytePredictor {
     }
 }
 
+/// Predicts what `encode` with a fresh `BytePredictor` can produce, without coding.
+///
+/// Each binary context starts at counts `[1, 1]` and adds one per observed bit, so a context
+/// that sees `k` ones in `m` bits gives that sequence the Laplace probability
+/// `k! (m - k)! / (m + 1)!`, whatever their order. Summing over contexts yields the ideal code
+/// length exactly, as long as no context reaches `RESCALE` and halves its counts.
+pub(super) struct Estimator {
+    /// Counts of `(previous byte, byte)`; only `touched` entries are nonzero between calls.
+    pairs: Vec<u16>,
+    touched: Vec<u32>,
+    /// `ln(n!)` for every `n` a context can reach before rescaling.
+    log_factorial: Vec<f64>,
+}
+
+/// Slack for the coder's integer rounding (under 3 bits for 64 KiB) and its final bit.
+const MARGIN_BITS: f64 = 16.0;
+
+impl Estimator {
+    pub(super) fn new() -> Self {
+        let mut log_factorial = vec![0.0; usize::from(RESCALE) + 1];
+        for n in 1..log_factorial.len() {
+            log_factorial[n] = log_factorial[n - 1] + (n as f64).ln();
+        }
+        Self {
+            pairs: vec![0; 256 * 256],
+            touched: Vec::new(),
+            log_factorial,
+        }
+    }
+
+    /// A lower bound on the length `encode` returns for `data`, header included.
+    ///
+    /// `None` when a context could rescale, which the exact count does not model.
+    pub(super) fn minimum_size(&mut self, data: &[u8]) -> Option<usize> {
+        let bits = self.ideal_bits(data)?;
+        Some(4 + ((bits - MARGIN_BITS).max(0.0) / 8.0) as usize)
+    }
+
+    fn ideal_bits(&mut self, data: &[u8]) -> Option<f64> {
+        let Some((&first, rest)) = data.split_first() else {
+            return Some(0.0);
+        };
+        if rest.len() > usize::from(u16::MAX) {
+            return None;
+        }
+        let mut followers = [0_u32; 256];
+        let mut previous = usize::from(first);
+        for &byte in rest {
+            let key = previous * 256 + usize::from(byte);
+            if self.pairs[key] == 0 {
+                self.touched.push(key as u32);
+            }
+            self.pairs[key] += 1;
+            followers[previous] += 1;
+            previous = usize::from(byte);
+        }
+        // A context with m observations holds m + 2 counts, and halving starts at RESCALE.
+        let exact = followers
+            .iter()
+            .all(|&count| count as usize + 2 < usize::from(RESCALE));
+        let mut nats = 0.0;
+        if exact {
+            // The first byte uses the start context: eight bits at probability one half.
+            nats = 8.0 * std::f64::consts::LN_2;
+            self.touched.sort_unstable();
+            for group in self.touched.chunk_by(|left, right| left >> 8 == right >> 8) {
+                for level in 0..8 {
+                    let (mut node, mut seen, mut ones) = (usize::MAX, 0, 0);
+                    for &key in group {
+                        let byte = key as usize & 0xff;
+                        if byte >> (8 - level) != node {
+                            nats += self.sequence_cost(seen, ones);
+                            (node, seen, ones) = (byte >> (8 - level), 0, 0);
+                        }
+                        let count = usize::from(self.pairs[key as usize]);
+                        seen += count;
+                        ones += count * (byte >> (7 - level) & 1);
+                    }
+                    nats += self.sequence_cost(seen, ones);
+                }
+            }
+        }
+        for &key in &self.touched {
+            self.pairs[key as usize] = 0;
+        }
+        self.touched.clear();
+        exact.then(|| nats / std::f64::consts::LN_2)
+    }
+
+    /// `-ln` of the Laplace probability of a binary sequence with `ones` ones in `seen` bits.
+    fn sequence_cost(&self, seen: usize, ones: usize) -> f64 {
+        let factorial = &self.log_factorial;
+        factorial[seen + 1] - factorial[ones] - factorial[seen - ones]
+    }
+}
+
 struct Interval {
     low: u64,
     high: u64,

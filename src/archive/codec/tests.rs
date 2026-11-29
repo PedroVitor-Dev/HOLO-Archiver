@@ -50,6 +50,63 @@ fn arithmetic_vectors_and_truncation() -> io::Result<()> {
 }
 
 #[test]
+fn arithmetic_estimate_is_a_tight_lower_bound() {
+    let correlated: Vec<u8> = {
+        let mut state = 0x1b56_c4e9_u32;
+        let mut byte = 0_u8;
+        (0..65_536)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                let value = state as u8;
+                byte = match value {
+                    0..106 => byte + 1,
+                    106..212 => byte + 3,
+                    _ => value % 28,
+                } % 28;
+                byte + b'A'
+            })
+            .collect()
+    };
+    let text = "Uma entrada protegida guarda símbolos fonte e de reparo. ".repeat(80);
+    let mut inputs = vec![
+        Vec::new(),
+        b"A".to_vec(),
+        b"AB".to_vec(),
+        sample(100),
+        sample(4096),
+        sample(65_536),
+        text.into_bytes(),
+        correlated[..1024].to_vec(),
+        correlated[..4096].to_vec(),
+        correlated.clone(),
+    ];
+    inputs.push(inputs[6][..3000].to_vec());
+    let mut estimator = arithmetic::Estimator::new();
+    for input in &inputs {
+        let actual = arithmetic::encode(input, BytePredictor::new(), usize::MAX)
+            .unwrap()
+            .len();
+        let minimum = estimator.minimum_size(input).unwrap();
+        assert!(minimum <= actual, "{} B: {minimum} > {actual}", input.len());
+        assert!(
+            actual - minimum <= 4,
+            "{} B: {minimum} vs {actual}",
+            input.len()
+        );
+        // State from the previous input must not leak into the next estimate.
+        assert_eq!(
+            arithmetic::Estimator::new().minimum_size(input),
+            Some(minimum)
+        );
+    }
+    // A context that halves its counts is outside the exact model.
+    assert_eq!(estimator.minimum_size(&vec![b'a'; 5000]), None);
+    assert!(estimator.minimum_size(&vec![b'a'; 4000]).is_some());
+}
+
+#[test]
 fn router_classifies_content_and_preserves_fast_fallback() -> io::Result<()> {
     let mut encoder = BlockEncoder::new(None, 3)?;
     let random = sample(12_000);
