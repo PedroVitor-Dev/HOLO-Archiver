@@ -319,6 +319,20 @@ fn families(samples: &[corpus::Sample]) -> Vec<Family> {
             name: "entropy",
             files: vec![("random.bin".to_owned(), random)],
         },
+        // Only when requested: every Stage 5 split, to check routing changes on the whole corpus.
+        Family {
+            name: "stage5",
+            files: samples
+                .iter()
+                .map(|sample| {
+                    let split = sample.record.split.name();
+                    (
+                        format!("{split}/{}", sample.record.name),
+                        sample.data.clone(),
+                    )
+                })
+                .collect(),
+        },
     ];
     for family in &mut families {
         family.files.sort_by(|left, right| left.0.cmp(&right.0));
@@ -792,10 +806,11 @@ fn cli_benchmark_against_rar() -> io::Result<()> {
     let root = tempfile::tempdir()?;
     let mut summaries = Vec::new();
     for family in families(&samples) {
-        if selected
-            .as_deref()
-            .is_some_and(|list| !list.split(',').any(|name| name == family.name))
-        {
+        let wanted = match selected.as_deref() {
+            Some(list) => list.split(',').any(|name| name == family.name),
+            None => family.name != "stage5",
+        };
+        if !wanted {
             continue;
         }
         let base = root.path().join(family.name);
@@ -806,6 +821,10 @@ fn cli_benchmark_against_rar() -> io::Result<()> {
             fs::create_dir_all(path.parent().unwrap())?;
             fs::write(&path, data)?;
             expected.insert(name.clone(), blake3::hash(data));
+        }
+        // Untimed: the first open of a new file can include an antivirus scan.
+        for (name, _) in &family.files {
+            fs::read(input.join(native(name)))?;
         }
         let (probe, probe_data) = family.probe();
         let probe_expected = BTreeMap::from([(probe.clone(), blake3::hash(probe_data))]);
