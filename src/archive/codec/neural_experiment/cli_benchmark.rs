@@ -215,23 +215,51 @@ fn next_version(rng: &mut Rng, previous: &[u8]) -> Vec<u8> {
     lines.concat()
 }
 
-struct Family {
-    name: &'static str,
-    files: Vec<(String, Vec<u8>)>,
+/// A folder measured by the benchmarks, with its files sorted by path.
+pub(super) struct Family {
+    pub(super) name: &'static str,
+    pub(super) files: Vec<(String, Vec<u8>)>,
 }
 
 impl Family {
     /// A file from the middle of the archive, so solid formats must decode what precedes it.
-    fn probe(&self) -> &(String, Vec<u8>) {
+    pub(super) fn probe(&self) -> &(String, Vec<u8>) {
         &self.files[self.files.len() / 2]
     }
 
-    fn bytes(&self) -> u64 {
+    pub(super) fn bytes(&self) -> u64 {
         self.files.iter().map(|(_, data)| data.len() as u64).sum()
+    }
+
+    /// Whether `HOLO_BENCH_FAMILIES` selects this family. `stage5` runs only when listed.
+    pub(super) fn selected(&self, list: Option<&str>) -> bool {
+        match list {
+            Some(list) => list.split(',').any(|name| name == self.name),
+            None => self.name != "stage5",
+        }
+    }
+
+    /// Write the files under `input` and read each once, untimed, returning their digests.
+    ///
+    /// The first open of a new file can include an antivirus scan.
+    pub(super) fn write_to(&self, input: &Path) -> io::Result<BTreeMap<String, blake3::Hash>> {
+        let mut expected = BTreeMap::new();
+        for (name, data) in &self.files {
+            let path = input.join(native(name));
+            fs::create_dir_all(path.parent().unwrap())?;
+            fs::write(&path, data)?;
+            expected.insert(name.clone(), blake3::hash(data));
+        }
+        for (name, _) in &self.files {
+            fs::read(input.join(native(name)))?;
+        }
+        Ok(expected)
     }
 }
 
-fn families(samples: &[corpus::Sample]) -> Vec<Family> {
+/// The benchmark families: the mixed Stage 5 test split, synthetic folders and, on request,
+/// every Stage 5 split.
+pub(super) fn families(samples: &[corpus::Sample]) -> Vec<Family> {
     let mut rng = Rng(0x484f_4c4f_2026);
     let mixed = samples
         .iter()
@@ -544,7 +572,7 @@ fn execute(binary: &Path, args: &[OsString], directory: Option<&Path>, profile: 
     }
 }
 
-fn files_under(root: &Path) -> io::Result<Vec<PathBuf>> {
+pub(super) fn files_under(root: &Path) -> io::Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let mut pending = vec![root.to_owned()];
     while let Some(directory) = pending.pop() {
@@ -562,7 +590,10 @@ fn files_under(root: &Path) -> io::Result<Vec<PathBuf>> {
 }
 
 /// Check that `root` holds exactly the expected files, byte for byte.
-fn matches_tree(root: &Path, expected: &BTreeMap<String, blake3::Hash>) -> Result<(), String> {
+pub(super) fn matches_tree(
+    root: &Path,
+    expected: &BTreeMap<String, blake3::Hash>,
+) -> Result<(), String> {
     let files = files_under(root).map_err(|error| error.to_string())?;
     if files.len() != expected.len() {
         return Err(format!(
@@ -615,7 +646,7 @@ fn with_separator(path: &Path) -> OsString {
     text
 }
 
-fn native(entry: &str) -> String {
+pub(super) fn native(entry: &str) -> String {
     entry.replace('/', std::path::MAIN_SEPARATOR_STR)
 }
 
@@ -741,7 +772,8 @@ struct Summary {
     error: Option<String>,
 }
 
-fn rank(sorted: &[f64], quantile: f64) -> f64 {
+/// Nearest-rank quantile of sorted values.
+pub(super) fn rank(sorted: &[f64], quantile: f64) -> f64 {
     sorted[((sorted.len() as f64 * quantile).ceil() as usize).max(1) - 1]
 }
 
@@ -806,26 +838,12 @@ fn cli_benchmark_against_rar() -> io::Result<()> {
     let root = tempfile::tempdir()?;
     let mut summaries = Vec::new();
     for family in families(&samples) {
-        let wanted = match selected.as_deref() {
-            Some(list) => list.split(',').any(|name| name == family.name),
-            None => family.name != "stage5",
-        };
-        if !wanted {
+        if !family.selected(selected.as_deref()) {
             continue;
         }
         let base = root.path().join(family.name);
         let input = base.join("input");
-        let mut expected = BTreeMap::new();
-        for (name, data) in &family.files {
-            let path = input.join(native(name));
-            fs::create_dir_all(path.parent().unwrap())?;
-            fs::write(&path, data)?;
-            expected.insert(name.clone(), blake3::hash(data));
-        }
-        // Untimed: the first open of a new file can include an antivirus scan.
-        for (name, _) in &family.files {
-            fs::read(input.join(native(name)))?;
-        }
+        let expected = family.write_to(&input)?;
         let (probe, probe_data) = family.probe();
         let probe_expected = BTreeMap::from([(probe.clone(), blake3::hash(probe_data))]);
         println!(
