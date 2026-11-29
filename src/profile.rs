@@ -1,8 +1,10 @@
 //! Opt-in phase timers for performance diagnostics.
 //!
 //! The CLI enables them when `HOLO_PROFILE` is set. Each timed region is a leaf: no phase
-//! contains another, so the sum of all phases never exceeds the wall time of the command.
-//! While disabled, a timer costs one relaxed atomic load.
+//! contains another. On the main thread, the phases therefore add up to at most the wall time
+//! of the command. Output threads run `output-create`, `output-write` and `sync` in parallel
+//! during folder extraction, so those can add up to more; `output-wait` is the time the main
+//! thread spent waiting for them. While disabled, a timer costs one relaxed atomic load.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
@@ -43,11 +45,13 @@ pub(crate) enum Phase {
     OutputWrite,
     /// Flushing files to stable storage.
     Sync,
+    /// Waiting for output threads: a full queue or the final flushes.
+    OutputWait,
     /// Atomic renames that publish the result.
     Publish,
 }
 
-const NAMES: [&str; 18] = [
+const NAMES: [&str; 19] = [
     "scan",
     "source-read",
     "chunking",
@@ -65,6 +69,7 @@ const NAMES: [&str; 18] = [
     "output-create",
     "output-write",
     "sync",
+    "output-wait",
     "publish",
 ];
 

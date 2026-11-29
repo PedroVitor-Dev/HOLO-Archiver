@@ -1,11 +1,10 @@
-use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Seek, Write};
 use std::path::Path;
 
 use super::protection::{STRIPE, write_stripe};
 use super::{
     Archive, GroupHealth, GroupState, decode_chunk, invalid, parent, publish_directory,
-    publish_file, require_new, stage_directory,
+    publish_file, require_new, restore_tree, stage_directory,
 };
 use crate::{MAX_INPUT, pack};
 
@@ -226,22 +225,15 @@ impl<R: Read + Seek> Archive<R> {
             missing: Vec::new(),
         };
         let (manifest, mut reader) = self.parts();
-        for entry in &manifest.entries {
-            let path = staging.path().join(&entry.path);
-            if let Some(file) = &entry.file {
-                let health = reports.next().expect("verification covers all files");
-                if health.state == GroupState::Missing {
-                    report.missing.push(health);
-                    continue;
-                }
-                let mut output = File::create_new(path)?;
-                reader.decode(file, &mut output)?;
-                output.sync_all()?;
-                report.exported += 1;
-            } else {
-                fs::create_dir(path)?;
+        restore_tree(&mut reader, staging.path(), &manifest.entries, |_| {
+            let health = reports.next().expect("verification covers all files");
+            if health.state == GroupState::Missing {
+                report.missing.push(health);
+                return false;
             }
-        }
+            report.exported += 1;
+            true
+        })?;
         publish_directory(staging, destination)?;
         Ok(report)
     }

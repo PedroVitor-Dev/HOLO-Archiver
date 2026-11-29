@@ -1,5 +1,6 @@
 mod codec;
 mod manifest;
+mod output;
 mod protection;
 mod recovery;
 mod search;
@@ -12,7 +13,7 @@ use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use codec::BlockDecoder;
-use manifest::{ArchivedFile, Chunk, MAX_MANIFEST, Manifest};
+use manifest::{ArchivedFile, Chunk, Entry, MAX_MANIFEST, Manifest};
 use protection::{DRIFT, Outcome, chunk_positions, contiguous, recover};
 
 use crate::profile::{self, Phase};
@@ -210,19 +211,8 @@ impl<R: Read + Seek> Archive<R> {
     /// Extract into a new directory, preserving the entry name for single-file archives.
     pub fn extract_directory(&mut self, destination: &Path) -> io::Result<()> {
         let (manifest, mut reader) = self.parts();
-
         let staging = stage_directory(destination)?;
-        for entry in &manifest.entries {
-            let path = staging.path().join(&entry.path);
-            match &entry.file {
-                Some(file) => {
-                    let mut output = profile::time(Phase::OutputCreate, || File::create_new(path))?;
-                    reader.decode(file, &mut output)?;
-                    profile::time(Phase::Sync, || output.sync_all())?;
-                }
-                None => profile::time(Phase::OutputCreate, || fs::create_dir(path))?,
-            }
-        }
+        restore_tree(&mut reader, staging.path(), &manifest.entries, |_| true)?;
         publish_directory(staging, destination)
     }
 
@@ -304,6 +294,40 @@ fn find_file<'a>(manifest: &'a Manifest, name: &str) -> io::Result<&'a ArchivedF
         .find(|entry| entry.path == name)
         .and_then(|entry| entry.file.as_ref())
         .ok_or_else(|| io::Error::new(ErrorKind::NotFound, "no file with that archive path"))
+}
+
+/// Restore directories and the selected files under `root`, flushing every file before returning.
+///
+/// Each file is verified on this thread before an output worker writes it, so a digest mismatch
+/// stops the restore before the file reaches the staging directory.
+fn restore_tree<R: Read + Seek>(
+    reader: &mut ChunkReader<'_, R>,
+    root: &Path,
+    entries: &[Entry],
+    mut include: impl FnMut(&Entry) -> bool,
+) -> io::Result<()> {
+    output::with_outputs(|outputs| {
+        for entry in entries {
+            let path = root.join(&entry.path);
+            let Some(file) = &entry.file else {
+                profile::time(Phase::OutputCreate, || fs::create_dir(&path))?;
+                continue;
+            };
+            if !include(entry) {
+                continue;
+            }
+            if file.size <= output::IN_MEMORY {
+                let mut bytes = Vec::with_capacity(file.size as usize);
+                reader.decode(file, &mut bytes)?;
+                outputs.write(path, bytes)?;
+            } else {
+                let mut output = profile::time(Phase::OutputCreate, || File::create_new(&path))?;
+                reader.decode(file, &mut output)?;
+                outputs.sync(output)?;
+            }
+        }
+        Ok(())
+    })
 }
 
 fn manifest_span(size: usize) -> u64 {

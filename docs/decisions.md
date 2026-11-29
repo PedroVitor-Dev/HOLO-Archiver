@@ -9,6 +9,7 @@ O roadmap registra o que queremos entregar. Esta página explica as decisões qu
 | ADR-003 | Reparar em cópia e separar resgate de recuperação integral | Aceita | `66d94f7` |
 | ADR-004 | Medir compactação pelo tamanho final e preservar lossless por padrão | Aceita como diretriz | [Roadmap](roadmap.md#metas-de-produto-e-comparação) |
 | ADR-005 | Preditor aritmético e dicionário externo opt-in na v0.4 | Aceita para o formato experimental | [Avaliação do modelo](model-evaluation.md) |
+| ADR-006 | Gravar as saídas da extração de pastas em threads auxiliares | Aceita | [Desempenho contra o RAR](desempenho-contra-rar.md#entrega-2--extração-de-pastas-com-gravação-paralela) |
 
 ## ADR-001 · Núcleo Rust e execução offline
 
@@ -29,6 +30,10 @@ O arquivo restaurado deve corresponder aos bytes originais no modo padrão. A me
 ## ADR-005 · Preditores e dicionários
 
 A v0.4 usa codificação aritmética inteira para consumir a distribuição na mesma ordem em que ela é produzida. O experimento rANS obteve tamanhos equivalentes nas quatro amostras e usou até 1 MiB adicional para guardar as frequências. O empacotador padrão produz arquivos autocontidos. O dicionário externo exige opção explícita e a dependência só entra quando há redução suficiente no contêiner. Revise a decisão com um corpus real, perfis de tamanho e velocidade e medições da sobrecarga de modelos. [Avaliação do modelo](model-evaluation.md)
+
+## ADR-006 · Saídas da extração em threads auxiliares
+
+Na extração de pastas com muitos arquivos pequenos, o HOLO gastava a maior parte do tempo criando cada arquivo, gravando seu conteúdo e esperando a sincronização com o disco. Ler e conferir o `.holo` custava pouco. Agora a thread principal continua lendo e conferindo cada byte, e quatro threads auxiliares criam, gravam e sincronizam os arquivos já verificados. Em 2.000 arquivos pequenos, num NVMe com antivírus em tempo real, uma, duas, quatro, oito e dezesseis threads deram p50 de 1.420, 804, 578, 582 e 558 ms. Acima de quatro, a criação de arquivos passou a disputar o sistema de arquivos. Arquivos de até 1 MiB são restaurados em memória, com no máximo 16 MiB aguardando gravação. Arquivos maiores continuam gravados em fluxo pela thread principal, e só a sincronização vai para uma auxiliar. A pasta só é publicada depois de todas as sincronizações, então valem as mesmas garantias de verificação, escrita e publicação atômica. Dispensar a sincronização foi descartado: depois de uma queda de energia, a pasta publicada poderia ter conteúdo incompleto. Revise o número de threads e os limites de memória ao medir discos rígidos, unidades de rede e sistemas sem antivírus em tempo real.
 
 ## Como registrar uma revisão
 
