@@ -25,7 +25,7 @@ use std::time::Instant;
 
 use serde::Serialize;
 
-use super::cli_benchmark::{Family, families, matches_tree, rank};
+use super::cli_benchmark::{Family, damage, families, matches_tree, rank};
 use super::corpus;
 use crate::CAPSULE;
 use crate::archive::{Archive, GroupState, PackOptions, pack_path_with_options, publish_file};
@@ -542,8 +542,12 @@ fn damaged(
             )]
         }
         Damage::Burst(permille) => {
+            // The center depends only on the seed, so a seed's bursts grow around one point.
             let length = budget.bytes(permille).min(target.data.len());
-            let start = target.data.start + rng.below(target.data.len() - length + 1);
+            let center = target.data.start + rng.below(target.data.len());
+            let start = center
+                .saturating_sub(length / 2)
+                .clamp(target.data.start, target.data.end - length);
             vec![erase(&mut std::iter::once(start..start + length))]
         }
         Damage::Concentrated(permille) => {
@@ -654,16 +658,41 @@ struct Summary {
     unpack_p95_ms: f64,
     extract_one_p50_ms: f64,
     extract_one_p95_ms: f64,
+    /// Restoring every file from a copy with 4 KiB changed at 40% of its length.
+    damaged_p50_ms: f64,
+    damaged_p95_ms: f64,
     /// Chunks the probe file references, and chunks decoded to extract it.
     probe_chunks: usize,
     probe_decoded: usize,
     /// Cells by view and pattern.
     matrix: BTreeMap<String, Cell>,
-    /// Largest damage share, in percent of the data area, with every seed fully restored.
-    thresholds: BTreeMap<String, f64>,
+    /// Largest damage share each seed survives, in percent of the data area: minimum and
+    /// median over the seeds.
+    thresholds: BTreeMap<String, (f64, f64)>,
     release_matrix_mismatches: usize,
     repairs_detected: Option<bool>,
     matrix_seconds: f64,
+}
+
+/// Wall times of one pipeline, in milliseconds.
+#[derive(Clone, Default)]
+struct Times {
+    pack: Vec<f64>,
+    unpack: Vec<f64>,
+    one: Vec<f64>,
+    damaged: Vec<f64>,
+}
+
+fn timed<T>(series: &mut Vec<f64>, work: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
+    let started = Instant::now();
+    let result = work()?;
+    series.push(started.elapsed().as_secs_f64() * 1000.0);
+    Ok(result)
+}
+
+fn spans(series: &[f64]) -> String {
+    let (p50, p95) = quantiles(series.to_vec());
+    format!("{p50:.1}/{p95:.1}")
 }
 
 fn quantiles(mut values: Vec<f64>) -> (f64, f64) {
@@ -745,41 +774,43 @@ fn measure_family(
     )
     .count();
     // The release pipeline, timed the same way, and its bytes for the equivalence check.
-    let mut release_times = (Vec::new(), Vec::new(), Vec::new());
+    let mut release = Times::default();
     let mut release_bytes = Vec::new();
-    let mut times: Vec<(Vec<f64>, Vec<f64>, Vec<f64>)> = vec![Default::default(); variants.len()];
+    let mut times = vec![Times::default(); variants.len()];
     let mut decoded = vec![0; variants.len()];
     let mut built: Vec<Option<Built>> = (0..variants.len()).map(|_| None).collect();
+    let check = |output: &Path, name: &str| {
+        matches_tree(output, &expected)
+            .map_err(|error| io::Error::other(format!("{name}: {error}")))
+    };
     for run in 0..settings.runs {
         let directory = base.join(format!("release-{run}"));
         fs::create_dir(&directory)?;
         let archive = directory.join("archive.holo");
-        let started = Instant::now();
-        pack_path_with_options(
-            &input,
-            &archive,
-            PackOptions {
-                structured: true,
-                ..PackOptions::default()
-            },
-        )?;
-        release_times
-            .0
-            .push(started.elapsed().as_secs_f64() * 1000.0);
+        let options = PackOptions {
+            structured: true,
+            ..PackOptions::default()
+        };
+        timed(&mut release.pack, || {
+            pack_path_with_options(&input, &archive, options)
+        })?;
         let output = directory.join("unpack");
-        let started = Instant::now();
-        Archive::open(fs::File::open(&archive)?)?.extract_directory(&output)?;
-        release_times
-            .1
-            .push(started.elapsed().as_secs_f64() * 1000.0);
-        matches_tree(&output, &expected).map_err(io::Error::other)?;
+        timed(&mut release.unpack, || {
+            Archive::open(fs::File::open(&archive)?)?.extract_directory(&output)
+        })?;
+        check(&output, "release")?;
         let one = directory.join("one.bin");
-        let started = Instant::now();
-        Archive::open(fs::File::open(&archive)?)?.extract_file(probe, &one)?;
-        release_times
-            .2
-            .push(started.elapsed().as_secs_f64() * 1000.0);
+        timed(&mut release.one, || {
+            Archive::open(fs::File::open(&archive)?)?.extract_file(probe, &one)
+        })?;
         assert_eq!(blake3::hash(&fs::read(&one)?), probe_hash);
+        let damaged = directory.join("damaged.holo");
+        damage(&archive, &damaged)?;
+        let output = directory.join("damaged");
+        timed(&mut release.damaged, || {
+            Archive::open(fs::File::open(&damaged)?)?.extract_directory(&output)
+        })?;
+        check(&output, "release")?;
         if run == 0 {
             release_bytes = fs::read(&archive)?;
         }
@@ -789,31 +820,26 @@ fn measure_family(
             let directory = base.join(format!("{}-{run}", variant.name));
             fs::create_dir(&directory)?;
             let archive = directory.join("archive.holo");
-            let started = Instant::now();
-            let packed = pack(variant, &input, &archive)?;
-            times[index]
-                .0
-                .push(started.elapsed().as_secs_f64() * 1000.0);
+            let times = &mut times[index];
+            let packed = timed(&mut times.pack, || pack(variant, &input, &archive))?;
             let output = directory.join("unpack");
-            let started = Instant::now();
-            unpack(variant, &archive, &output)?;
-            times[index]
-                .1
-                .push(started.elapsed().as_secs_f64() * 1000.0);
-            matches_tree(&output, &expected)
-                .map_err(|error| io::Error::other(format!("{}: {error}", variant.name)))?;
+            timed(&mut times.unpack, || unpack(variant, &archive, &output))?;
+            check(&output, variant.name)?;
             let one = directory.join("one.bin");
-            let started = Instant::now();
-            decoded[index] = extract_one(variant, &archive, probe, &one)?;
-            times[index]
-                .2
-                .push(started.elapsed().as_secs_f64() * 1000.0);
+            decoded[index] = timed(&mut times.one, || {
+                extract_one(variant, &archive, probe, &one)
+            })?;
             assert_eq!(
                 blake3::hash(&fs::read(&one)?),
                 probe_hash,
                 "{}",
                 variant.name
             );
+            let damaged = directory.join("damaged.holo");
+            damage(&archive, &damaged)?;
+            let output = directory.join("damaged");
+            timed(&mut times.damaged, || unpack(variant, &damaged, &output))?;
+            check(&output, variant.name)?;
             fs::remove_dir_all(&directory)?;
             built[index].get_or_insert(packed);
         }
@@ -825,11 +851,8 @@ fn measure_family(
         family.name
     );
 
-    let (pack50, pack95) = quantiles(release_times.0);
-    let (unpack50, unpack95) = quantiles(release_times.1);
-    let (one50, one95) = quantiles(release_times.2);
     println!(
-        "{:16} {:>11} {:>9} {:>9} {:>9} {:>8} {:>14} {:>14} {:>14} {:>8}",
+        "{:16} {:>11} {:>9} {:>9} {:>9} {:>8} {:>14} {:>14} {:>12} {:>14} {:>7}",
         "variant",
         "archive B",
         "payload",
@@ -838,40 +861,44 @@ fn measure_family(
         "map",
         "pack p50/p95",
         "unpack p50/95",
-        "one p50/p95",
+        "one p50/95",
+        "damaged p50/95",
         "decoded"
     );
     println!(
-        "{:16} {:>11} {:>9} {:>9} {:>9} {:>8} {:>14} {:>14} {:>14} {:>8}",
+        "{:16} {:>11} {:>9} {:>9} {:>9} {:>8} {:>14} {:>14} {:>12} {:>14} {:>7}",
         "release",
         release_bytes.len(),
         "",
         "",
         "",
         "",
-        format!("{pack50:.1}/{pack95:.1}"),
-        format!("{unpack50:.1}/{unpack95:.1}"),
-        format!("{one50:.1}/{one95:.1}"),
+        spans(&release.pack),
+        spans(&release.unpack),
+        spans(&release.one),
+        spans(&release.damaged),
         probe_chunks
     );
     let mut summaries = Vec::new();
     for (index, (variant, built)) in variants.iter().zip(&built).enumerate() {
-        let (packs, unpacks, ones) = std::mem::take(&mut times[index]);
-        let (pack50, pack95) = quantiles(packs);
-        let (unpack50, unpack95) = quantiles(unpacks);
-        let (one50, one95) = quantiles(ones);
+        let times = &times[index];
+        let (pack50, pack95) = quantiles(times.pack.clone());
+        let (unpack50, unpack95) = quantiles(times.unpack.clone());
+        let (one50, one95) = quantiles(times.one.clone());
+        let (damaged50, damaged95) = quantiles(times.damaged.clone());
         let parts = built.parts;
         println!(
-            "{:16} {:>11} {:>9} {:>9} {:>9} {:>8} {:>14} {:>14} {:>14} {:>8}",
+            "{:16} {:>11} {:>9} {:>9} {:>9} {:>8} {:>14} {:>14} {:>12} {:>14} {:>7}",
             variant.name,
             parts.archive,
             parts.payload,
             parts.protection,
             parts.metadata,
             parts.map,
-            format!("{pack50:.1}/{pack95:.1}"),
-            format!("{unpack50:.1}/{unpack95:.1}"),
-            format!("{one50:.1}/{one95:.1}"),
+            spans(&times.pack),
+            spans(&times.unpack),
+            spans(&times.one),
+            spans(&times.damaged),
             decoded[index]
         );
         if variant.delta.is_some() {
@@ -896,6 +923,8 @@ fn measure_family(
             unpack_p95_ms: unpack95,
             extract_one_p50_ms: one50,
             extract_one_p95_ms: one95,
+            damaged_p50_ms: damaged50,
+            damaged_p95_ms: damaged95,
             probe_chunks,
             probe_decoded: decoded[index],
             matrix: BTreeMap::new(),
@@ -945,18 +974,19 @@ fn evaluate(
 /// A data damage pattern of a given size in thousandths.
 type Pattern = fn(usize) -> Damage;
 
-/// The largest damage in steps of 0.5% that every seed survives, by bisection. A seed's spread
-/// and concentrated damage only grow with the budget, so survival is monotonic for them.
+/// The largest damage, in steps of 0.5%, after which one seed's pattern still restores every
+/// file, by bisection. A seed's spread, burst and concentrated damage only grow with the budget.
 fn threshold(
     variant: Variant,
     built: &Built,
     pattern: Pattern,
-    seeds: u32,
+    seed: u32,
     budget: &Budget,
-) -> f64 {
+) -> usize {
     let survives = |permille| {
-        let cell = evaluate(variant, built, pattern(permille), seeds, budget, None);
-        cell.complete == cell.cases
+        damaged(&built.bytes, &built.target, pattern(permille), seed, budget)
+            .iter()
+            .all(|bytes| restorable(variant, bytes) == built.files)
     };
     let (mut low, mut high) = (0, 1000);
     while high - low > 5 {
@@ -967,7 +997,7 @@ fn threshold(
             high = middle;
         }
     }
-    low as f64 / 10.0
+    low
 }
 
 fn print_row(label: &str, cells: impl IntoIterator<Item = String>) {
@@ -1023,7 +1053,7 @@ fn damage_matrix(
     }
     print_row("reparos perdidos detectados", cells);
     if settings.thresholds {
-        println!("  limiar com todas as sementes íntegras (% da área de dados)");
+        println!("  limiar por semente, mínimo / mediana (% da área de dados)");
         let patterns: [(&str, Pattern); 3] = [
             ("sorteado", Damage::Spread),
             ("contíguo", Damage::Burst),
@@ -1035,12 +1065,17 @@ fn damage_matrix(
                 for (index, (&variant, built)) in variants.iter().zip(built).enumerate() {
                     let budget = Budget::new(view, release, built);
                     let timer = Instant::now();
-                    let value = threshold(variant, built, pattern, settings.seeds, &budget);
+                    let mut values: Vec<_> = (1..=settings.seeds)
+                        .map(|seed| threshold(variant, built, pattern, seed, &budget))
+                        .collect();
                     elapsed[index] += timer.elapsed().as_secs_f64();
-                    cells.push(format!("{value:.1}%"));
+                    values.sort_unstable();
+                    let minimum = values[0] as f64 / 10.0;
+                    let median = values[(values.len() - 1) / 2] as f64 / 10.0;
+                    cells.push(format!("{minimum:.1} / {median:.1}"));
                     summaries[index]
                         .thresholds
-                        .insert(format!("{} · {name}", view.label()), value);
+                        .insert(format!("{} · {name}", view.label()), (minimum, median));
                 }
                 print_row(&format!("{name}, orçamento {}", view.label()), cells);
             }

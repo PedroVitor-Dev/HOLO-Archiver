@@ -742,7 +742,8 @@ impl Context<'_> {
     }
 }
 
-fn damage(source: &Path, destination: &Path) -> io::Result<()> {
+/// Copy an archive with 4 KiB changed at 40% of its length.
+pub(super) fn damage(source: &Path, destination: &Path) -> io::Result<()> {
     let mut bytes = fs::read(source)?;
     let start = bytes.len() * 2 / 5;
     let stop = (start + 4096).min(bytes.len());
