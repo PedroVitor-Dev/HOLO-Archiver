@@ -328,6 +328,32 @@ Versões no contêiner agrupado, com a profundidade máxima de cada cadeia de de
 
 Sem delta, um bloco que não mudou entre 21 versões já leva as 21 quando se perde. O delta acrescenta as versões encadeadas depois dele, e o limite contém essa soma: com profundidade 8, a perda de um bloco custa 7,6 versões em média, contra 15 sem limite. Antes de a cadeia recomeçar no limite, a busca recuava para bases mais antigas. O arquivo com profundidade 4 ficava em 336.915 B, mas um bloco da primeira versão sustentava as 30. No misto, um bloco ganhou base, e nos arquivos pequenos e nos registros, nenhum.
 
+### Tamanho do grupo
+
+Grupos maiores toleram rajadas maiores, porque cerca de um terço de cada grupo é reparo, mas custam mais para reconstruir. A bancada repetiu as famílias com grupos de 1, 2 e 4 MiB. No misto, todos formam um grupo só e geram o mesmo arquivo. A primeira rodada mostrou outro problema. O fechamento guloso, o mesmo da release, pode deixar o último grupo com poucos KB e poucos reparos. Nos arquivos pequenos com grupos de 2 MiB, ele ficou com cerca de 35 KB, e no pior caso um dano concentrado de 0,5% já derrubava o arquivo. A variante **equilibrada** junta o último grupo ao anterior quando ele fica abaixo de metade do limite, e divide os dois ao meio, numa fronteira de bloco.
+
+Grupos equilibrados, exceto os de 256 KiB, que seguem a regra da release. Os limiares são da pior semente, com orçamento relativo, e o sorteado é a mediana. A última coluna é o p50 da restauração com 4 KiB alterados.
+
+| Família | Grupo | Arquivo | Rajada | Concentrado | Sorteado | Com dano |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Mídia | atual | 15.174.546 | 0,5% | 0,5% | 21,0% | 37,8 ms |
+| Mídia | 256 KiB | 14.189.502 | 0,5% | 0,5% | 21,0% | 28,0 ms |
+| Mídia | 1 MiB | 14.042.966 | 2,5% | 2,5% | 23,0% | 34,3 ms |
+| Mídia | 2 MiB | 14.021.462 | 5,0% | 4,5% | 23,5% | 38,5 ms |
+| Mídia | 4 MiB | 14.009.070 | 7,0% | 7,0% | 24,5% | 44,8 ms |
+| Alta entropia | atual | 49.454.460 | 0,0% | 0,0% | 19,5% | 112,9 ms |
+| Alta entropia | 256 KiB | 46.257.232 | 0,0% | 0,0% | 19,5% | 72,4 ms |
+| Alta entropia | 1 MiB | 45.771.440 | 0,5% | 0,5% | 21,5% | 79,1 ms |
+| Alta entropia | 2 MiB | 45.697.608 | 0,5% | 1,5% | 23,5% | 89,7 ms |
+| Alta entropia | 4 MiB | 45.661.768 | 3,0% | 3,0% | 24,0% | 98,3 ms |
+| Arquivos pequenos | atual | 4.136.914 | 3,0% | 0,5% | 22,5% | 701,1 ms |
+| Arquivos pequenos | 256 KiB | 3.104.035 | 3,0% | 0,5% | 22,5% | 718,2 ms |
+| Arquivos pequenos | 1 MiB | 3.074.339 | 9,0% | 6,0% | 23,5% | 684,2 ms |
+| Arquivos pequenos | 2 MiB | 3.070.243 | 12,5% | 12,5% | 24,5% | 703,2 ms |
+| Arquivos pequenos | 4 MiB | 3.066.147 | 25,0% | 25,0% | 25,0% | 710,9 ms |
+
+Nas versões e nos registros, o payload forma dois grupos de 1 MiB ou um de 2 MiB. O pior caso da rajada foi de 9,5% e 10,5% com 1 MiB, e de 25% com 2 ou 4 MiB. A restauração com dano levou de 37,5 a 38,0 ms nas versões e de 78,5 a 83,7 ms nos registros, contra 32,9 e 72,3 ms do atual, porque o grupo reconstruído tem de 1 a 1,8 MB. O equilíbrio pesou mais que o tamanho. Sem ele, os arquivos pequenos com 2 MiB toleravam 0,5% de dano concentrado no pior caso. Com ele, 12,5%. Com 2 MiB equilibrados, a restauração com dano da mídia ficou no nível do atual e a da alta entropia, 21% mais rápida, e todo arquivo com até 2 MiB de payload forma um grupo só, com 25% de tolerância a rajadas. Os arquivos ficaram no máximo 0,13% maiores que com 4 MiB, nos arquivos pequenos. As tabelas anteriores usam 4 MiB sem equilíbrio.
+
 ### A meta da entrega
 
 A meta era chegar a 466.371 B no misto, 20% abaixo dos 582.964 B atuais, com cobertura medida equivalente e no máximo 10% de piora no p95 do pack e da extração. O combinado ficou em 505.041 B, 13,4% abaixo. Sua cobertura ficou igual ou maior em todas as células e limiares da leitura relativa, e o p95 empatou no pack e caiu 7% na extração. A meta de tamanho não foi atingida. Acima do payload, sobram 122.880 B de paridade e 25.856 B de metadados. Para chegar à meta, faltariam 38.670 B. As duas alternativas medidas que chegam perto quebram outro critério.
@@ -343,7 +369,7 @@ Com ceil(K/4) + 4 reparos, o dano sorteado tolerado desceu de 25,5% para 20,5%, 
 
 ### Limites e regressões
 
-- A restauração com dano da mídia subiu 37% no agrupado, porque um grupo de 4 MiB tem até 4.096 símbolos fonte para reconstruir. O tamanho do grupo é um parâmetro do layout, e grupos menores trocariam parte da cobertura contra rajadas por uma reconstrução mais barata.
+- A restauração com dano da mídia subiu 37% no agrupado, porque um grupo de 4 MiB tem até 4.096 símbolos fonte para reconstruir. Com [2 MiB equilibrados](#tamanho-do-grupo), ficou no nível do atual. Nas versões e nos registros, ainda levou de 9% a 16% a mais.
 - Com um grupo maior, um dano além do limite perde mais arquivos de uma vez. No concentrado de 30% do misto, o combinado salvou 33% dos arquivos, e o atual, 58%. Nas versões, o agrupado salvou 20%, o atual, 45%, e o combinado, nada, porque o delta encolheu o arquivo a um grupo só.
 - O mapa nas duas cópias pesa em dados incompressíveis: 700 KB na alta entropia. Com 4 B por símbolo, cairia à metade, com mais chance de aceitar um símbolo corrompido, que o hash do conteúdo ainda recusaria.
 - Nos arquivos pequenos, os metadados ocupam 7% do arquivo e as duas cópias ficam separadas só pela paridade. Apagar o último 1.031.472 B, o manifesto e o rodapé atuais, leva as duas, e o atual também perde tudo.
@@ -359,7 +385,7 @@ As direções medidas aqui estão na [ADR-007](decisions.md#adr-007--regiões-se
 | --- | --- | --- |
 | Pack de registros | `encode` 85%, com o codec colunar escolhido em 592 de 632 blocos | Medir o custo de cada etapa do codec colunar e da tentativa de esquema variável. |
 | Scan de muitos arquivos pequenos | `scan` ainda leva 50% do pack dos arquivos pequenos | Medir a conferência final pelo caminho contra uma checagem pela identidade do arquivo no handle. |
-| Próximo contêiner | Entrega 3: −13,4% no misto, −25,9% nos arquivos pequenos e −85,7% nas versões, com cobertura igual ou maior | Especificar o formato da [ADR-007](decisions.md#adr-007--regiões-separadas-e-delta-limitado-no-próximo-contêiner) com escritor em fluxo, e medir grupos de 1 e 2 MiB na restauração com dano. |
+| Próximo contêiner | Entrega 3: −13,4% no misto, −25,9% nos arquivos pequenos e −85,7% nas versões, com cobertura igual ou maior | Especificar o formato da [ADR-007](decisions.md#adr-007--regiões-separadas-e-delta-limitado-no-próximo-contêiner), com grupos de até 2 MiB e o último equilibrado, e um escritor em fluxo. Medir a memória da reconstrução. |
 | Paridade | No misto, acima do payload sobram 122.880 B de reparo e 25.856 B de metadados | A meta de 20% exige menos reparo. Definir um contrato de recuperação por perfil e anunciar só o que a matriz demonstrar. |
 | Contexto entre blocos | O bloco anterior como base reduziu o payload do misto em 8,0%, com pack 58% mais lento | Agrupar sólidos onde o ganho pagar o custo, com uma tentativa mais barata que o Zstd com dicionário por bloco. |
 | Versões | 4,86× o RAR sólido com cadeias de até oito deltas | Escolher a profundidade por perfil com a tabela de cadeias, e medir versões de binários. |
@@ -384,4 +410,4 @@ cargo test --release --locked format_prototype_against_release -- --ignored --no
 cargo test --release --locked format_prototype_delta_depth -- --ignored --nocapture
 ```
 
-`HOLO_BENCH_VARIANTS` acrescenta variantes ao atual: `layout`, `agrupado`, `delta` e `combinado` por padrão, e também `combinado-256k`, `delta-amostrado`, `contexto` e `agrupado-k4`. `HOLO_BENCH_RUNS` vale 7 por padrão, e 3 na bancada das cadeias. `HOLO_BENCH_SEEDS` muda as sementes da matriz, 12 por padrão. `HOLO_BENCH_MATRIX=0` e `HOLO_BENCH_THRESHOLDS=0` pulam a matriz e os limiares. A bancada das cadeias mede as versões, a menos que `HOLO_BENCH_FAMILIES` diga outra coisa. As tabelas desta página usaram sete rodadas, 21 nos tempos do misto, e 4 sementes em mídia e alta entropia, cada família num processo.
+`HOLO_BENCH_VARIANTS` acrescenta variantes ao atual: `layout`, `agrupado`, `delta` e `combinado` por padrão, e também `combinado-256k`, `delta-amostrado`, `contexto`, `agrupado-k4`, `agrupado-1m`, `agrupado-2m` e `equilibrado-1m`, `equilibrado-2m` e `equilibrado-4m`. `HOLO_BENCH_RUNS` vale 7 por padrão, e 3 na bancada das cadeias. `HOLO_BENCH_SEEDS` muda as sementes da matriz, 12 por padrão. `HOLO_BENCH_MATRIX=0` e `HOLO_BENCH_THRESHOLDS=0` pulam a matriz e os limiares. A bancada das cadeias mede as versões, a menos que `HOLO_BENCH_FAMILIES` diga outra coisa. As tabelas desta página usaram sete rodadas, 21 nos tempos do misto, e 4 sementes em mídia e alta entropia, cada família num processo.
