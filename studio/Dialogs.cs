@@ -188,27 +188,12 @@ namespace HoloStudio
             };
             Prompt.Find<Button>(dialog, "Ok").Click += (sender, args) => {
                 string input = sourceBox.Text.Trim().Trim('"'), output = target.Text.Trim().Trim('"');
-                string problem = null;
-                if (input.Length == 0 || !Files.Exists(input))
-                    problem = "Escolha um arquivo ou uma pasta existente.";
-                else if (Path.GetPathRoot(Path.GetFullPath(input)).Equals(Path.GetFullPath(input), StringComparison.OrdinalIgnoreCase))
-                    problem = "Escolha uma pasta dentro da unidade, não a raiz.";
-                else if (output.Length == 0)
-                    problem = "Informe o arquivo .holo de destino.";
-                else {
-                    if (!output.EndsWith(".holo", StringComparison.OrdinalIgnoreCase))
-                        output += ".holo";
-                    output = Path.GetFullPath(output);
-                    string full = Path.GetFullPath(input).TrimEnd('\\') + "\\";
-                    if (Files.Exists(output))
-                        problem = "Já existe um arquivo com esse nome. Escolha outro nome.";
-                    else if (!Directory.Exists(Path.GetDirectoryName(output)))
-                        problem = "A pasta de destino não existe.";
-                    else if (Directory.Exists(input) && output.StartsWith(full, StringComparison.OrdinalIgnoreCase))
-                        problem = "Salve o .holo fora da pasta que será compactada.";
-                    else if (useDictionary.IsChecked == true && !File.Exists(dictionary.Text))
-                        problem = "Escolha um dicionário .hdict ou desmarque a opção.";
-                }
+                string problem;
+                try {
+                    problem = CheckPaths(input, ref output, useDictionary.IsChecked == true ? dictionary.Text : null);
+                } catch (ArgumentException) { problem = "Um dos caminhos é inválido."; }
+                catch (NotSupportedException) { problem = "Um dos caminhos é inválido."; }
+                catch (PathTooLongException) { problem = "Um dos caminhos é longo demais."; }
                 if (problem != null) {
                     error.Text = problem;
                     error.Visibility = Visibility.Visible;
@@ -229,6 +214,31 @@ namespace HoloStudio
             };
             dialog.ShowDialog();
             return request;
+        }
+
+        /// <summary>Returns the first problem with the chosen paths, or null, and completes the archive name.</summary>
+        private static string CheckPaths(string input, ref string output, string dictionary)
+        {
+            if (input.Length == 0 || !Files.Exists(input))
+                return "Escolha um arquivo ou uma pasta existente.";
+            string full = Path.GetFullPath(input);
+            if (string.Equals(Path.GetPathRoot(full), full, StringComparison.OrdinalIgnoreCase))
+                return "Escolha uma pasta dentro da unidade, não a raiz.";
+            if (output.Length == 0)
+                return "Informe o arquivo .holo de destino.";
+            if (!output.EndsWith(".holo", StringComparison.OrdinalIgnoreCase))
+                output += ".holo";
+            output = Path.GetFullPath(output);
+            if (Files.Exists(output))
+                return "Já existe um arquivo com esse nome. Escolha outro nome.";
+            string parent = Path.GetDirectoryName(output);
+            if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent))
+                return "A pasta de destino não existe.";
+            if (Directory.Exists(full) && output.StartsWith(full.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
+                return "Salve o .holo fora da pasta que será compactada.";
+            if (dictionary != null && !File.Exists(dictionary))
+                return "Escolha um dicionário .hdict ou desmarque a opção.";
+            return null;
         }
     }
 
@@ -275,6 +285,7 @@ namespace HoloStudio
                         path = Path.GetFullPath(path);
                 } catch (ArgumentException) { problem = "O caminho de destino é inválido."; }
                 catch (NotSupportedException) { problem = "O caminho de destino é inválido."; }
+                catch (PathTooLongException) { problem = "O caminho de destino é longo demais."; }
                 if (problem != null) {
                     error.Text = problem;
                     error.Visibility = Visibility.Visible;

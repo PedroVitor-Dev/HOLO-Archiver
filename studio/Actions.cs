@@ -249,6 +249,8 @@ namespace HoloStudio
             bool done = await Operate(selection == null ? "Extraindo " + Archive.Name + "…" : "Extraindo a seleção…", async () => {
                 await CheckProtocol();
                 string parent = exists ? destination : Path.GetDirectoryName(destination);
+                if (string.IsNullOrEmpty(parent))
+                    throw new IOException("Escolha uma pasta de destino dentro de uma unidade existente.");
                 Directory.CreateDirectory(parent);
                 string staging = Files.CreateStaging(parent);
                 try {

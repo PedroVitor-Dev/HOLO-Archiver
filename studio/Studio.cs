@@ -230,16 +230,20 @@ namespace HoloStudio
                 dropTimer.Stop();
                 dropTimer.Start();
             };
-            Window.Drop += async (sender, args) => {
+            Window.Drop += (sender, args) => {
                 dropTimer.Stop();
                 dropOverlay.Visibility = Visibility.Collapsed;
                 string path = Dropped(args);
                 if (path == null || busy)
                     return;
-                if (IsArchive(path))
-                    await OpenArchive(path);
-                else
-                    await Compress(path);
+                // Leave the drop handler first: a dialog shown inside it would freeze the Explorer window.
+                Window.Dispatcher.BeginInvoke(new Action(async () => {
+                    Window.Activate();
+                    if (IsArchive(path))
+                        await OpenArchive(path);
+                    else
+                        await Compress(path);
+                }));
             };
             Window.Closing += (sender, args) => {
                 if (busy) {
@@ -954,6 +958,10 @@ namespace HoloStudio
                 Fail(quiet ? "Não foi possível carregar a prévia" : "Não foi possível concluir", Clean(error.Message), quiet);
             } catch (UnauthorizedAccessException error) {
                 Fail("Acesso negado", error.Message, quiet);
+            } catch (ArgumentException error) {
+                Fail("Caminho inválido", error.Message, quiet);
+            } catch (NotSupportedException error) {
+                Fail("Caminho inválido", error.Message, quiet);
             } catch (System.ComponentModel.Win32Exception error) {
                 Fail("Motor HOLO indisponível", "Não foi possível iniciar o motor HOLO (holo.exe). " + error.Message, false);
             } finally {
