@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish, such as v1.0.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - id: windows
+            runner: windows-2022
+          - id: linux
+            runner: ubuntu-24.04
+          - id: macos-arm
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - run: cargo build --release --locked --bin holo
+      - name: Package and verify the CLI
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'release'
+          ./release/candidate.ps1 -Action Package -Platform '${{ matrix.id }}' -Output $output
+          $holo = ./release/candidate.ps1 -Action Verify -Platform '${{ matrix.id }}' -Output $output
+          & $holo verify benchmarks/stage9/v1/indexed-v06.holo
+          if ($LASTEXITCODE -ne 0) { throw 'The packaged CLI failed to verify the reference archive.' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-cli-${{ matrix.id }}
+          path: |
+            ${{ runner.temp }}/release/*.zip*
+            ${{ runner.temp }}/release/*.tar.gz*
+          if-no-files-found: error
+
+  studio:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Build the offline installer
+        shell: pwsh
+        run: ./studio/package.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-studio
+          path: target/studio/HOLO-Studio-Windows-x64-offline.zip*
+          if-no-files-found: error
+
+  publish:
+    needs: [cli, studio]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: release-*
+          path: ${{ runner.temp }}/assets
+          merge-multiple: true
+      - name: Create or update the GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if ((Get-Content Cargo.toml -Raw) -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw 'Cargo version missing.' }
+          $version = $Matches[1]
+          if ($env:TAG -cne "v$version") { throw "Tag $env:TAG does not match Cargo.toml version $version." }
+          # The notes are the changelog section of this version.
+          $changelog = (Get-Content CHANGELOG.md -Raw).Replace("`r`n", "`n")
+          $section = [regex]::Match($changelog, "(?ms)^## $([regex]::Escape($version))\s*\n(.*?)(?=^## |\z)")
+          if (!$section.Success) { throw "CHANGELOG.md has no section for $version." }
+          $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
+          [IO.File]::WriteAllText($notes, $section.Groups[1].Value.Trim() + "`n")
+          $assets = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'assets') -File | ForEach-Object FullName)
+          if ($assets.Count -ne 8) { throw "Expected 8 release files, found $($assets.Count)." }
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG @assets --clobber
+          } else {
+            gh release create $env:TAG @assets --title "HOLO Archiver $version" --notes-file $notes --verify-tag
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed.' }

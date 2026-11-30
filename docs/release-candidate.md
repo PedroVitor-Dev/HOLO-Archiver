@@ -18,6 +18,10 @@ $holo = ./release/candidate.ps1 -Action Verify -Platform windows -Output target/
 
 A CLI roda com o executável extraído. Para o Studio, extraia o ZIP e siga o [manual](studio.md). O modelo semântico padrão vem incorporado. Um índice incompatível aciona a busca textual quando a consulta semântica não pode prosseguir. Dicionários externos são opcionais na criação. Quando um arquivo depende de um dicionário, preserve seu pacote `.hdict`.
 
+## Publicar uma versão
+
+Uma tag `v*` dispara o workflow `release.yml`. Ele confere que a tag corresponde à versão do `Cargo.toml`, compila e verifica a CLI de Windows, Linux e macOS, gera o instalador offline do Studio e cria a Release no GitHub com os pacotes, os arquivos `.sha256` e a seção da versão no histórico como notas. Para uma tag que já existe, execute o workflow manualmente pela aba Actions e informe a tag. Uma Release existente recebe os pacotes novos no lugar dos anteriores.
+
 ## Critérios de bloqueio
 
 Perda silenciosa, escrita fora do destino, incompatibilidade de leitura ou falha de recuperação em um cenário anunciado bloqueiam a candidata. A promoção também exige que os próprios pacotes passem em seus runners nativos. Verifique o [contrato de leitura](release-format.md) e os [limites medidos](stage-8-quality.md) ao revisar mudanças.
