@@ -334,3 +334,64 @@ fn cli_structured_profile_uses_columnar_codec_and_preserves_fallback() -> io::Re
     assert_eq!(fs::read(root.join("healed-structured.holo"))?, clean);
     Ok(())
 }
+
+#[test]
+fn cli_reports_phase_timers_only_when_profiling() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    fs::create_dir(temp.path().join("input"))?;
+    fs::write(temp.path().join("input/notes.txt"), b"profiled notes")?;
+    let run = |args: &[&str], profile: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_holo"));
+        command.args(args).current_dir(temp.path());
+        if profile {
+            command.env("HOLO_PROFILE", "1");
+        } else {
+            command.env_remove("HOLO_PROFILE");
+        }
+        let result = command.output().unwrap();
+        assert!(result.status.success(), "{args:?}");
+        String::from_utf8(result.stderr).unwrap()
+    };
+    assert_eq!(run(&["pack", "input", "quiet.holo"], false), "");
+    let phases = |stderr: String| -> Vec<String> {
+        stderr
+            .lines()
+            .map(|line| {
+                let fields: Vec<_> = line.split('\t').collect();
+                assert_eq!(fields.len(), 4, "{line}");
+                assert_eq!(fields[0], "profile");
+                assert!(fields[2].parse::<u64>().unwrap() > 0);
+                fields[3].parse::<u64>().unwrap();
+                fields[1].to_owned()
+            })
+            .collect()
+    };
+    let packed = phases(run(&["pack", "input", "profiled.holo"], true));
+    for phase in [
+        "scan",
+        "source-read",
+        "encode",
+        "protect",
+        "manifest",
+        "total",
+    ] {
+        assert!(packed.iter().any(|name| name == phase), "{packed:?}");
+    }
+    let restored = phases(run(&["unpack-dir", "profiled.holo", "restored"], true));
+    for phase in [
+        "open",
+        "archive-read",
+        "decode",
+        "output-write",
+        "sync",
+        "total",
+    ] {
+        assert!(restored.iter().any(|name| name == phase), "{restored:?}");
+    }
+    assert_eq!(restored.last().map(String::as_str), Some("total"));
+    assert_eq!(
+        fs::read(temp.path().join("restored/notes.txt"))?,
+        b"profiled notes"
+    );
+    Ok(())
+}

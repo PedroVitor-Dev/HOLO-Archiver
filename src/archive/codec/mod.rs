@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::{invalid, protected_len};
-use arithmetic::BytePredictor;
+use arithmetic::{BytePredictor, Estimator};
 use dictionary::load_required;
 use route::classify;
 pub(super) use route::packed_signature;
@@ -87,6 +87,7 @@ pub struct RoutingStats {
 pub(super) struct BlockEncoder<'a> {
     zstd: zstd::bulk::Compressor<'static>,
     dictionary: Option<(&'a Dictionary, zstd::bulk::Compressor<'static>)>,
+    estimator: Estimator,
     pub stats: RoutingStats,
     pub structured: bool,
 }
@@ -102,6 +103,7 @@ impl<'a> BlockEncoder<'a> {
         Ok(Self {
             zstd: zstd::bulk::Compressor::new(level)?,
             dictionary,
+            estimator: Estimator::new(),
             stats: RoutingStats::default(),
             structured: false,
         })
@@ -182,14 +184,18 @@ impl<'a> BlockEncoder<'a> {
             && data.len() >= 1024
             && protected_len(selected.1.len()) > protected_len(1)
         {
+            // The estimate is a lower bound, so skipping on it never changes the choice.
             let probe_wins = if data.len() <= 4096 {
                 true
             } else {
                 let probe = &data[..4096];
                 let baseline = self.zstd.compress(probe)?;
-                arithmetic::encode(probe, BytePredictor::new(), baseline.len()).is_some()
+                self.estimator
+                    .minimum_size(probe)
+                    .is_none_or(|size| size < baseline.len())
+                    && arithmetic::encode(probe, BytePredictor::new(), baseline.len()).is_some()
             };
-            if probe_wins {
+            if probe_wins && !self.arithmetic_cannot_save(data, selected.1.len()) {
                 self.stats.arithmetic_trials += 1;
                 if let Some(candidate) =
                     arithmetic::encode(data, BytePredictor::new(), selected.1.len())
@@ -211,6 +217,15 @@ impl<'a> BlockEncoder<'a> {
             }
         }
         Ok(selected)
+    }
+}
+
+impl BlockEncoder<'_> {
+    /// Whether even the smallest possible arithmetic payload would fail `savings`.
+    fn arithmetic_cannot_save(&mut self, data: &[u8], current: usize) -> bool {
+        self.estimator
+            .minimum_size(data)
+            .is_some_and(|size| size >= current || protected_len(size) >= protected_len(current))
     }
 }
 

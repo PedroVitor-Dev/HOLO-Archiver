@@ -144,6 +144,67 @@ fn salvage_keeps_complete_entries_from_an_unrecoverable_shared_group() -> io::Re
 }
 
 #[test]
+fn sequential_extraction_reads_each_group_once_and_previews_stay_exact() -> io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let input = tmp.path().join("input");
+    let samples = sources(&input)?;
+    let original = tmp.path().join("original.holo");
+    pack_path(&input, &original)?;
+    let mut archive = Archive::open(Trace {
+        bytes: Cursor::new(fs::read(original)?),
+        reads: Vec::new(),
+    })?;
+    let groups = archive.shared.as_ref().unwrap().groups.len();
+    let chunks = archive.manifest.chunks.len();
+    assert!(chunks > 2 * groups);
+
+    archive.source.reads.clear();
+    let restored = tmp.path().join("restored");
+    archive.extract_directory(&restored)?;
+    for (name, bytes) in &samples {
+        assert_eq!(fs::read(restored.join(name))?, *bytes);
+    }
+    // The first chunk is read exactly, then each group needs one request for the rest.
+    let reads = archive.source.reads.len();
+    assert!(
+        reads <= groups + 1,
+        "{reads} reads, {groups} groups, {chunks} chunks"
+    );
+
+    let first = archive.manifest.entries[0]
+        .file
+        .as_ref()
+        .unwrap()
+        .chunks
+        .clone();
+    let boundary = archive.manifest.chunks[first[0]].size;
+    archive.source.reads.clear();
+    let mut preview = [0; 32];
+    assert_eq!(
+        archive.read_range(samples[0].0, (boundary - 8) as u64, &mut preview)?,
+        preview.len()
+    );
+    assert_eq!(preview, samples[0].1[boundary - 8..boundary + 24]);
+    let read: u64 = archive
+        .source
+        .reads
+        .iter()
+        .map(|range| range.end - range.start)
+        .sum();
+    // Both touched chunks are verified whole, but nothing beyond their capsules is fetched.
+    let stored: usize = first[..2]
+        .iter()
+        .map(|&id| archive.manifest.chunks[id].stored)
+        .sum();
+    let limit = ((stored / SYMBOL + 4) * CAPSULE) as u64;
+    assert!(
+        read <= limit,
+        "preview read {read} of at most {limit} bytes"
+    );
+    Ok(())
+}
+
+#[test]
 #[ignore = "compare real archives and equal absolute capsule losses across multiple groups"]
 fn measure_v05_multigroup() -> io::Result<()> {
     let tmp = tempfile::tempdir()?;

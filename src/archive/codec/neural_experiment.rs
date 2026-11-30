@@ -607,6 +607,10 @@ mod corpus;
 
 mod corpus_benchmark;
 
+mod cli_benchmark;
+
+mod format_prototype;
+
 mod contextual;
 
 mod exchange;

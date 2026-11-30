@@ -1,5 +1,6 @@
 mod codec;
 mod manifest;
+mod output;
 mod protection;
 mod recovery;
 mod search;
@@ -12,9 +13,10 @@ use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use codec::BlockDecoder;
-use manifest::{ArchivedFile, Chunk, MAX_MANIFEST, Manifest};
+use manifest::{ArchivedFile, Chunk, Entry, MAX_MANIFEST, Manifest};
 use protection::{DRIFT, Outcome, chunk_positions, contiguous, recover};
 
+use crate::profile::{self, Phase};
 use crate::{MAX_INPUT, protected_len};
 
 pub use codec::{Dictionary, Domain, RoutingStats};
@@ -68,6 +70,7 @@ impl<R: Read + Seek> Archive<R> {
     }
 
     pub fn open_with_dictionary_dir(mut source: R, directory: Option<&Path>) -> io::Result<Self> {
+        let _open = profile::scope(Phase::Open);
         let end = source.seek(SeekFrom::End(0))?;
         let footer_guess = end
             .checked_sub(protected_len(FOOTER_SIZE) as u64)
@@ -248,19 +251,8 @@ impl<R: Read + Seek> Archive<R> {
     /// Extract into a new directory, preserving the entry name for single-file archives.
     pub fn extract_directory(&mut self, destination: &Path) -> io::Result<()> {
         let (manifest, mut reader) = self.parts();
-
         let staging = stage_directory(destination)?;
-        for entry in &manifest.entries {
-            let path = staging.path().join(&entry.path);
-            match &entry.file {
-                Some(file) => {
-                    let mut output = File::create_new(path)?;
-                    reader.decode(file, &mut output)?;
-                    output.sync_all()?;
-                }
-                None => fs::create_dir(path)?,
-            }
-        }
+        restore_tree(&mut reader, staging.path(), &manifest.entries, |_| true)?;
         publish_directory(staging, destination)
     }
 
@@ -287,6 +279,8 @@ impl<R: Read + Seek> Archive<R> {
         mut cancelled: impl FnMut() -> bool,
     ) -> io::Result<usize> {
         let (manifest, mut reader) = self.parts();
+        // Previews stay within the capsules they touch.
+        reader.read_ahead = false;
         let file = find_file(manifest, name)?;
         if output.is_empty() || offset >= file.size {
             return Ok(0);
@@ -327,7 +321,9 @@ impl<R: Read + Seek> Archive<R> {
                 end: self.end,
                 interleaved: self.interleaved,
                 shared: self.shared.as_ref(),
-                cached_group: None,
+                reads: shared::Reads::default(),
+                read_ahead: true,
+                highest: None,
                 chunks: &self.manifest.chunks,
                 decoder: &mut self.decoder,
             },
@@ -344,6 +340,40 @@ fn find_file<'a>(manifest: &'a Manifest, name: &str) -> io::Result<&'a ArchivedF
         .ok_or_else(|| io::Error::new(ErrorKind::NotFound, "no file with that archive path"))
 }
 
+/// Restore directories and the selected files under `root`, flushing every file before returning.
+///
+/// Each file is verified on this thread before an output worker writes it, so a digest mismatch
+/// stops the restore before the file reaches the staging directory.
+fn restore_tree<R: Read + Seek>(
+    reader: &mut ChunkReader<'_, R>,
+    root: &Path,
+    entries: &[Entry],
+    mut include: impl FnMut(&Entry) -> bool,
+) -> io::Result<()> {
+    output::with_outputs(|outputs| {
+        for entry in entries {
+            let path = root.join(&entry.path);
+            let Some(file) = &entry.file else {
+                profile::time(Phase::OutputCreate, || fs::create_dir(&path))?;
+                continue;
+            };
+            if !include(entry) {
+                continue;
+            }
+            if file.size <= output::IN_MEMORY {
+                let mut bytes = Vec::with_capacity(file.size as usize);
+                reader.decode(file, &mut bytes)?;
+                outputs.write(path, bytes)?;
+            } else {
+                let mut output = profile::time(Phase::OutputCreate, || File::create_new(&path))?;
+                reader.decode(file, &mut output)?;
+                outputs.sync(output)?;
+            }
+        }
+        Ok(())
+    })
+}
+
 fn manifest_span(size: usize) -> u64 {
     let segments = size.div_ceil(MAX_INPUT);
     let tail = size - (segments - 1) * MAX_INPUT;
@@ -356,7 +386,9 @@ fn write_file<R: Read + Seek>(
     destination: &Path,
 ) -> io::Result<()> {
     require_new(destination)?;
-    let mut staging = tempfile::NamedTempFile::new_in(parent(destination))?;
+    let mut staging = profile::time(Phase::OutputCreate, || {
+        tempfile::NamedTempFile::new_in(parent(destination))
+    })?;
     reader.decode(file, staging.as_file_mut())?;
     publish_file(staging, destination)
 }
@@ -366,7 +398,11 @@ struct ChunkReader<'a, R> {
     end: u64,
     interleaved: bool,
     shared: Option<&'a shared::Layout>,
-    cached_group: Option<(usize, Outcome)>,
+    reads: shared::Reads,
+    /// Whether consecutive new chunks may fetch the rest of their group in one read.
+    read_ahead: bool,
+    /// The highest chunk ID read so far, to detect reads in archive order.
+    highest: Option<usize>,
     chunks: &'a [Chunk],
     decoder: &'a mut BlockDecoder,
 }
@@ -375,19 +411,24 @@ impl<R: Read + Seek> ChunkReader<'_, R> {
     fn recover(&mut self, id: usize) -> io::Result<Outcome> {
         let chunk = &self.chunks[id];
         if let Some(layout) = self.shared {
+            // Chunks are stored in first-use order, so the next new ID follows the last one read.
+            let ahead = self.read_ahead && self.highest.is_some_and(|highest| id == highest + 1);
+            self.highest = self.highest.max(Some(id));
             return shared::read_chunk(
                 self.source,
                 self.end,
                 layout,
                 id,
                 chunk,
-                &mut self.cached_group,
+                &mut self.reads,
+                ahead,
             );
         }
         let digest = chunk
             .payload_hash
             .as_deref()
             .map(|hash| blake3::Hash::from_hex(hash).expect("validated manifest digest"));
+        let _read = profile::scope(Phase::ArchiveRead);
         recover(
             self.source,
             self.end,
@@ -407,10 +448,14 @@ impl<R: Read + Seek> ChunkReader<'_, R> {
         let mut digest = blake3::Hasher::new();
         for &id in &file.chunks {
             let data = self.decoded_chunk(id)?;
-            digest.update(&data);
-            output.write_all(&data)?;
+            profile::time(Phase::ContentCheck, || digest.update(&data));
+            profile::time(Phase::OutputWrite, || output.write_all(&data))?;
         }
-        if digest.finalize().to_hex().as_str() != file.hash {
+        if profile::time(Phase::ContentCheck, || digest.finalize())
+            .to_hex()
+            .as_str()
+            != file.hash
+        {
             return Err(invalid("decoded file does not match its manifest digest"));
         }
         Ok(())
@@ -422,7 +467,10 @@ fn decode_chunk(
     payload: Vec<u8>,
     decoder: &mut BlockDecoder,
 ) -> io::Result<Vec<u8>> {
-    let data = decoder.decode(chunk.codec.coding()?, payload, chunk.size)?;
+    let data = profile::time(Phase::Decode, || {
+        decoder.decode(chunk.codec.coding()?, payload, chunk.size)
+    })?;
+    let _check = profile::scope(Phase::ContentCheck);
     if data.len() != chunk.size || blake3::hash(&data).to_hex().as_str() != chunk.hash {
         return Err(invalid("decoded chunk does not match its manifest digest"));
     }
@@ -431,6 +479,7 @@ fn decode_chunk(
 
 fn stage_directory(destination: &Path) -> io::Result<tempfile::TempDir> {
     require_new(destination)?;
+    let _create = profile::scope(Phase::OutputCreate);
     let mut builder = tempfile::Builder::new();
     #[cfg(unix)]
     {
@@ -442,7 +491,9 @@ fn stage_directory(destination: &Path) -> io::Result<tempfile::TempDir> {
 }
 
 fn publish_directory(mut staging: tempfile::TempDir, destination: &Path) -> io::Result<()> {
-    renamore::rename_exclusive(staging.path(), destination)?;
+    profile::time(Phase::Publish, || {
+        renamore::rename_exclusive(staging.path(), destination)
+    })?;
     staging.disable_cleanup(true);
     Ok(())
 }
@@ -455,9 +506,11 @@ pub fn write_recovered_bytes(destination: &Path, bytes: &[u8]) -> io::Result<()>
 }
 
 fn publish_file(staging: tempfile::NamedTempFile, destination: &Path) -> io::Result<()> {
-    staging.as_file().sync_all()?;
+    profile::time(Phase::Sync, || staging.as_file().sync_all())?;
     let mut path = staging.into_temp_path();
-    renamore::rename_exclusive(&path, destination)?;
+    profile::time(Phase::Publish, || {
+        renamore::rename_exclusive(&path, destination)
+    })?;
     path.disable_cleanup(true);
     Ok(())
 }

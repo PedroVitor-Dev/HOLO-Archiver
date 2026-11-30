@@ -17,7 +17,7 @@ flowchart LR
 2. O BLAKE3 identifica blocos repetidos. Blocos únicos passam por uma sondagem de conteúdo. O roteador pode escolher armazenamento direto, Zstd, Zstd com dicionário ou o preditor estatístico com codificação aritmética. A comparação inclui o custo do quadro protegido.
 3. O manifesto liga cada caminho à sequência de blocos e registra os hashes dos arquivos. O rodapé localiza o manifesto e guarda seu hash. Cada bloco tem um hash dos dados restaurados e outro do payload armazenado.
 4. O RaptorQ protege cada grupo de cápsulas. Cada cápsula tem checksum próprio. Na v0.5, payloads de vários blocos dividem o mesmo grupo de proteção de até 256 KiB. As v0.3 e v0.4 mantêm o layout entrelaçado anterior.
-5. O leitor abre os metadados e localiza os blocos necessários. Quando há falhas de alinhamento, procura cápsulas válidas numa janela limitada. A restauração verifica os hashes antes de publicar o destino.
+5. O leitor abre os metadados e localiza os blocos necessários. Quando há falhas de alinhamento, procura cápsulas válidas numa janela limitada. A restauração verifica os hashes antes de publicar o destino. Na extração de pastas, threads auxiliares criam, gravam e sincronizam os arquivos já verificados, e a pasta só é publicada depois que todos chegam ao disco.
 
 ## Compactação, recuperação e privacidade
 
@@ -35,6 +35,8 @@ Os hashes verificam a integridade entre regiões do formato. O conteúdo do arqu
 | [Codecs e roteador](../src/archive/codec/mod.rs) | Seleção por bloco, IDs, preditor e resolução de dicionários. |
 | [Manifesto](../src/archive/manifest.rs) | Esquema, ordem canônica, limites e validação de caminhos. |
 | [Leitura e extração](../src/archive/mod.rs) | Leitura seletiva, verificação dos conteúdos e publicação da saída. |
+| [Gravação das saídas](../src/archive/output.rs) | Threads que criam, gravam e sincronizam os arquivos restaurados, com fila limitada. |
+| [Tempos por fase](../src/profile.rs) | Medição opcional das fases do motor com `HOLO_PROFILE`. |
 | [Proteção](../src/archive/protection.rs) | Posicionamento, entrelaçamento legado e busca por cápsulas válidas. |
 | [Proteção compartilhada](../src/archive/shared.rs) | Mapeamento de grupos e leitura direta na v0.5. |
 | [Diagnóstico e recuperação](../src/archive/recovery.rs) | Verificação, reparo e resgate de entradas. |

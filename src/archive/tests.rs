@@ -387,6 +387,32 @@ fn refuses_symbolic_links_in_the_source_tree() -> io::Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
+#[test]
+fn refuses_directory_junctions_in_the_source_tree() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().join("input");
+    let target = temp.path().join("target");
+    fs::create_dir_all(target.join("inside"))?;
+    fs::create_dir(&root)?;
+    fs::write(root.join("kept.txt"), b"kept")?;
+    // Junctions need no special privilege, unlike symbolic links.
+    let created = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(root.join("link"))
+        .arg(&target)
+        .output()?;
+    assert!(created.status.success(), "{created:?}");
+    let output = temp.path().join("archive.holo");
+    let error = pack_path(&root, &output).unwrap_err();
+    assert!(
+        error.to_string().contains("unsupported source entry"),
+        "{error}"
+    );
+    assert!(!output.exists());
+    Ok(())
+}
+
 #[test]
 #[ignore = "synthetic measurement for the format 0.2 specification"]
 fn measure_chunk_profiles() {
