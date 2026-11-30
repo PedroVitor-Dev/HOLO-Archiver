@@ -14,8 +14,8 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | Comando | Comportamento |
 | --- | --- |
 | `holo --help` | Mostra os comandos disponíveis. |
-| `holo --version` | Mostra a versão do executável, como `holo 1.0.0`. |
-| `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured | --no-structured]` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
+| `holo --version` | Mostra a versão do executável, como `holo 1.1.0`. |
+| `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured | --no-structured] [--protection normal | high | none] [--format 0.7 | 0.5]` | Empacota um arquivo ou o conteúdo de uma pasta no formato 0.7, com a proteção normal por padrão. A saída de uma pasta deve ficar fora da árvore de origem. |
 | `holo list ARQUIVO.holo [--long]` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. Com `--long`, acrescenta o resumo do contêiner, os bytes comprimidos e o BLAKE3 de cada arquivo. |
 | `holo preview ARQUIVO.holo ENTRADA OFFSET TAMANHO` | Mostra uma prévia de texto a partir do deslocamento em bytes. O resultado termina no fim da entrada ou no limite solicitado, de até 65.536 bytes. |
 | `holo search ARQUIVO.holo CONSULTA [--semantic]` | Busca texto exato ou ordena trechos por conceitos em um índice local. |
@@ -139,12 +139,24 @@ Remove-Item Env:HOLO_PROFILE
 
 Na extração de pastas, as threads de saída executam `output-create`, `output-write` e `sync` em paralelo. A soma dessas fases pode passar do `total`. O `output-wait` mostra quanto essa gravação atrasou a thread principal. Sem a variável, a CLI não escreve essas linhas e cada ponto medido custa uma leitura atômica. A [bancada contra o RAR](desempenho-contra-rar.md) usa esses tempos para atribuir o custo de cada fase.
 
+## Proteção e formato
+
+| Opção | Efeito |
+| --- | --- |
+| `--protection normal` | Padrão. Cerca de 10% a mais para reparar danos. |
+| `--protection high` | Cerca de 33% a mais, como na 1.0. Repara danos maiores. |
+| `--protection none` | Menor tamanho. `verify` detecta danos, mas eles não são reparáveis. |
+| `--format 0.5` | Grava o formato da 1.0, legível por todas as versões 1.x, com a proteção fixa de cerca de 33%. Não aceita `--protection`. |
+
+Dados já comprimidos, como vídeo, fotos e pacotes ZIP, quase não diminuem: o `.holo` fica com o tamanho original mais a proteção. O `list --long` mostra a proteção de cada arquivo. [Formato 0.7](format-v0.7.md)
+
 ## Compatibilidade e limites
 
 | Formato | Escrita por `pack` | Leitura |
 | --- | --- | --- |
-| v0.6 | Via `holo index` | Todos os comandos de leitura e recuperação. |
-| v0.5 | Sim | Todos os comandos de leitura e recuperação. |
+| v0.7 | Sim, o padrão. `index` de um 0.7 grava 0.7. | Todos os comandos de leitura e recuperação, a partir da 1.1. |
+| v0.6 | Via `holo index` de um 0.5 | Todos os comandos de leitura e recuperação. |
+| v0.5 | Com `--format 0.5` | Todos os comandos de leitura e recuperação. |
 | v0.4 | — | Todos os comandos de leitura e recuperação. |
 | v0.3 | — | Todos os comandos de leitura e recuperação. |
 | v0.2 | — | Todos os comandos de leitura e recuperação. O reparo mantém o formato de origem. |

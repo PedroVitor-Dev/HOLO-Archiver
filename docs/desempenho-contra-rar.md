@@ -379,6 +379,21 @@ Com ceil(K/4) + 4 reparos, o dano sorteado tolerado desceu de 25,5% para 20,5%, 
 
 As direções medidas aqui estão na [ADR-007](decisions.md#adr-007--regiões-separadas-e-delta-limitado-no-próximo-contêiner).
 
+## Entrega 4 · Contêiner 0.7 na CLI
+
+A 1.1.0 leva o contêiner da [ADR-007](decisions.md#adr-007--regiões-separadas-e-delta-limitado-no-próximo-contêiner) para o `pack`, com grupos de até 2 MiB equilibrados, delta pelas bordas e proteção escolhível. O padrão é a proteção normal, ceil(K/10) + 2 símbolos de reparo por grupo, perto do orçamento do registro de recuperação de 10% do RAR. A tabela repete o protocolo da [linha de base](#tamanho-final) com uma rodada, cache quente e o RAR 7.23. [Formato 0.7](format-v0.7.md)
+
+| Família | HOLO 0.5 | HOLO 0.7 normal | RAR m3 | RAR m5 sólido rr10 | 0.7 / RAR m5 rr10 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Misto | 582.964 B | 417.897 B | 312.598 B | 364.842 B | 1,15× |
+| Arquivos pequenos | 4.136.914 B | 2.560.899 B | 2.082.205 B | 1.410.432 B | 1,82× |
+| Versões | 2.583.094 B | 308.332 B | 1.819.959 B | 75.914 B | 4,06× |
+| Registros | 2.849.778 B | 2.086.423 B | 1.872.200 B | 1.987.790 B | 1,05× |
+| Mídia | 15.174.546 B | 11.569.054 B | 10.291.214 B | 11.375.162 B | 1,02× |
+| Alta entropia | 49.454.460 B | 37.705.192 B | 33.554.598 B | 37.079.560 B | 1,02× |
+
+O 0.7 ficou de 24% a 88% menor que o 0.5 nas seis famílias. O HOLO continua maior que o RAR sólido com recuperação em todas elas. Em mídia e alta entropia, a diferença caiu para 1,7%; nos registros, para 5%. Nas versões, o delta deixou o arquivo 5,9 vezes menor que o do RAR padrão, mas o RAR sólido ainda codifica as 30 revisões num fluxo só e fica 4 vezes menor. Os dois arquivadores protegem com orçamentos parecidos, mas a capacidade de recuperação não foi comparada nesta rodada. O pack do HOLO ficou mais rápido que o do RAR m5 sólido em todas as famílias e que o do RAR m3 em cinco delas, exceto nos registros. Com uma rodada, os tempos servem só como indicação.
+
 ## Próximos passos
 
 | Frente | Evidência | Direção |

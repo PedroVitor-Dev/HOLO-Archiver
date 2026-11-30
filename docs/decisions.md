@@ -10,8 +10,9 @@ O roadmap registra o que queremos entregar. Esta página explica as decisões qu
 | ADR-004 | Medir compactação pelo tamanho final e preservar lossless por padrão | Aceita como diretriz | [Roadmap](roadmap.md#metas-de-produto-e-comparação) |
 | ADR-005 | Preditor aritmético e dicionário externo opt-in na v0.4 | Aceita para o formato experimental | [Avaliação do modelo](model-evaluation.md) |
 | ADR-006 | Gravar as saídas da extração de pastas em threads auxiliares | Aceita | [Desempenho contra o RAR](desempenho-contra-rar.md#entrega-2--extração-de-pastas-com-gravação-paralela) |
-| ADR-007 | Regiões separadas, metadados em duas cópias, grupos de até 2 MiB e delta limitado no próximo contêiner | Aceita como direção do próximo contêiner experimental | [Entrega 3](desempenho-contra-rar.md#entrega-3--protótipo-de-formato-em-bancada) |
+| ADR-007 | Regiões separadas, metadados em duas cópias, grupos de até 2 MiB e delta limitado no próximo contêiner | Implementada no formato 0.7, na 1.1.0 | [Formato 0.7](format-v0.7.md) |
 | ADR-008 | Formato estável da 1.0: contêiner 0.5 com índice opcional 0.6 | Aceita | [Contrato de compatibilidade](release-format.md) |
+| ADR-009 | Proteção normal, cerca de 10%, como padrão do 0.7 | Aceita | [Entrega 4](desempenho-contra-rar.md#entrega-4--contêiner-07-na-cli) |
 
 ## ADR-001 · Núcleo Rust e execução offline
 
@@ -44,6 +45,10 @@ Na v0.5, cada símbolo de 1.024 B leva 78 B de cabeçalho e checksum, o manifest
 ## ADR-008 · Formato estável da 1.0
 
 A 1.0.0 congela o contêiner 0.5 gravado pelo `pack` e a cópia 0.6 com índice semântico gravada pelo `index`. A série 1.x lê, verifica, repara e resgata esses arquivos como estão especificados. Esperar o contêiner da ADR-007 atrasaria a CLI e o Studio por um formato que ainda não tem especificação, escritor em fluxo nem leitura das versões anteriores. Lançar sem congelar deixaria os arquivos da 1.0 sem garantia de leitura. O contêiner da ADR-007 entra depois com uma versão própria no rodapé, lida ao lado das anteriores. O preço é manter na série 1.x os limites da v0.5. Na [linha de base](desempenho-contra-rar.md#tamanho-final), o arquivo ficou de 1,33× a 34,03× o tamanho do RAR m5 sólido com 10% de recuperação. Perder o manifesto ou o rodapé inutiliza o arquivo, e o formato não guarda datas de modificação por entrada. Revise quando o contêiner da ADR-007 tiver especificação, escritor em fluxo e leitura das versões anteriores. [Contrato de compatibilidade](release-format.md)
+
+## ADR-009 · Proteção normal como padrão do 0.7
+
+Na 1.0, todo arquivo recebia ceil(K/3) + 4 símbolos de reparo por grupo, e vídeos, fotos e outros dados já comprimidos cresciam cerca de 47%. O 0.7 deixa o nível ser escolhido: nenhum, normal com ceil(K/10) + 2 ou alto com ceil(K/3) + 4. O padrão passou a ser o normal, perto do orçamento do registro de recuperação de 10% do RAR. Com ele, dados incompressíveis crescem cerca de 12% e um dano concentrado menor que um décimo de cada grupo continua reparável. A alternativa de manter o nível alto como padrão preservaria a resistência da 1.0, mas manteria a mídia bem acima do RAR. A de não proteger por padrão chegaria ao menor tamanho, mas tiraria do HOLO o reparo, que é a razão de existir do formato. Quem precisa da resistência anterior escolhe `--protection high`, ou a opção Alta no Studio. Revise depois de comparar a recuperação do HOLO e do RAR com o mesmo orçamento de reparo.
 
 ## Como registrar uma revisão
 

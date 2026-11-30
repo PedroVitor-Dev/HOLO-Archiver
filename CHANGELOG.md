@@ -2,6 +2,14 @@
 
 A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêineres 0.5 e 0.6 como estão especificados. As versões anteriores são marcos experimentais registrados no repositório. [Contrato de compatibilidade](docs/release-format.md)
 
+## 1.1.0
+
+- Formato 0.7 por padrão no `pack`: dados, paridade e metadados em regiões separadas, grupos de até 2 MiB e metadados em duas cópias que abrem o arquivo sozinhas. [Formato 0.7](docs/format-v0.7.md)
+- Proteção escolhível com `--protection normal | high | none`. O padrão normal acrescenta cerca de 12% a dados incompressíveis, contra 47% na 1.0; `high` repete a resistência da 1.0. [ADR-009](docs/decisions.md#adr-009--proteção-normal-como-padrão-do-07)
+- Blocos parecidos viram delta de um bloco anterior. Na bancada contra o RAR, os arquivos ficaram de 24% a 88% menores que na 1.0, e as versões, 5,9 vezes menores que no RAR padrão. [Medições](docs/desempenho-contra-rar.md#entrega-4--contêiner-07-na-cli)
+- `--format 0.5` grava o formato da 1.0 para quem ainda usa essa versão. A 1.0 não abre arquivos 0.7.
+- Studio: escolha da proteção e do formato 0.5 ao compactar, aviso para conteúdo já comprimido, prévia de fotos, vídeo e áudio, e aviso em vez de bytes para outros binários.
+
 ## 1.0.1
 
 - Instalador gráfico `HOLO-Studio-Setup.exe`, no visual do Studio: instala por usuário, sem administrador, com as opções de associação e de comandos do Explorador, e desinstala pela lista de aplicativos do Windows. Aceita `--quiet` para automações. [Instalar](docs/studio.md#instalar)

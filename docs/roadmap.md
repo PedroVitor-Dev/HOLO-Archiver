@@ -157,6 +157,8 @@ A primeira entrega adicionou leitura por deslocamento com um buffer definido pel
 
 ## Pós-1.0
 
+**Contêiner 0.7 entregue na 1.1.0.** Regiões separadas, proteção escolhível e delta saíram da bancada para o `pack`. [Formato 0.7](format-v0.7.md) · [Medições](desempenho-contra-rar.md#entrega-4--contêiner-07-na-cli)
+
 - **Mídia perceptual.** Adotar somente com opt-in e identificação explícita por entrada; definir métricas de qualidade e interoperabilidade dos modelos. Um modo com resíduo exige teste de restauração integral.
 - **Montagem no sistema operacional.** Exploração interna está no escopo 1.0. Montagem como unidade depende de integração, permissões e validação por plataforma.
 - **P2P e catálogo comunitário online.** Tratar como componentes opcionais. Definir transporte, descoberta, confiança e verificação por identidade antes da implementação. Cápsulas identificáveis fornecem os dados do protocolo de armazenamento.

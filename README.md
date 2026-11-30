@@ -7,7 +7,7 @@
 
 Arquivador local e offline para empacotar, explorar e recuperar arquivos `.holo`. O projeto quer combinar compactação lossless competitiva com o WinRAR, visualização sob demanda e integração com o sistema operacional.
 
-A versão **1.0.0** inclui compactação, prévia sob demanda, busca textual, busca semântica offline com índice opcional, extração seletiva, verificação, reparo e resgate. Usa FastCDC, BLAKE3, grupos RaptorQ de até 256 KiB, Zstd e um codec aritmético com preditor estatístico. Aceita dicionários Zstd locais em formato .hdict. O [HOLO Studio para Windows](docs/studio.md) abre um `.holo` como uma pasta, com barra de ferramentas, lista em colunas, árvore, prévia, busca e temas claro e escuro. Também compacta, extrai, verifica, repara e resgata arquivos. No Explorador de Arquivos, oferece **Compactar com HOLO**, **Extrair aqui** e **Extrair para nova pasta**. O instalador `HOLO-Studio-Setup.exe` instala por usuário, sem pedir permissão de administrador. O formato gravado, o contêiner 0.5 com índice opcional 0.6, é estável: a série 1.x lê e recupera esses arquivos. [Contrato de compatibilidade](docs/release-format.md) · [Roadmap](docs/roadmap.md)
+A versão **1.1.0** inclui compactação, prévia sob demanda, busca textual, busca semântica offline com índice opcional, extração seletiva, verificação, reparo e resgate. Usa FastCDC, BLAKE3, grupos RaptorQ de até 2 MiB com proteção escolhível, delta entre blocos parecidos, Zstd e um codec aritmético com preditor estatístico. Aceita dicionários Zstd locais em formato .hdict. O [HOLO Studio para Windows](docs/studio.md) abre um `.holo` como uma pasta, com barra de ferramentas, lista em colunas, árvore, prévia, busca e temas claro e escuro. Também compacta, extrai, verifica, repara e resgata arquivos. No Explorador de Arquivos, oferece **Compactar com HOLO**, **Extrair aqui** e **Extrair para nova pasta**. O instalador `HOLO-Studio-Setup.exe` instala por usuário, sem pedir permissão de administrador. O `pack` grava o formato 0.7 com proteção normal, de cerca de 10%; `--format 0.5` grava o formato da 1.0. A série 1.x lê e recupera os arquivos 0.5 e 0.6, e a 1.1 também os 0.7. [Contrato de compatibilidade](docs/release-format.md) · [Roadmap](docs/roadmap.md)
 
 ![HOLO Studio no tema claro, com a lista de arquivos e a prévia de um documento](docs/images/studio-claro.png)
 
@@ -36,6 +36,7 @@ A recuperação depende dos símbolos válidos disponíveis em cada grupo. A v0.
 | [HOLO Studio](docs/studio.md) | Janela, temas, atalhos, comandos do Explorador, instalação e testes. |
 | [Arquitetura](docs/architecture.md) | Como o formato funciona, estrutura do código e custo da proteção. |
 | [Compactação estruturada](docs/structured-compression.md) | Opção de pack, codec colunar e comparativos com Zstd. [Esquemas irregulares e modo sólido](docs/schema-drift-and-solid.md) |
+| [Especificação v0.7](docs/format-v0.7.md) | Regiões separadas, proteção escolhível, delta e recuperação. |
 | [Especificação v0.6](docs/format-v0.6.md) | Índice opcional, modelo local e validação de relevância. |
 | [Especificação v0.5](docs/format-v0.5.md) | Grupos compartilhados, leitura seletiva e reparo. |
 | [Especificação v0.4](docs/format-v0.4.md) | Codecs, roteamento e formato .hdict. |
