@@ -6,7 +6,7 @@ Na matriz, cada runner baixa o próprio pacote, valida o SHA-256 e o commit, ext
 
 ## Compilar e verificar localmente
 
-Com PowerShell 7 e Rust, use a plataforma nativa e um diretório novo para a saída:
+Com PowerShell 7 e Rust, use a plataforma nativa e um diretório novo para a saída. No Windows, o Windows PowerShell 5.1 também serve:
 
 ```powershell
 cargo build --release --locked --bin holo

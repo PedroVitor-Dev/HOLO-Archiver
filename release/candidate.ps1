@@ -16,8 +16,10 @@ $checksum = "$bundle.sha256"
 $commit = & git -C $root rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot identify candidate commit.' }
 
+# Windows PowerShell 5.1 only runs on Windows and has no $IsWindows variable.
+$native = if ($PSVersionTable.PSEdition -eq 'Desktop') { $true } else { $IsWindows }
 if ($Action -eq 'Package') {
-    if ($windows -ne $IsWindows) { throw 'Package using the native runner.' }
+    if ($windows -ne $native) { throw 'Package using the native runner.' }
     New-Item -ItemType Directory -Path $Output -Force | Out-Null
     $package = Join-Path $Output $stem
     New-Item -ItemType Directory -Path $package | Out-Null
