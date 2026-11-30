@@ -14,7 +14,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | Comando | Comportamento |
 | --- | --- |
 | `holo --help` | Mostra os comandos disponíveis. |
-| `holo --version` | Mostra a versão do executável, como `holo 0.6.0`. |
+| `holo --version` | Mostra a versão do executável, como `holo 1.0.0`. |
 | `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured | --no-structured]` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
 | `holo list ARQUIVO.holo [--long]` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. Com `--long`, acrescenta o resumo do contêiner, os bytes comprimidos e o BLAKE3 de cada arquivo. |
 | `holo preview ARQUIVO.holo ENTRADA OFFSET TAMANHO` | Mostra uma prévia de texto a partir do deslocamento em bytes. O resultado termina no fim da entrada ou no limite solicitado, de até 65.536 bytes. |

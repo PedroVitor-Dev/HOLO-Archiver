@@ -136,6 +136,8 @@ A primeira entrega adicionou leitura por deslocamento com um buffer definido pel
 
 ## 9. Candidata à versão estável
 
+**Formato congelado na 1.0.0.** O contêiner 0.5 e o índice opcional 0.6 formam o formato estável, e o contêiner da ADR-007 virá como versão nova. [Contrato](release-format.md) · [ADR-008](decisions.md#adr-008--formato-estável-da-10)
+
 **Candidata preparada.** O contrato de leitura, as amostras e os critérios de bloqueio estão registrados. A matriz verifica os próprios pacotes com SHA-256 e commit de origem. A homologação aguarda a execução nativa desses workflows. [Contrato e amostras](release-format.md) · [Pacotes e critérios](release-candidate.md)
 
 - Congelar a especificação pública de cápsulas, manifesto, IDs, perfis, .hdict, codecs e limites. Publicar regras para leitura de versões anteriores, rejeição de recursos obrigatórios desconhecidos e migração dos experimentos.

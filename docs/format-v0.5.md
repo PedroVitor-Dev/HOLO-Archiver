@@ -1,4 +1,6 @@
-# Formato experimental HOLO 0.5
+# Formato HOLO 0.5
+
+Desde a 1.0.0, a v0.5 é o formato estável gravado pelo `pack`. [Contrato de compatibilidade](release-format.md)
 
 A v0.5 usa grupos RaptorQ compartilhados de até 256 KiB de payload como layout padrão. Os codecs, os limites dos blocos de conteúdo e as dependências .hdict permanecem definidos pela [v0.4](format-v0.4.md). O marcador externo e o marcador interno do rodapé são ASCII HOLO seguido de 00 05. O rodapé e os quadros de manifesto mantêm a forma da [v0.3](format-v0.3.md).
 

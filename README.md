@@ -5,9 +5,9 @@
 
 # HOLO Archiver
 
-Arquivador local e offline em desenvolvimento para empacotar, explorar e recuperar arquivos `.holo`. O projeto quer combinar compactação lossless competitiva com o WinRAR, visualização sob demanda e integração com o sistema operacional.
+Arquivador local e offline para empacotar, explorar e recuperar arquivos `.holo`. O projeto quer combinar compactação lossless competitiva com o WinRAR, visualização sob demanda e integração com o sistema operacional.
 
-A versão experimental **0.6.0** inclui compactação, prévia sob demanda, busca textual, busca semântica offline com índice opcional, extração seletiva, verificação, reparo e resgate. Usa FastCDC, BLAKE3, grupos RaptorQ de até 256 KiB, Zstd e um codec aritmético com preditor estatístico. Aceita dicionários Zstd locais em formato .hdict. O [HOLO Studio para Windows](docs/studio.md) abre um `.holo` como uma pasta, com barra de ferramentas, lista em colunas, árvore, prévia, busca e temas claro e escuro. Também compacta, extrai, verifica, repara e resgata arquivos. No Explorador de Arquivos, oferece **Compactar com HOLO**, **Extrair aqui** e **Extrair para nova pasta**. O [roadmap](docs/roadmap.md) detalha as próximas entregas.
+A versão **1.0.0** inclui compactação, prévia sob demanda, busca textual, busca semântica offline com índice opcional, extração seletiva, verificação, reparo e resgate. Usa FastCDC, BLAKE3, grupos RaptorQ de até 256 KiB, Zstd e um codec aritmético com preditor estatístico. Aceita dicionários Zstd locais em formato .hdict. O [HOLO Studio para Windows](docs/studio.md) abre um `.holo` como uma pasta, com barra de ferramentas, lista em colunas, árvore, prévia, busca e temas claro e escuro. Também compacta, extrai, verifica, repara e resgata arquivos. No Explorador de Arquivos, oferece **Compactar com HOLO**, **Extrair aqui** e **Extrair para nova pasta**. O formato gravado, o contêiner 0.5 com índice opcional 0.6, é estável: a série 1.x lê e recupera esses arquivos. [Contrato de compatibilidade](docs/release-format.md) · [Roadmap](docs/roadmap.md)
 
 ![HOLO Studio no tema claro, com a lista de arquivos e a prévia de um documento](docs/images/studio-claro.png)
 
@@ -47,10 +47,10 @@ A recuperação depende dos símbolos válidos disponíveis em cada grupo. A v0.
 | [Qualidade e desempenho](docs/stage-8-quality.md) | Matriz, benchmarks e limites medidos. |
 | [Componentes e licenças](docs/components.md) | Inventário, hashes e proveniência. |
 | [Candidata à versão estável](docs/release-candidate.md) | Pacotes, verificação e critérios de bloqueio. |
-| [Contrato da candidata](docs/release-format.md) | Compatibilidade, migração e arquivos de referência. |
+| [Contrato de compatibilidade](docs/release-format.md) | Formato estável da 1.0, migração e arquivos de referência. |
 | [Roadmap até a 1.0.0](docs/roadmap.md) | Marcos, dependências, critérios de aceite e meta de compactação. |
 | [Registro de decisões](docs/decisions.md) | Alternativas, motivos e condições para rever decisões. |
-| [Histórico](CHANGELOG.md) | Evolução do formato e da CLI por versão experimental. |
+| [Histórico](CHANGELOG.md) | Evolução do formato, da CLI e do Studio por versão. |
 | [Contribuição](CONTRIBUTING.md) | Fluxo de trabalho, validação e registro de mudanças. |
 
 Licença [GPL-3.0-only](LICENSE).

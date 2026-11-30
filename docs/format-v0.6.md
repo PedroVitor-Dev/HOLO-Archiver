@@ -1,5 +1,7 @@
 # Formato v0.6 e busca semântica offline
 
+Desde a 1.0.0, a cópia v0.6 com índice opcional faz parte do formato estável. [Contrato de compatibilidade](release-format.md)
+
 O comando `pack` mantém a saída v0.5. `holo index ORIGEM.holo DESTINO.holo` escreve uma cópia com magic `HOLO 00 06` a partir de v0.5 ou v0.6. A origem fica intacta. Leitores anteriores à v0.6 só abrem a cópia sem índice.
 
 ## Layout e integridade
