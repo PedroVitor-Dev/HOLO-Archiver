@@ -2,7 +2,7 @@
 
 A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêineres 0.5 e 0.6 como estão especificados. As versões anteriores são marcos experimentais registrados no repositório. [Contrato de compatibilidade](docs/release-format.md)
 
-## Em desenvolvimento
+## 1.0.1
 
 - Instalador gráfico `HOLO-Studio-Setup.exe`, no visual do Studio: instala por usuário, sem administrador, com as opções de associação e de comandos do Explorador, e desinstala pela lista de aplicativos do Windows. Aceita `--quiet` para automações. [Instalar](docs/studio.md#instalar)
 - Uma tag `v*` publica a Release no GitHub com a CLI das três plataformas, o instalador e o ZIP offline do Studio.
