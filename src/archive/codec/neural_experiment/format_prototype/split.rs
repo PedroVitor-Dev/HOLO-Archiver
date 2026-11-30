@@ -46,6 +46,8 @@ pub(super) struct Geometry {
     /// A group of K source symbols gets ceil(K / divisor) + extra repair symbols.
     pub divisor: usize,
     pub extra: usize,
+    /// Whether a last group under half the limit shares the bytes of the one before evenly.
+    pub balanced: bool,
 }
 
 impl Geometry {
@@ -54,6 +56,7 @@ impl Geometry {
         group_limit: MAX_INPUT,
         divisor: 3,
         extra: 4,
+        balanced: false,
     };
 
     pub fn repairs(self, source: usize) -> usize {
@@ -134,27 +137,49 @@ fn symbol_digest(symbol: &[u8]) -> [u8; MAP] {
     hash.as_bytes()[..MAP].try_into().unwrap()
 }
 
-fn group_lengths(stored: impl IntoIterator<Item = usize>, limit: usize) -> Vec<usize> {
-    let mut lengths = Vec::new();
-    let mut current = 0;
-    for length in stored {
-        if current > 0 && current + length > limit {
-            lengths.push(current);
-            current = 0;
+/// Group lengths, sealing a group before a payload would cross the limit. When balanced, a last
+/// group under half the limit is merged with the one before and split again near the middle, at
+/// a chunk boundary: a small group gets few repair symbols, so damage that reaches it costs its
+/// files at a much lower share of the archive.
+fn group_lengths(stored: &[usize], geometry: Geometry) -> Vec<usize> {
+    let limit = geometry.group_limit;
+    // Bytes and chunks of each group.
+    let mut groups: Vec<(usize, usize)> = Vec::new();
+    for &length in stored {
+        match groups.last_mut() {
+            Some((bytes, chunks)) if *bytes + length <= limit => {
+                *bytes += length;
+                *chunks += 1;
+            }
+            _ => groups.push((length, 1)),
         }
-        current += length;
     }
-    if current > 0 {
-        lengths.push(current);
+    if geometry.balanced
+        && let &[.., (first, first_chunks), (last, last_chunks)] = groups.as_slice()
+        && last < limit / 2
+    {
+        let total = first + last;
+        let tail = &stored[stored.len() - first_chunks - last_chunks..];
+        let mut half = (0, 0);
+        for &length in tail {
+            if half.1 > 0 && half.0 + length > total / 2 {
+                break;
+            }
+            half = (half.0 + length, half.1 + 1);
+        }
+        groups.truncate(groups.len() - 2);
+        groups.extend([half, (total - half.0, tail.len() - half.1)]);
     }
-    lengths
+    groups.into_iter().map(|(bytes, _)| bytes).collect()
 }
 
 pub(super) fn write(plan: &Plan, geometry: Geometry) -> io::Result<(Vec<u8>, Regions)> {
-    let lengths = group_lengths(
-        plan.chunks.iter().map(|chunk| chunk.payload.len()),
-        geometry.group_limit,
-    );
+    let stored: Vec<_> = plan
+        .chunks
+        .iter()
+        .map(|chunk| chunk.payload.len())
+        .collect();
+    let lengths = group_lengths(&stored, geometry);
     let mut output = vec![0; HEADER_LEN];
     for chunk in &plan.chunks {
         output.extend_from_slice(&chunk.payload);
@@ -227,6 +252,7 @@ fn encode_metadata(
     for value in [geometry.group_limit, geometry.divisor, geometry.extra] {
         put(&mut output, value as u64);
     }
+    put(&mut output, u64::from(geometry.balanced));
     put(&mut output, lengths.len() as u64);
     for &length in lengths {
         put(&mut output, length as u64);
@@ -330,6 +356,7 @@ fn decode_metadata(compressed: &[u8]) -> io::Result<Metadata> {
         group_limit: bytes.size(1 << 30)?,
         divisor: bytes.size(1 << 16)?.max(1),
         extra: bytes.size(1 << 16)?,
+        balanced: bytes.size(1)? == 1,
     };
     let lengths = (0..bytes.size(1 << 24)?)
         .map(|_| bytes.size(geometry.group_limit))
@@ -402,7 +429,7 @@ fn decode_metadata(compressed: &[u8]) -> io::Result<Metadata> {
     if !bytes.0.is_empty() || !folder && entries.len() != 1 {
         return Err(invalid("unexpected bench metadata layout"));
     }
-    if group_lengths(stored.iter().copied(), geometry.group_limit) != lengths {
+    if group_lengths(&stored, geometry) != lengths {
         return Err(invalid("groups do not match the chunk table"));
     }
     Ok(Metadata {

@@ -61,7 +61,7 @@ const POOLED: Geometry = Geometry {
 
 /// Every variant the bench knows. `HOLO_BENCH_VARIANTS` picks some; `atual` always runs first,
 /// since it sets the damage budget and must match the release archive.
-const CATALOG: [Variant; 9] = [
+const CATALOG: [Variant; 14] = [
     Variant {
         name: "atual",
         container: Container::Current,
@@ -112,6 +112,48 @@ const CATALOG: [Variant; 9] = [
         name: "agrupado-k4",
         container: Container::Split(Geometry {
             divisor: 4,
+            ..POOLED
+        }),
+        delta: None,
+    },
+    Variant {
+        name: "agrupado-1m",
+        container: Container::Split(Geometry {
+            group_limit: 1 << 20,
+            ..Geometry::CURRENT
+        }),
+        delta: None,
+    },
+    Variant {
+        name: "agrupado-2m",
+        container: Container::Split(Geometry {
+            group_limit: 2 << 20,
+            ..Geometry::CURRENT
+        }),
+        delta: None,
+    },
+    Variant {
+        name: "equilibrado-1m",
+        container: Container::Split(Geometry {
+            group_limit: 1 << 20,
+            balanced: true,
+            ..Geometry::CURRENT
+        }),
+        delta: None,
+    },
+    Variant {
+        name: "equilibrado-2m",
+        container: Container::Split(Geometry {
+            group_limit: 2 << 20,
+            balanced: true,
+            ..Geometry::CURRENT
+        }),
+        delta: None,
+    },
+    Variant {
+        name: "equilibrado-4m",
+        container: Container::Split(Geometry {
+            balanced: true,
             ..POOLED
         }),
         delta: None,
