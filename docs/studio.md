@@ -1,42 +1,83 @@
 # HOLO Studio
 
-O HOLO Studio para Windows x64 compacta arquivos e pastas, navega pela árvore de entradas, mostra prévias de texto, busca conteúdo e recupera uma entrada. Use **Verificar** para diagnosticar danos e **Reparar cópia** para gravar o resultado em um novo arquivo.
+O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e pastas, navega pelo conteúdo de um `.holo` como se fosse uma pasta, mostra prévias de texto, busca no conteúdo e extrai o arquivo inteiro ou só a seleção. **Verificar**, **Reparar** e **Resgatar** cuidam de arquivos danificados. Tudo funciona sem conexão.
+
+![HOLO Studio no tema claro, com a pasta documentos aberta e a prévia de um relatório](images/studio-claro.png)
+
+## A janela
+
+- **Barra de ferramentas.** Compactar, Extrair para, Verificar, Reparar, Resgatar e Ver ficam à esquerda. Indexar e Dicionários ficam depois do divisor. O botão de lua ou sol alterna entre os temas claro e escuro.
+- **Barra de caminho.** Mostra o arquivo aberto e a pasta atual. Clique em um nível para voltar a ele. A seta sobe um nível. A caixa à direita busca texto exato ou, com **Semântica** ligada, conceitos no índice do arquivo.
+- **Lista.** Tem as colunas Nome, Tamanho, Comprimido, Tipo e Modificado. Clique em um título para ordenar. Pastas mostram o total do que contêm. **Comprimido** conta os bytes guardados antes da proteção. Um bloco repetido conta só na primeira entrada que o usa, então uma cópia aparece com 0 bytes. O formato atual não guarda datas de modificação, por isso a coluna **Modificado** mostra "—".
+- **Árvore de pastas e painel de detalhes.** Ligue e desligue os dois em **Exibir**. O painel mostra tamanho, taxa, BLAKE3 e até 16 KB de prévia do arquivo selecionado. Sem seleção, mostra o resumo do `.holo` e o resultado da última verificação.
+- **Barra de status.** Mostra mensagens, a seleção e os totais da pasta. Durante uma operação, mostra o progresso e **Cancelar**.
+
+![Busca por conceitos no tema escuro, com a prévia do resultado](images/studio-escuro.png)
+
+### Temas, escala e atalhos
+
+**Exibir > Tema** oferece "Igual ao sistema", o padrão, além de claro e escuro. No modo do sistema, o Studio acompanha a troca de tema do Windows e usa as cores de alto contraste quando elas estão ativas. No Windows 11, a barra de título acompanha o tema. **Exibir > Escala** amplia a janela inteira para 125% ou 150%. As preferências ficam em `%LOCALAPPDATA%\HOLO Studio\studio.ini`.
+
+| Atalho | Ação |
+| --- | --- |
+| Ctrl+O | Abrir um `.holo` |
+| Ctrl+N | Compactar |
+| Ctrl+E | Extrair para |
+| Ctrl+T | Verificar |
+| Ctrl+R | Reparar em uma cópia |
+| Ctrl+F | Buscar no conteúdo |
+| Enter ou clique duplo | Abrir a pasta ou ver a prévia do arquivo |
+| Backspace ou Alt+Seta para cima | Subir um nível |
+| F5 | Atualizar |
+| Esc | Cancelar a operação ou sair dos resultados da busca |
+| Ctrl+W | Fechar o arquivo |
+
+## Compactar e extrair
+
+- **Compactar.** Use o botão, Ctrl+N ou arraste um arquivo ou uma pasta para a janela. O diálogo pede a origem e o destino, sugere o nome `relatorio.holo` ao lado da origem e oferece dois perfis. O automático avalia transformações em registros, como JSONL, logs e SQL. O rápido pula essa análise. Os dois usam a proteção RaptorQ padrão. Um dicionário `.hdict` importado pode ser escolhido no mesmo diálogo. Ao terminar, o Studio abre o novo arquivo e mostra o tamanho original e o final.
+- **Extrair para.** O diálogo sugere uma pasta com o nome do arquivo, ao lado do `.holo`, e extrai tudo ou só a seleção. Se a pasta já existir, os itens entram nela. Um nome já usado nunca é substituído: o Studio oferece manter os dois, com um nome numerado, ou cancelar. Cada arquivo é conferido pelo BLAKE3 antes de ser gravado. Se a operação falhar ou for cancelada, nada parcial fica no destino.
+- **Ver.** Mostra a prévia do arquivo selecionado no painel de detalhes. Um resultado de busca abre a prévia na posição encontrada. Na busca exata, o trecho aparece destacado.
+- **Menu de contexto da lista.** Abre a pasta, extrai a seleção e copia caminhos ou o BLAKE3.
+
+## Verificar, reparar e resgatar
+
+- **Verificar** testa o cabeçalho, os grupos de proteção e cada arquivo. O selo no painel indica se o arquivo está íntegro, se a proteção corrigiu danos ou se faltam dados. O relatório completo aparece logo abaixo.
+- **Reparar** grava uma cópia nova e verificada. O arquivo original não é alterado.
+- **Resgatar** exporta para uma pasta nova os arquivos completos de um `.holo` danificado e lista as entradas que ficaram de fora.
+- **Indexar** grava uma cópia com índice para a busca semântica offline, em português e inglês.
+- **Dicionários** inspeciona e importa pacotes `.hdict` para o cache do usuário. Quem extrai um arquivo que depende de um dicionário precisa do mesmo pacote.
+
+![Selo de verificação de um arquivo danificado e recuperável](images/studio-verificacao.png)
 
 ## Instalar offline
 
 Extraia o ZIP do Studio e execute o instalador na pasta extraída em uma sessão de PowerShell:
 
 ```powershell
-.\setup.ps1
-```
-
-Para registrar o Studio como opção de abertura de arquivos `.holo`, use `.\setup.ps1 -Associate`. O Windows continua encarregado de escolher o aplicativo padrão. O instalador funciona por usuário, inclui o motor Rust e adiciona atalhos de abertura e desinstalação. Requer Windows x64 com .NET Framework 4.8.
-
-Para desinstalar, use a lista de aplicativos do Windows ou execute o `setup.ps1 -Uninstall` da pasta de instalação. A desinstalação preserva o cache de dicionários e arquivos do usuário.
-
-## Usar pelo Explorador de Arquivos
-
-Para instalar também os comandos de clique direito e registrar o ícone dos arquivos associados:
-
-```powershell
 .\setup.ps1 -Associate -ExplorerMenu
 ```
 
-- **Compactar com HOLO** aparece para um arquivo ou pasta. Cria um arquivo irmão, como `relatorio.txt.holo`.
-- **Extrair com HOLO** aparece para um `.holo`. Cria uma pasta irmã terminada em `.extraido` e preserva os nomes internos.
-- Os atalhos aceitam um item por vez e usam o ícone do HOLO. Um destino existente faz a operação parar com uma mensagem. A desinstalação remove os atalhos e o registro do ícone.
+`-Associate` registra o Studio como opção de abertura de arquivos `.holo`, com o ícone do HOLO. O Windows continua encarregado de escolher o aplicativo padrão. `-ExplorerMenu` instala os comandos do Explorador de Arquivos descritos abaixo. Sem opções, o instalador copia o Studio e cria o atalho no menu Iniciar. A instalação é por usuário, inclui o motor Rust e aparece na lista de aplicativos do Windows com a versão instalada. Requer Windows x64 com .NET Framework 4.8.
 
-No Windows 11, abra **Mostrar mais opções** no menu de contexto, ou pressione Shift+F10. Estes comandos usam o menu clássico do Explorador. [Integração com o Explorador](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
+Para desinstalar, use a lista de aplicativos do Windows ou execute o `setup.ps1 -Uninstall` da pasta de instalação. A desinstalação remove os comandos, a associação e o ícone, e preserva o cache de dicionários, as preferências e os arquivos do usuário.
 
-## Usar
+## Usar pelo Explorador de Arquivos
 
-- **Criar** abre um arquivo ou pasta e oferece o perfil rápido ou o automático, que avalia transformações em registros. A tela de resultados mostra tamanho original, tamanho armazenado e tamanho do contêiner. Os dois perfis usam a proteção RaptorQ padrão do formato.
-- **Abrir** aceita o seletor, Ctrl+O, arrastar um arquivo ou o caminho na linha de comando. Use as setas para navegar pelas entradas e o seletor de escala para ajustar o texto.
-- **Buscar** usa correspondência exata ou o índice semântico. **Indexar cópia** gera a versão indexada. Selecione um resultado para abrir a prévia a partir do deslocamento encontrado.
-- **Extrair entrada**, **Reparar cópia** e **Indexar cópia** exigem um caminho novo. Esc cancela operações que oferecem cancelamento. O Studio usa uma pasta temporária no destino para os arquivos em gravação e limpa essa pasta após falha ou cancelamento.
-- **Dicionários** inspeciona e importa pacotes `.hdict` para o cache do usuário. A janela usa os dicionários importados ao abrir arquivos e permite selecionar um pacote na compactação.
+| Comando | Aparece em | Resultado |
+| --- | --- | --- |
+| **Compactar com HOLO** | Arquivos e pastas | Cria `relatorio.holo` ao lado do item, sem a extensão original no nome. Se o nome já existir, cria `relatorio (2).holo`. |
+| **Extrair aqui** | Arquivos `.holo` | Um `.holo` feito de uma pasta volta como uma pasta com o nome do arquivo. Um `.holo` de um único arquivo coloca esse arquivo ao lado dele. |
+| **Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
 
-## Compilar e empacotar
+- Os comandos nunca substituem arquivos. Quando **Extrair aqui** encontra um nome já usado, uma janela do HOLO pergunta se deve manter os dois, com um nome numerado, ou cancelar.
+- Uma janela pequena de progresso só aparece quando a operação demora. **Cancelar** interrompe o trabalho sem deixar saída parcial. Um erro mostra a mensagem e oferece abrir o arquivo no Studio para verificar ou reparar.
+- Os comandos aceitam um item por vez e usam o ícone do HOLO. O menu clássico do Windows tem rótulos fixos, então o comando não mostra o nome da pasta de destino.
+
+No Windows 11, abra **Mostrar mais opções** no menu de contexto ou pressione Shift+F10. Estes comandos usam o menu clássico do Explorador. [Integração com o Explorador](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
+
+![Pergunta do HOLO quando Extrair aqui encontra um nome já usado](images/explorer-conflito.png)
+
+## Compilar, testar e empacotar
 
 ```powershell
 .\studio\build.ps1
@@ -44,6 +85,6 @@ No Windows 11, abra **Mostrar mais opções** no menu de contexto, ou pressione 
 .\studio\package.ps1
 ```
 
-WPF mantém o foco desta versão no Windows. O Studio exige a versão `1` do protocolo exibida por `holo studio-protocol`. O motor Rust roda como subprocesso assíncrono. A integração transporta código de saída, stdout e stderr. Um indicador informa que a operação está em andamento.
+O Studio usa WPF, compilado pelo .NET Framework 4.8 que acompanha o Windows. O `build.ps1` compila o motor Rust, lê a versão do `Cargo.toml` e gera o ícone a partir da logo branca. O Studio exige a versão `2` do protocolo exibida por `holo studio-protocol` e usa `holo list --long` para preencher a lista. O motor roda como subprocesso assíncrono, e a integração transporta código de saída, stdout e stderr.
 
-O teste integrado exercita criação, árvore, busca exata e semântica, prévia, extração, diagnóstico, reparo e cancelamento com limpeza. A validação local testou também o pacote instalado em um destino isolado e sua desinstalação. O workflow Windows verifica a associação opcional e publica o ZIP como artefato da execução.
+O teste integrado (`HoloStudio.exe --smoke-workflow PASTA`) exercita criação, navegação, busca exata e semântica, prévia, extração completa e seletiva com conflitos, índice, diagnóstico, reparo, resgate, troca de tema e cancelamento com limpeza. O `studio\explorer-smoke.ps1` executa os comandos do Explorador como o registro os chama. O workflow Windows instala o pacote, confere os comandos, a associação e a versão registrada, roda os dois testes, desinstala e publica o ZIP e as capturas como artefatos. Para refazer as capturas desta página, execute `.\studio\screenshots.ps1`.

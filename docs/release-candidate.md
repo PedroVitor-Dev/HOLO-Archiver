@@ -2,7 +2,7 @@
 
 Cada candidata parte de um commit identificável. A matriz gera um ZIP de CLI para Windows x64 e arquivos tar.gz para Linux x64 e macOS ARM64. O HOLO Studio tem pacote instalável offline para Windows x64. Cada pacote inclui o commit de origem e um arquivo externo `.sha256`. O inventário de componentes e a licença acompanham a distribuição.
 
-Na matriz, cada runner baixa o próprio pacote, valida o SHA-256 e o commit, extrai o executável e usa esse binário para verificar e ler os arquivos trocados. O Studio valida o ZIP, instala, registra a associação opt-in, reinstala, executa o fluxo offline e desinstala preservando dados do usuário. Os pacotes desta rodada são experimentais e ainda aguardam aprovação da matriz. O SHA-256 verifica a integridade em relação ao checksum publicado. Assinaturas digitais ainda não foram configuradas.
+Na matriz, cada runner baixa o próprio pacote, valida o SHA-256 e o commit, extrai o executável e usa esse binário para verificar e ler os arquivos trocados. O Studio valida o ZIP, instala, registra a associação opt-in e os comandos do Explorador, reinstala, executa o fluxo offline e os comandos do Explorador e desinstala preservando dados do usuário. Os pacotes desta rodada são experimentais e ainda aguardam aprovação da matriz. O SHA-256 verifica a integridade em relação ao checksum publicado. Assinaturas digitais ainda não foram configuradas.
 
 ## Compilar e verificar localmente
 

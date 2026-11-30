@@ -5,6 +5,9 @@ As versões abaixo são marcos experimentais registrados no repositório. A espe
 ## Em desenvolvimento
 
 - A CLI e a compactação pelo Explorador avaliam automaticamente a transformação estruturada. O perfil rápido continua disponível no Studio e com `--no-structured`.
+- Novo visual do HOLO Studio: barra de ferramentas com Compactar, Extrair para, Verificar, Reparar, Resgatar e Ver, barra de caminho com busca, lista em colunas com tamanho comprimido e tipo, árvore de pastas, painel de detalhes com prévia e barra de status. Temas claro, escuro e de alto contraste, escala de 125% e 150%, e diálogos de compactação e extração que nunca substituem arquivos. [Manual e capturas](docs/studio.md)
+- Explorador de Arquivos: **Extrair aqui** e **Extrair para nova pasta** em arquivos `.holo`, ao lado de **Compactar com HOLO**, que agora cria `nome.holo` sem a extensão original e numera nomes repetidos. A atualização remove o antigo **Extrair com HOLO**.
+- CLI: `list --long` mostra o resumo do contêiner e os bytes comprimidos e o BLAKE3 de cada entrada, `--version` mostra a versão, e a prévia preserva CRLF. O Studio passa a exigir a versão 2 do protocolo.
 
 ## 0.6.0
 

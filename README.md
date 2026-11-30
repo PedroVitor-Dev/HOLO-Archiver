@@ -7,7 +7,9 @@
 
 Arquivador local e offline em desenvolvimento para empacotar, explorar e recuperar arquivos `.holo`. O projeto quer combinar compactação lossless competitiva com o WinRAR, visualização sob demanda e integração com o sistema operacional.
 
-A versão experimental **0.6.0** inclui compactação, prévia sob demanda, busca textual, busca semântica offline com índice opcional, extração seletiva, verificação, reparo e resgate. Usa FastCDC, BLAKE3, grupos RaptorQ de até 256 KiB, Zstd e um codec aritmético com preditor estatístico. Aceita dicionários Zstd locais em formato .hdict. O [HOLO Studio para Windows](docs/studio.md) compacta pastas, explora e busca no arquivo, extrai entradas, verifica e repara cópias. O [roadmap](docs/roadmap.md) detalha as próximas entregas.
+A versão experimental **0.6.0** inclui compactação, prévia sob demanda, busca textual, busca semântica offline com índice opcional, extração seletiva, verificação, reparo e resgate. Usa FastCDC, BLAKE3, grupos RaptorQ de até 256 KiB, Zstd e um codec aritmético com preditor estatístico. Aceita dicionários Zstd locais em formato .hdict. O [HOLO Studio para Windows](docs/studio.md) abre um `.holo` como uma pasta, com barra de ferramentas, lista em colunas, árvore, prévia, busca e temas claro e escuro. Também compacta, extrai, verifica, repara e resgata arquivos. No Explorador de Arquivos, oferece **Compactar com HOLO**, **Extrair aqui** e **Extrair para nova pasta**. O [roadmap](docs/roadmap.md) detalha as próximas entregas.
+
+![HOLO Studio no tema claro, com a lista de arquivos e a prévia de um documento](docs/images/studio-claro.png)
 
 ## Primeiros passos
 
@@ -31,6 +33,7 @@ A recuperação depende dos símbolos válidos disponíveis em cada grupo. A v0.
 | Documento | Conteúdo |
 | --- | --- |
 | [Manual da CLI](docs/cli.md) | Compilar, compactar, extrair, verificar e recuperar. |
+| [HOLO Studio](docs/studio.md) | Janela, temas, atalhos, comandos do Explorador, instalação e testes. |
 | [Arquitetura](docs/architecture.md) | Como o formato funciona, estrutura do código e custo da proteção. |
 | [Compactação estruturada](docs/structured-compression.md) | Opção de pack, codec colunar e comparativos com Zstd. [Esquemas irregulares e modo sólido](docs/schema-drift-and-solid.md) |
 | [Especificação v0.6](docs/format-v0.6.md) | Índice opcional, modelo local e validação de relevância. |
