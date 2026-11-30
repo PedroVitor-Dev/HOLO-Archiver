@@ -179,6 +179,13 @@ namespace HoloStudio
                         args.Add("--dict");
                         args.Add(request.Dictionary);
                     }
+                    if (request.Protection == null) {
+                        args.Add("--format");
+                        args.Add("0.5");
+                    } else {
+                        args.Add("--protection");
+                        args.Add(request.Protection);
+                    }
                     return args.ToArray();
                 }, false);
             });
@@ -505,7 +512,8 @@ namespace HoloStudio
             Prompt.Show(Window, PromptKind.Brand, "HOLO Studio " + Program.Version,
                 "Arquivador offline com compactação sem perdas, prévia, busca e recuperação de danos.",
                 "Studio " + Program.Version + "\nMotor: " + engineVersion + "\nProtocolo do Studio: 2"
-                + "\nGrava o formato 0.5; cópias indexadas usam o 0.6.\nLicença GPL-3.0-only.", "OK");
+                + "\nGrava o formato 0.7, com proteção escolhida na compactação; lê também 0.2 a 0.6."
+                + "\nLicença GPL-3.0-only.", "OK");
         }
 
         private void OpenManual()

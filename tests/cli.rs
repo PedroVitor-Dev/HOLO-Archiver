@@ -37,7 +37,9 @@ fn cli_packs_lists_extracts_and_reads_legacy_archive() -> io::Result<()> {
     let lines: Vec<_> = detailed.lines().collect();
     assert_eq!(
         lines[0],
-        format!("archive\tformat=0.5\tsource=folder\tindex=no\tbytes={archive_bytes}")
+        format!(
+            "archive\tformat=0.7\tsource=folder\tindex=no\tbytes={archive_bytes}\tprotection=normal"
+        )
     );
     assert_eq!(lines[1], "dir\t-\t-\t-\tempty");
     let fields: Vec<_> = lines[2].split('\t').collect();
@@ -56,8 +58,17 @@ fn cli_packs_lists_extracts_and_reads_legacy_archive() -> io::Result<()> {
         "a\r\nb\\u{7}"
     );
     assert!(
-        run(&["list", "crlf.holo", "--long"]).starts_with("archive\tformat=0.5\tsource=file\t")
+        run(&["list", "crlf.holo", "--long"]).starts_with("archive\tformat=0.7\tsource=file\t")
     );
+    run(&["pack", "input", "old.holo", "--format", "0.5"]);
+    let old = run(&["list", "old.holo", "--long"]);
+    assert!(
+        old.starts_with("archive\tformat=0.5\t")
+            && old.lines().next().unwrap().ends_with("\tprotection=high")
+    );
+    run(&["pack", "input", "bare.holo", "--protection", "none"]);
+    let bare = run(&["list", "bare.holo", "--long"]);
+    assert!(bare.lines().next().unwrap().ends_with("\tprotection=none"));
     assert_eq!(run(&["preview", "new.holo", "notes.txt", "2", "8"]), "tes");
     assert_eq!(run(&["search", "new.holo", "tes"]), "2\tnotes.txt\n");
     assert_eq!(

@@ -1,4 +1,5 @@
 mod codec;
+mod delta;
 mod manifest;
 mod output;
 mod protection;
@@ -6,8 +7,10 @@ mod recovery;
 mod search;
 mod semantic;
 mod shared;
+mod split;
 mod writer;
 
+use std::collections::{HashMap, VecDeque};
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::Path;
@@ -24,8 +27,9 @@ pub use protection::{GroupHealth, GroupState};
 pub use recovery::{FileHealth, NamedGroup, SalvageReport, Verification};
 pub use search::{TextHit, TextSearch};
 pub use semantic::SemanticHit;
+pub use split::Protection;
 pub use writer::{
-    PackOptions, PackStats, pack_path, pack_path_with_dictionary, pack_path_with_options,
+    Container, PackOptions, PackStats, pack_path, pack_path_with_dictionary, pack_path_with_options,
 };
 
 pub const HEADER: &[u8; 6] = b"HOLO\x00\x05";
@@ -43,6 +47,8 @@ pub struct Archive<R> {
     end: u64,
     interleaved: bool,
     shared: Option<shared::Layout>,
+    /// Layout of a format 0.7 archive, which keeps data, metadata and parity apart.
+    split: Option<split::Layout>,
     header_intact: bool,
     metadata_health: Vec<NamedGroup>,
     manifest: Manifest,
@@ -72,6 +78,24 @@ impl<R: Read + Seek> Archive<R> {
     pub fn open_with_dictionary_dir(mut source: R, directory: Option<&Path>) -> io::Result<Self> {
         let _open = profile::scope(Phase::Open);
         let end = source.seek(SeekFrom::End(0))?;
+        if split::detect(&mut source, end)? {
+            let opened = split::open(&mut source, end)?;
+            let decoder = BlockDecoder::new(opened.manifest.dictionary.as_deref(), directory)?;
+            return Ok(Self {
+                source,
+                end,
+                interleaved: false,
+                shared: None,
+                split: Some(opened.layout),
+                header_intact: opened.header_intact,
+                metadata_health: vec![opened.metadata],
+                manifest: opened.manifest,
+                canonical: Vec::new(),
+                footer: split::MAGIC.to_vec(),
+                index_offset: 0,
+                decoder,
+            });
+        }
         let footer_guess = end
             .checked_sub(protected_len(FOOTER_SIZE) as u64)
             .ok_or_else(|| invalid("archive is missing its footer"))?;
@@ -181,6 +205,7 @@ impl<R: Read + Seek> Archive<R> {
             end,
             interleaved,
             shared,
+            split: None,
             header_intact,
             metadata_health,
             manifest,
@@ -237,6 +262,19 @@ impl<R: Read + Seek> Archive<R> {
 
     pub fn has_semantic_index(&self) -> bool {
         self.manifest.index.is_some()
+            || self
+                .split
+                .as_ref()
+                .is_some_and(|layout| layout.index.is_some())
+    }
+
+    /// The repair level of a format 0.7 archive; earlier formats always use ceil(K/3) + 4.
+    pub fn protection(&self) -> Option<Protection> {
+        self.split
+            .as_ref()
+            .map_or(Some(Protection::High), |layout| {
+                layout.geometry.protection()
+            })
     }
 
     pub fn extract(&mut self, destination: &Path) -> io::Result<()> {
@@ -322,6 +360,10 @@ impl<R: Read + Seek> Archive<R> {
                 interleaved: self.interleaved,
                 shared: self.shared.as_ref(),
                 reads: shared::Reads::default(),
+                split: self.split.as_ref(),
+                split_reads: split::Reads::default(),
+                delta: None,
+                bases: Bases::default(),
                 read_ahead: true,
                 highest: None,
                 chunks: &self.manifest.chunks,
@@ -399,6 +441,10 @@ struct ChunkReader<'a, R> {
     interleaved: bool,
     shared: Option<&'a shared::Layout>,
     reads: shared::Reads,
+    split: Option<&'a split::Layout>,
+    split_reads: split::Reads,
+    delta: Option<delta::DeltaDecoder>,
+    bases: Bases,
     /// Whether consecutive new chunks may fetch the rest of their group in one read.
     read_ahead: bool,
     /// The highest chunk ID read so far, to detect reads in archive order.
@@ -410,6 +456,16 @@ struct ChunkReader<'a, R> {
 impl<R: Read + Seek> ChunkReader<'_, R> {
     fn recover(&mut self, id: usize) -> io::Result<Outcome> {
         let chunk = &self.chunks[id];
+        if let Some(layout) = self.split {
+            let _read = profile::scope(Phase::ArchiveRead);
+            return layout.chunk(
+                self.source,
+                self.end,
+                &mut self.split_reads,
+                id,
+                chunk.stored,
+            );
+        }
         if let Some(layout) = self.shared {
             // Chunks are stored in first-use order, so the next new ID follows the last one read.
             let ahead = self.read_ahead && self.highest.is_some_and(|highest| id == highest + 1);
@@ -440,8 +496,58 @@ impl<R: Read + Seek> ChunkReader<'_, R> {
     }
 
     fn decoded_chunk(&mut self, id: usize) -> io::Result<Vec<u8>> {
+        if let Some(data) = self.bases.get(id) {
+            return Ok(data);
+        }
+        if let Some(layout) = self.split {
+            // A healthy read takes the bytes where they are; the content digest catches damage.
+            let ahead = self.read_ahead;
+            let payload = profile::time(Phase::ArchiveRead, || {
+                layout.fast(
+                    self.source,
+                    self.end,
+                    &mut self.split_reads,
+                    id,
+                    self.chunks[id].stored,
+                    ahead,
+                )
+            })?;
+            if let Ok(data) = self.decode_payload(id, payload) {
+                return Ok(data);
+            }
+        }
         let (payload, _) = self.recover(id)?.required(&format!("chunk:{id}"))?;
-        decode_chunk(&self.chunks[id], payload, self.decoder)
+        self.decode_payload(id, payload)
+    }
+
+    /// Decode a stored payload, through its delta base when it has one, and check its digest.
+    fn decode_payload(&mut self, id: usize, payload: Vec<u8>) -> io::Result<Vec<u8>> {
+        let chunks = self.chunks;
+        let chunk = &chunks[id];
+        let data = match chunk.base {
+            Some(base) => {
+                let base_data = self.decoded_chunk(base)?;
+                if self.delta.is_none() {
+                    self.delta = Some(delta::DeltaDecoder::new()?);
+                }
+                let data = profile::time(Phase::Decode, || {
+                    self.delta
+                        .as_mut()
+                        .unwrap()
+                        .decode(&base_data, &payload, chunk.size)
+                })?;
+                let _check = profile::scope(Phase::ContentCheck);
+                if data.len() != chunk.size || blake3::hash(&data).to_hex().as_str() != chunk.hash {
+                    return Err(invalid("decoded chunk does not match its manifest digest"));
+                }
+                data
+            }
+            None => decode_chunk(chunk, payload, self.decoder)?,
+        };
+        if self.split.is_some_and(|layout| layout.bases[id]) {
+            self.bases.keep(id, &data);
+        }
+        Ok(data)
     }
 
     fn decode(&mut self, file: &ArchivedFile, mut output: impl Write) -> io::Result<()> {
@@ -459,6 +565,37 @@ impl<R: Read + Seek> ChunkReader<'_, R> {
             return Err(invalid("decoded file does not match its manifest digest"));
         }
         Ok(())
+    }
+}
+
+/// Recently decoded delta bases, within a memory budget.
+#[derive(Default)]
+struct Bases {
+    contents: HashMap<usize, Vec<u8>>,
+    order: VecDeque<usize>,
+    kept: usize,
+}
+
+impl Bases {
+    const BUDGET: usize = 32 << 20;
+
+    fn get(&self, id: usize) -> Option<Vec<u8>> {
+        self.contents.get(&id).cloned()
+    }
+
+    fn keep(&mut self, id: usize, data: &[u8]) {
+        if self.contents.insert(id, data.to_vec()).is_none() {
+            self.order.push_back(id);
+            self.kept += data.len();
+        }
+        while self.kept > Self::BUDGET {
+            let Some(old) = self.order.pop_front() else {
+                break;
+            };
+            if let Some(content) = self.contents.remove(&old) {
+                self.kept -= content.len();
+            }
+        }
     }
 }
 

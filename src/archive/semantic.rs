@@ -31,6 +31,14 @@ impl IndexDescriptor {
             digest: blake3::hash(bytes).to_hex().to_string(),
         }
     }
+    pub(super) fn new(size: usize, digest: String) -> Self {
+        Self { size, digest }
+    }
+
+    pub(super) fn digest(&self) -> String {
+        self.digest.clone()
+    }
+
     pub(super) fn valid(&self) -> bool {
         (1..=MAX_INPUT).contains(&self.size) && super::codec::check_digest(&self.digest)
     }
@@ -111,10 +119,10 @@ impl<R: Read + Seek> Archive<R> {
     /// Build an indexed copy. Source text and embeddings are processed locally.
     pub fn write_semantic_index(&mut self, destination: &Path) -> io::Result<usize> {
         require_new(destination)?;
-        if self.shared.is_none() {
+        if self.shared.is_none() && self.split.is_none() {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
-                "indexing requires archive format 0.5 or 0.6",
+                "indexing requires archive format 0.5, 0.6 or 0.7",
             ));
         }
         let started = Instant::now();
@@ -185,12 +193,19 @@ impl<R: Read + Seek> Archive<R> {
             return Err(invalid("semantic index exceeds its protection group"));
         }
         let mut staging = tempfile::NamedTempFile::new_in(parent(destination))?;
-        self.write_indexed_copy(staging.as_file_mut(), Some((descriptor, &bytes)))?;
+        if self.split.is_some() {
+            self.write_split_copy(staging.as_file_mut(), Some(&bytes))?;
+        } else {
+            self.write_indexed_copy(staging.as_file_mut(), Some((descriptor, &bytes)))?;
+        }
         publish_file(staging, destination)?;
         Ok(count)
     }
 
     pub(super) fn index_outcome(&mut self) -> io::Result<Option<Outcome>> {
+        if let Some(layout) = &self.split {
+            return layout.index(&mut self.source, self.end);
+        }
         let Some(descriptor) = &self.manifest.index else {
             return Ok(None);
         };

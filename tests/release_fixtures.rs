@@ -4,6 +4,7 @@ use holo_archiver::archive::{Archive, GroupState};
 
 const EMPTY: &[u8] = include_bytes!("../benchmarks/stage9/v1/empty-v05.holo");
 const INDEXED: &[u8] = include_bytes!("../benchmarks/stage9/v1/indexed-v06.holo");
+const INDEXED_V07: &[u8] = include_bytes!("../benchmarks/stage9/v1/indexed-v07.holo");
 const TEXT: &str = "Cópias de segurança com restauração.\n";
 
 #[test]
@@ -14,9 +15,14 @@ fn reference_archives_are_readable_and_recoverable() -> io::Result<()> {
 
     let mut damaged = INDEXED.to_vec();
     damaged[10] ^= 1;
+    // In 0.7, byte 40 is in the source region, past the 32-byte header.
+    let mut damaged_v07 = INDEXED_V07.to_vec();
+    damaged_v07[40] ^= 1;
     for (bytes, state) in [
         (INDEXED, GroupState::Intact),
         (&damaged, GroupState::Recovered),
+        (INDEXED_V07, GroupState::Intact),
+        (&damaged_v07, GroupState::Recovered),
     ] {
         let mut archive = Archive::open(Cursor::new(bytes))?;
         assert_eq!(archive.verify()?.state(), state);

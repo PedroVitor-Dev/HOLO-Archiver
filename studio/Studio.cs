@@ -792,8 +792,10 @@ namespace HoloStudio
             AddFact("Original", Format.Bytes(Archive.Original));
             AddFact("Comprimido", StoredFact(Archive.Stored, Archive.Original));
             ulong overhead = Archive.Bytes > Archive.Stored ? Archive.Bytes - Archive.Stored : 0;
-            AddFact("Proteção", Format.Bytes(overhead) + " · RaptorQ", false,
-                "Símbolos de reparo RaptorQ, manifesto e índice: tudo o que o contêiner guarda além dos dados comprimidos.");
+            string level = Archive.Protection == "none" ? "Nenhuma" : Archive.Protection == "high" ? "Alta"
+                : Archive.Protection == "normal" ? "Normal" : "Personalizada";
+            AddFact("Proteção", level + " · " + Format.Bytes(overhead) + " (" + Format.Percent(overhead, Archive.Stored) + ")", false,
+                "Símbolos de reparo RaptorQ e metadados: tudo o que o contêiner guarda além dos dados comprimidos.");
             AddFact("Conteúdo", Format.Count(Archive.FolderCount, "pasta", "pastas") + ", "
                 + Format.Count(Archive.FileCount, "arquivo", "arquivos"));
             AddFact("Busca semântica", Archive.SemanticIndex ? "Índice incluído" : "Sem índice. Use Indexar para criar uma cópia.");

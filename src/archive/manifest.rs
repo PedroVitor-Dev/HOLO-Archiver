@@ -38,6 +38,9 @@ pub(super) struct Chunk {
     pub hash: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payload_hash: Option<String>,
+    /// Earlier chunk this one is a delta against; format 0.7 only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<usize>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -123,6 +126,9 @@ impl Manifest {
         let mut offset = HEADER.len() as u64;
         let mut chunk_hashes = HashSet::new();
         for chunk in &self.chunks {
+            if chunk.base.is_some() {
+                return Err(invalid("delta chunks require format 0.7"));
+            }
             let coding = chunk.codec.coding()?;
             if matches!(coding, Coding::Columnar | Coding::ColumnarDrift) && version < 5 {
                 return Err(invalid("columnar codec requires format 0.5"));

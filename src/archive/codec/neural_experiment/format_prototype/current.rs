@@ -215,6 +215,7 @@ impl<R: Read + Seek> Reader<R> {
                 codec: Codec::Id(chunk.codec),
                 hash: chunk.hash,
                 payload_hash: chunk.payload_hash,
+                base: None,
             });
         }
         let entries = manifest

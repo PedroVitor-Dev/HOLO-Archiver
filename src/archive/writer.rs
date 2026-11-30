@@ -6,11 +6,13 @@ use std::path::Path;
 use fastcdc::v2020::StreamCDC;
 
 use super::codec::{BlockEncoder, Coding, Dictionary, RoutingStats, packed_signature};
+use super::delta::{DELTA, DeltaEncoder};
 use super::manifest::{
     ArchivedFile, Chunk, Entry, MAX_CHUNKS, MAX_ENTRIES, MAX_MANIFEST, MAX_REFS, Manifest,
     check_path,
 };
 use super::protection::{STRIPE, write_stripe};
+use super::split::{self, Protection, SplitWriter};
 use super::{
     CHUNK_AVG, CHUNK_MAX, CHUNK_MIN, FOOTER_SIZE, HEADER, invalid, parent, publish_file,
     require_new,
@@ -25,12 +27,25 @@ pub struct PackStats {
     pub stored_bytes: u64,
     pub archive_bytes: u64,
     pub routing: RoutingStats,
+    /// Chunks stored as a delta of an earlier chunk (format 0.7).
+    pub delta: usize,
+}
+
+/// Container written by `pack`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Container {
+    /// Shared RaptorQ capsules, readable by every 1.x release.
+    #[default]
+    V05,
+    /// Separate data, metadata and parity regions with a chosen protection level (HOLO 1.1).
+    V07(Protection),
 }
 
 #[derive(Default)]
 pub struct PackOptions<'a> {
     pub dictionary: Option<&'a Dictionary>,
     pub structured: bool,
+    pub container: Container,
 }
 
 pub fn pack_path(input: &Path, destination: &Path) -> io::Result<PackStats> {
@@ -108,8 +123,26 @@ fn pack_in_format(
     let dictionary = options.dictionary;
     let mut encoder = BlockEncoder::new(dictionary, zstd_level)?;
     encoder.structured = options.structured;
+    let (sink, delta, limits) = match options.container {
+        Container::V07(protection) => (
+            Sink::Split(Box::new(SplitWriter::new(
+                staging.as_file_mut(),
+                protection,
+            )?)),
+            Some(DeltaEncoder::new()?),
+            (split::MAX_ENTRIES, split::MAX_CHUNKS, split::MAX_REFS),
+        ),
+        Container::V05 => (
+            Sink::Classic(staging.as_file_mut()),
+            None,
+            (MAX_ENTRIES, MAX_CHUNKS, MAX_REFS),
+        ),
+    };
+    let classic = matches!(sink, Sink::Classic(_));
     let mut writer = Writer {
-        output: staging.as_file_mut(),
+        sink,
+        delta,
+        limits,
         encoder,
         dictionary,
         manifest: Manifest {
@@ -117,7 +150,7 @@ fn pack_in_format(
             chunks: Vec::new(),
             entries: Vec::new(),
             dictionary: None,
-            protection_groups: (header == HEADER).then(Vec::new),
+            protection_groups: (classic && header == HEADER).then(Vec::new),
             index: None,
         },
         ids: HashMap::new(),
@@ -132,10 +165,13 @@ fn pack_in_format(
             stored_bytes: 0,
             archive_bytes: 0,
             routing: RoutingStats::default(),
+            delta: 0,
         },
     };
-    writer.output.write_all(header)?;
-    writer.stats.archive_bytes = HEADER.len() as u64;
+    if classic {
+        writer.file().write_all(header)?;
+        writer.stats.archive_bytes = HEADER.len() as u64;
+    }
 
     if meta.is_dir() {
         writer.walk(&input, "", &meta)?;
@@ -156,8 +192,16 @@ fn pack_in_format(
     Ok(stats)
 }
 
+enum Sink<'a> {
+    Classic(&'a mut File),
+    Split(Box<SplitWriter<'a>>),
+}
+
 struct Writer<'a> {
-    output: &'a mut File,
+    sink: Sink<'a>,
+    delta: Option<DeltaEncoder>,
+    /// Entries, unique chunks and chunk references the container accepts.
+    limits: (usize, usize, usize),
     encoder: BlockEncoder<'a>,
     dictionary: Option<&'a Dictionary>,
     manifest: Manifest,
@@ -171,12 +215,19 @@ struct Writer<'a> {
 }
 
 impl Writer<'_> {
+    fn file(&mut self) -> &mut File {
+        match &mut self.sink {
+            Sink::Classic(file) => file,
+            Sink::Split(_) => unreachable!("the 0.7 writer has no classic frames"),
+        }
+    }
+
     fn walk(&mut self, dir: &Path, prefix: &str, before: &Metadata) -> io::Result<()> {
         let scan = profile::scope(Phase::Scan);
         let mut children = Vec::new();
         for child in fs::read_dir(dir)? {
             self.discovered += 1;
-            if self.discovered > MAX_ENTRIES {
+            if self.discovered > self.limits.0 {
                 return Err(invalid("too many archive entries"));
             }
             let child = child?;
@@ -240,7 +291,7 @@ impl Writer<'_> {
             let data = item.map_err(io::Error::other)?.data;
             self.refs += 1;
             size += data.len() as u64;
-            if self.refs > MAX_REFS || size > before.len() {
+            if self.refs > self.limits.2 || size > before.len() {
                 return Err(invalid("too many chunk references or source file grew"));
             }
             if size == data.len() as u64 {
@@ -271,7 +322,7 @@ impl Writer<'_> {
         }
         drop(hashing);
         let id = self.manifest.chunks.len();
-        if id == MAX_CHUNKS {
+        if id == self.limits.1 {
             return Err(invalid("too many unique chunks"));
         }
         let (codec, payload) =
@@ -280,6 +331,34 @@ impl Writer<'_> {
             self.manifest.dictionary = self
                 .dictionary
                 .map(|dict| dict.digest().to_hex().to_string());
+        }
+        if let Sink::Split(sink) = &mut self.sink {
+            let routed = payload.len();
+            let delta = match &mut self.delta {
+                Some(delta) => profile::time(Phase::Encode, || {
+                    delta.encode(id, data, codec != Coding::Raw, routed)
+                })?,
+                None => None,
+            };
+            let (tag, base, payload) = match delta {
+                Some((base, encoded)) => (super::codec::Codec::Id(DELTA), Some(base), encoded),
+                None => (codec.tag(), None, payload.into_owned()),
+            };
+            profile::time(Phase::ArchiveWrite, || sink.add(&payload))?;
+            self.stats.delta += usize::from(base.is_some());
+            self.manifest.chunks.push(Chunk {
+                offset: 0,
+                stored: payload.len(),
+                size: data.len(),
+                codec: tag,
+                hash: hash.to_hex().to_string(),
+                payload_hash: None,
+                base,
+            });
+            self.ids.insert(hash, id);
+            self.stats.unique_bytes += data.len() as u64;
+            self.stats.stored_bytes += payload.len() as u64;
+            return Ok(id);
         }
         let payload = payload.as_ref();
         let offset = self.logical_offset;
@@ -306,6 +385,7 @@ impl Writer<'_> {
             payload_hash: Some(profile::time(Phase::ChunkHash, || {
                 blake3::hash(payload).to_hex().to_string()
             })),
+            base: None,
         });
         self.ids.insert(hash, id);
         self.stats.unique_bytes += data.len() as u64;
@@ -314,9 +394,8 @@ impl Writer<'_> {
     }
 
     fn flush_stripe(&mut self) -> io::Result<()> {
-        profile::time(Phase::ArchiveWrite, || {
-            write_stripe(&mut self.output, &self.stripe)
-        })?;
+        let stripe = std::mem::take(&mut self.stripe);
+        profile::time(Phase::ArchiveWrite, || write_stripe(self.file(), &stripe))?;
         self.stripe.clear();
         Ok(())
     }
@@ -331,7 +410,7 @@ impl Writer<'_> {
             let digest = profile::time(Phase::Protect, || blake3::hash(&self.group));
             groups.push(digest.to_hex().to_string());
             let frame = pack(&self.group)?;
-            profile::time(Phase::ArchiveWrite, || self.output.write_all(&frame))?;
+            profile::time(Phase::ArchiveWrite, || self.file().write_all(&frame))?;
             self.stats.archive_bytes += frame.len() as u64;
             self.group.clear();
         }
@@ -341,12 +420,18 @@ impl Writer<'_> {
     fn append_frame(&mut self, data: &[u8]) -> io::Result<u64> {
         let offset = self.stats.archive_bytes;
         let frame = pack(data)?;
-        profile::time(Phase::ArchiveWrite, || self.output.write_all(&frame))?;
+        profile::time(Phase::ArchiveWrite, || self.file().write_all(&frame))?;
         self.stats.archive_bytes += frame.len() as u64;
         Ok(offset)
     }
 
     fn finish(mut self, header: &[u8; 6]) -> io::Result<PackStats> {
+        self.stats.routing = std::mem::take(&mut self.encoder.stats);
+        if let Sink::Split(sink) = self.sink {
+            self.stats.archive_bytes =
+                profile::time(Phase::Manifest, || sink.finish(&self.manifest, None))?;
+            return Ok(self.stats);
+        }
         self.flush_stripe()?;
         self.flush_group()?;
         let manifest_offset = self.stats.archive_bytes;
@@ -366,7 +451,6 @@ impl Writer<'_> {
         footer[14..18].copy_from_slice(&(manifest.len() as u32).to_le_bytes());
         footer[18..].copy_from_slice(blake3::hash(&manifest).as_bytes());
         self.append_frame(&footer)?;
-        self.stats.routing = self.encoder.stats;
         Ok(self.stats)
     }
 }

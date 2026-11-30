@@ -1,10 +1,12 @@
+use std::fs::File;
 use std::io::{self, ErrorKind, Read, Seek, Write};
 use std::path::Path;
 
 use super::protection::{STRIPE, write_stripe};
+use super::split::SplitWriter;
 use super::{
-    Archive, GroupHealth, GroupState, decode_chunk, invalid, parent, publish_directory,
-    publish_file, require_new, restore_tree, stage_directory,
+    Archive, GroupHealth, GroupState, invalid, parent, publish_directory, publish_file,
+    require_new, restore_tree, stage_directory,
 };
 use crate::{MAX_INPUT, pack};
 
@@ -79,6 +81,7 @@ impl<R: Read + Seek> Archive<R> {
         let first_chunk = report.groups.len();
         let (manifest, mut reader) = self.parts();
         let mut shared_reports = Vec::new();
+        let mut split_groups = 0;
         for id in 0..manifest.chunks.len() {
             if let Some(layout) = reader.shared {
                 let group_id = layout.locations[id].group;
@@ -93,10 +96,20 @@ impl<R: Read + Seek> Archive<R> {
                 }
             }
             let mut outcome = reader.recover(id)?;
+            if let Some(layout) = reader.split
+                && layout.group_of(id) == split_groups
+            {
+                shared_reports.push(NamedGroup {
+                    name: format!("group:{split_groups}"),
+                    health: outcome.health,
+                    error: None,
+                });
+                split_groups += 1;
+            }
             let error = outcome
                 .bytes
                 .take()
-                .and_then(|bytes| decode_chunk(&manifest.chunks[id], bytes, reader.decoder).err());
+                .and_then(|bytes| reader.decode_payload(id, bytes).err());
             if error.is_some() {
                 outcome.health.state = GroupState::Missing;
             }
@@ -165,7 +178,10 @@ impl<R: Read + Seek> Archive<R> {
         require_new(destination)?;
         self.check_dictionary()?;
         let mut staging = tempfile::NamedTempFile::new_in(parent(destination))?;
-        if let Some(descriptor) = self.manifest.index.clone() {
+        if self.split.is_some() {
+            let index = self.index_outcome()?.and_then(|outcome| outcome.bytes);
+            self.write_split_copy(staging.as_file_mut(), index.as_deref())?;
+        } else if let Some(descriptor) = self.manifest.index.clone() {
             let bytes = self.index_outcome()?.and_then(|outcome| outcome.bytes);
             self.write_indexed_copy(
                 staging.as_file_mut(),
@@ -191,6 +207,27 @@ impl<R: Read + Seek> Archive<R> {
             return Err(invalid(error));
         }
         publish_file(staging, destination)
+    }
+
+    /// A new 0.7 container with the same protection, chunks and metadata, rebuilt where damaged.
+    pub(super) fn write_split_copy(
+        &mut self,
+        output: &mut File,
+        index: Option<&[u8]>,
+    ) -> io::Result<()> {
+        let protection = self
+            .split
+            .as_ref()
+            .and_then(|layout| layout.geometry.protection())
+            .ok_or_else(|| invalid("unknown protection geometry"))?;
+        let mut writer = SplitWriter::new(output, protection)?;
+        let (manifest, mut reader) = self.parts();
+        for id in 0..manifest.chunks.len() {
+            let (payload, _) = reader.recover(id)?.required(&format!("chunk:{id}"))?;
+            writer.add(&payload)?;
+        }
+        writer.finish(manifest, index)?;
+        Ok(())
     }
 
     pub(super) fn write_data_groups(&mut self, output: &mut impl Write) -> io::Result<()> {

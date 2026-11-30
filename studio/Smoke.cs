@@ -102,7 +102,7 @@ namespace HoloStudio
                 throw Failure(studio, "criar");
             ArchiveIndex archive = studio.Archive;
             if (archive == null || archive.FileCount != 2 || archive.FolderCount != 1 || studio.RowCount != 2
-                || archive.Format != "0.5" || !archive.FolderSource)
+                || archive.Format != "0.7" || archive.Protection != "normal" || !archive.FolderSource)
                 throw Failure(studio, "listar");
             Item notes = archive.Entries["Equipe/notas.txt"];
             if (notes.Stored == 0 || notes.Hash == null || notes.Hash.Length != 64 || string.IsNullOrEmpty(notes.TypeName)

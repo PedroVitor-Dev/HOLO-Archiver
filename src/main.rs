@@ -7,8 +7,8 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use holo_archiver::archive::{
-    Archive, Dictionary, Domain, GroupState, HEADER, PackOptions, pack_path_with_options,
-    write_recovered_bytes,
+    Archive, Container, Dictionary, Domain, GroupState, HEADER, PackOptions, Protection,
+    pack_path_with_options, write_recovered_bytes,
 };
 use holo_archiver::{MAX_ARCHIVE, profile, unpack};
 
@@ -126,7 +126,7 @@ fn run() -> io::Result<()> {
             let mut stdout = io::stdout().lock();
             writeln!(
                 stdout,
-                "archive\tformat=0.{}\tsource={}\tindex={}\tbytes={bytes}",
+                "archive\tformat=0.{}\tsource={}\tindex={}\tbytes={bytes}\tprotection={}",
                 archive.format_version(),
                 if archive.is_folder() {
                     "folder"
@@ -138,6 +138,7 @@ fn run() -> io::Result<()> {
                 } else {
                     "no"
                 },
+                archive.protection().map_or("custom", Protection::name),
             )?;
             drop(stdout);
             print_dependency(&mut archive);
@@ -326,6 +327,8 @@ fn utf8(value: &OsStr) -> io::Result<&str> {
 fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> io::Result<()> {
     let mut dictionary = None;
     let mut structured = None;
+    let mut format = None;
+    let mut protection = None;
     while !options.is_empty() {
         match options {
             [flag, rest @ ..]
@@ -339,15 +342,38 @@ fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> 
                 dictionary = Some(Dictionary::open(Path::new(path))?);
                 options = rest;
             }
+            [flag, value, rest @ ..]
+                if flag == "--format"
+                    && format.is_none()
+                    && matches!(value.to_str(), Some("0.5" | "0.7")) =>
+            {
+                format = value.to_str().map(str::to_owned);
+                options = rest;
+            }
+            [flag, value, rest @ ..] if flag == "--protection" && protection.is_none() => {
+                protection = Some(Protection::parse(utf8(value)?)?);
+                options = rest;
+            }
             _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, usage())),
         }
     }
+    let container = match format.as_deref() {
+        Some("0.5") if protection.is_some() => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "format 0.5 has a fixed protection level; omit --protection",
+            ));
+        }
+        Some("0.5") => Container::V05,
+        _ => Container::V07(protection.unwrap_or_default()),
+    };
     let stats = pack_path_with_options(
         input,
         output,
         PackOptions {
             dictionary: dictionary.as_ref(),
             structured: structured.unwrap_or(true),
+            container,
         },
     )?;
     println!(
@@ -356,7 +382,7 @@ fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> 
     );
     let counts = stats.routing;
     println!(
-        "Blocks: raw={} zstd={} dictionary={} arithmetic={}/{} trials columnar={}/{} trials drift={} | bypass: signature={} entropy={}",
+        "Blocks: raw={} zstd={} dictionary={} arithmetic={}/{} trials columnar={}/{} trials drift={} delta={} | bypass: signature={} entropy={}",
         counts.raw,
         counts.zstd,
         counts.dictionary,
@@ -365,6 +391,7 @@ fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> 
         counts.columnar,
         counts.columnar_trials,
         counts.columnar_drift,
+        stats.delta,
         counts.packed_bypass,
         counts.entropy_bypass
     );
@@ -424,5 +451,5 @@ fn print_exact_search(archive: &mut Archive<File>, query: &str) -> io::Result<()
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.7 | 0.5] [--protection normal | high | none]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
 }

@@ -107,6 +107,7 @@ namespace HoloStudio
         internal bool FolderSource = true;
         internal bool SemanticIndex;
         internal ulong Bytes;
+        internal string Protection;
         internal string DictionaryStatus;
         internal int FileCount, FolderCount;
         internal ulong Original, Stored;
@@ -139,6 +140,7 @@ namespace HoloStudio
                         else if (key == "index") index.SemanticIndex = value == "yes";
                         else if (key == "bytes" && ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out bytes))
                             index.Bytes = bytes;
+                        else if (key == "protection") index.Protection = value;
                     }
                     continue;
                 }

@@ -106,6 +106,8 @@ namespace HoloStudio
         internal string Target;
         internal bool Structured = true;
         internal string Dictionary;
+        /// "normal", "high" or "none"; null writes format 0.5.
+        internal string Protection = "normal";
     }
 
     internal static class CompressDialog
@@ -133,10 +135,20 @@ namespace HoloStudio
                 target.Text = Files.Unique(parent, Files.ArchiveStem(path) + ".holo", true);
                 targetEdited = false;
             };
+            var advice = Prompt.Find<TextBlock>(dialog, "Advice");
+            string normalAdvice = advice.Text;
             sourceBox.TextChanged += (sender, args) => {
                 suggest();
                 Prompt.ShowEnd(sourceBox);
+                advice.Text = Compressed(sourceBox.Text.Trim().Trim('"'))
+                    ? "Este conteúdo já vem comprimido (vídeo, foto, áudio ou pacote). O .holo terá quase o tamanho original, mais a proteção escolhida."
+                    : normalAdvice;
             };
+            var legacy = Prompt.Find<CheckBox>(dialog, "Legacy");
+            RoutedEventHandler format = (sender, args) =>
+                Prompt.Find<StackPanel>(dialog, "ProtectionPanel").IsEnabled = legacy.IsChecked != true;
+            legacy.Checked += format;
+            legacy.Unchecked += format;
             target.TextChanged += (sender, args) => {
                 if (target.IsKeyboardFocused) targetEdited = true;
                 else Prompt.ShowEnd(target);
@@ -199,10 +211,14 @@ namespace HoloStudio
                     error.Visibility = Visibility.Visible;
                     return;
                 }
+                string protection = Prompt.Find<CheckBox>(dialog, "Legacy").IsChecked == true ? null
+                    : Prompt.Find<RadioButton>(dialog, "ProtectionHigh").IsChecked == true ? "high"
+                    : Prompt.Find<RadioButton>(dialog, "ProtectionNone").IsChecked == true ? "none" : "normal";
                 request = new CompressRequest {
                     Source = Path.GetFullPath(input), Target = output,
                     Structured = Prompt.Find<RadioButton>(dialog, "ProfileAuto").IsChecked == true,
-                    Dictionary = useDictionary.IsChecked == true ? dictionary.Text : null
+                    Dictionary = useDictionary.IsChecked == true ? dictionary.Text : null,
+                    Protection = protection
                 };
                 dialog.Close();
             };
@@ -214,6 +230,34 @@ namespace HoloStudio
             };
             dialog.ShowDialog();
             return request;
+        }
+
+        private static readonly string[] Packed = { ".mp4", ".m4v", ".mov", ".mkv", ".avi", ".wmv", ".webm", ".mp3", ".m4a", ".aac",
+            ".ogg", ".opus", ".flac", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".zip", ".rar", ".7z", ".gz", ".xz", ".bz2",
+            ".zst", ".holo", ".docx", ".xlsx", ".pptx", ".pdf", ".epub" };
+
+        /// <summary>Whether a file, or most bytes of a folder, already use their own compression.</summary>
+        private static bool Compressed(string path)
+        {
+            try {
+                if (File.Exists(path))
+                    return Array.IndexOf(Packed, Path.GetExtension(path).ToLowerInvariant()) >= 0;
+                if (!Directory.Exists(path))
+                    return false;
+                long packed = 0, total = 0;
+                int seen = 0;
+                foreach (string file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)) {
+                    if (++seen > 2000)
+                        break;
+                    long length = new FileInfo(file).Length;
+                    total += length;
+                    if (Array.IndexOf(Packed, Path.GetExtension(file).ToLowerInvariant()) >= 0)
+                        packed += length;
+                }
+                return total > 0 && packed * 10 >= total * 8;
+            } catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (ArgumentException) { return false; }
         }
 
         /// <summary>Returns the first problem with the chosen paths, or null, and completes the archive name.</summary>

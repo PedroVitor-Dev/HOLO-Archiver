@@ -34,20 +34,60 @@
         <TextBox Name="Target" AutomationProperties.Name="Novo arquivo .holo"/>
       </DockPanel>
 
-      <TextBlock Text="PERFIL" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
-      <RadioButton Name="ProfileAuto" GroupName="Profile" IsChecked="True" Margin="0,0,0,10">
+      <Grid Margin="0,0,0,14">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition/>
+          <ColumnDefinition Width="20"/>
+          <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
         <StackPanel>
-          <TextBlock Text="Automático (recomendado)" FontWeight="SemiBold"/>
-          <TextBlock Text="Avalia transformações em registros, como JSONL, logs e SQL, e mantém o que reduzir o tamanho."
-                     Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+          <TextBlock Text="PERFIL" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+          <RadioButton Name="ProfileAuto" GroupName="Profile" IsChecked="True" Margin="0,0,0,10">
+            <StackPanel>
+              <TextBlock Text="Automático (recomendado)" FontWeight="SemiBold"/>
+              <TextBlock Text="Avalia registros como JSONL, logs e SQL." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                         Margin="0,2,0,0"/>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Name="ProfileFast" GroupName="Profile">
+            <StackPanel>
+              <TextBlock Text="Rápido" FontWeight="SemiBold"/>
+              <TextBlock Text="Pula a análise estrutural." Style="{StaticResource Muted}" Margin="0,2,0,0"/>
+            </StackPanel>
+          </RadioButton>
         </StackPanel>
-      </RadioButton>
-      <RadioButton Name="ProfileFast" GroupName="Profile" Margin="0,0,0,16">
+        <StackPanel Name="ProtectionPanel" Grid.Column="2">
+          <TextBlock Text="PROTEÇÃO CONTRA DANOS" Style="{StaticResource Caption}" Margin="0,0,0,8"/>
+          <RadioButton Name="ProtectionNormal" GroupName="Protection" IsChecked="True" Margin="0,0,0,10">
+            <StackPanel>
+              <TextBlock Text="Normal (recomendada)" FontWeight="SemiBold"/>
+              <TextBlock Text="Cerca de 10% a mais para reparar danos." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                         Margin="0,2,0,0"/>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Name="ProtectionHigh" GroupName="Protection" Margin="0,0,0,10">
+            <StackPanel>
+              <TextBlock Text="Alta" FontWeight="SemiBold"/>
+              <TextBlock Text="Cerca de 33% a mais; repara danos maiores." Style="{StaticResource Muted}" TextWrapping="Wrap"
+                         Margin="0,2,0,0"/>
+            </StackPanel>
+          </RadioButton>
+          <RadioButton Name="ProtectionNone" GroupName="Protection">
+            <StackPanel>
+              <TextBlock Text="Nenhuma" FontWeight="SemiBold"/>
+              <TextBlock Text="Menor tamanho; detecta danos, mas não repara." Style="{StaticResource Muted}"
+                         TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+          </RadioButton>
+        </StackPanel>
+      </Grid>
+      <CheckBox Name="Legacy" Margin="0,0,0,12">
         <StackPanel>
-          <TextBlock Text="Rápido" FontWeight="SemiBold"/>
-          <TextBlock Text="Pula a análise estrutural." Style="{StaticResource Muted}" Margin="0,2,0,0"/>
+          <TextBlock Text="Gravar no formato 0.5, compatível com o HOLO 1.0"/>
+          <TextBlock Text="Usa a proteção fixa do formato antigo, de cerca de 33%." Style="{StaticResource Muted}" FontSize="12"
+                     Margin="0,2,0,0"/>
         </StackPanel>
-      </RadioButton>
+      </CheckBox>
 
       <CheckBox Name="UseDictionary" Content="Usar um _dicionário local (.hdict)" Margin="0,0,0,8"/>
       <DockPanel Name="DictionaryRow" Margin="26,0,0,16">
@@ -63,8 +103,8 @@
               <Path Data="{StaticResource G.ShieldCheck}" Style="{StaticResource IconAccent}" StrokeThickness="2"/>
             </Canvas>
           </Viewbox>
-          <TextBlock TextWrapping="Wrap" Style="{StaticResource Muted}"
-                     Text="Os dois perfis usam a proteção RaptorQ padrão do formato. Depois, use Verificar para testar e Reparar para recuperar uma cópia danificada."/>
+          <TextBlock Name="Advice" TextWrapping="Wrap" Style="{StaticResource Muted}"
+                     Text="Com proteção, Verificar detecta danos e Reparar recupera uma cópia danificada."/>
         </DockPanel>
       </Border>
       <TextBlock Name="Error" Foreground="{DynamicResource B.Danger}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed"/>
