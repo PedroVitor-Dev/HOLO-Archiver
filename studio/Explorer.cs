@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
@@ -25,6 +26,7 @@ namespace HoloStudio
         private readonly string mode, path;
         private readonly bool? keepBoth;
         private readonly bool quiet;
+        private readonly List<string> items;
         private Window window;
         private TextBlock heading, detail, message;
         private ProgressBar progress;
@@ -38,7 +40,7 @@ namespace HoloStudio
             return argument == Pack || argument == ExtractHere || argument == ExtractTo || argument == LegacyExtract;
         }
 
-        internal static int Run(Application application, Engine engine, string[] args)
+        internal static int Run(Application application, Engine engine, string[] args, List<string> items)
         {
             bool? keepBoth = null;
             bool quiet = false;
@@ -51,15 +53,17 @@ namespace HoloStudio
                 }
             }
             string mode = args[0] == LegacyExtract ? ExtractTo : args[0];
-            var task = new Explorer(application, engine, mode, args[1], keepBoth, quiet);
+            var task = new Explorer(application, engine, mode, args[1], keepBoth, quiet, items);
             application.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             application.Dispatcher.BeginInvoke(new Action(task.Start));
             return application.Run();
         }
 
-        private Explorer(Application application, Engine engine, string mode, string path, bool? keepBoth, bool quiet)
+        private Explorer(Application application, Engine engine, string mode, string path, bool? keepBoth, bool quiet,
+            List<string> items)
         {
             this.quiet = quiet;
+            this.items = items;
             this.application = application;
             this.engine = engine;
             this.mode = mode;
@@ -105,9 +109,10 @@ namespace HoloStudio
             Exception failure = null;
             try {
                 string full = Path.GetFullPath(path);
-                if ((await engine.Read("studio-protocol")).Trim() != "2")
+                if ((await engine.Read("studio-protocol")).Trim() != "3")
                     throw new IOException("A versão do motor HOLO é incompatível com o Studio. Reinstale o HOLO Studio.");
-                if (mode == Pack) await Compress(full);
+                if (mode == Pack && items != null && items.Count > 1) await CompressMany(items);
+                else if (mode == Pack) await Compress(full);
                 else if (mode == ExtractTo) await ExtractToFolder(full);
                 else await ExtractHereAsync(full);
             } catch (OperationCanceledException) {
@@ -186,6 +191,31 @@ namespace HoloStudio
             heading.Text = "Compactando “" + Path.GetFileName(source) + "”";
             detail.Text = "Criando " + Path.GetFileName(target);
             await Files.WriteNew(engine, target, staging => new[] { "pack", source, staging }, false);
+        }
+
+        /// <summary>A selection becomes one archive named after its folder, like "Fotos.holo" inside "Fotos".</summary>
+        private async Task CompressMany(List<string> paths)
+        {
+            var sources = new List<string>();
+            foreach (string path in paths) {
+                string source = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (!Files.Exists(source))
+                    throw new IOException("O item não existe mais: " + source);
+                sources.Add(source);
+            }
+            string parent = ParentOf(sources[0]);
+            string folderName = Path.GetFileName(parent.TrimEnd(Path.DirectorySeparatorChar));
+            if (string.IsNullOrEmpty(folderName))
+                folderName = "Arquivos";
+            string target = Files.Unique(parent, folderName + ".holo", true);
+            window.Title = "Compactar com HOLO";
+            heading.Text = "Compactando " + sources.Count + " itens";
+            detail.Text = "Criando " + Path.GetFileName(target);
+            await Files.WriteNew(engine, target, staging => {
+                var args = new List<string> { "pack-items", staging };
+                args.AddRange(sources);
+                return args.ToArray();
+            }, false);
         }
 
         private async Task ExtractToFolder(string full)

@@ -182,7 +182,7 @@ namespace HoloStudio
                 using (RegistryKey key = Registry.CurrentUser.CreateSubKey(verb[0])) {
                     key.SetValue("", verb[1]);
                     key.SetValue("Icon", "\"" + Exe + "\",0");
-                    key.SetValue("MultiSelectModel", "Single");
+                    key.SetValue("MultiSelectModel", "Player");
                     using (RegistryKey command = key.CreateSubKey("command"))
                         command.SetValue("", "\"" + Exe + "\" " + verb[2] + " \"%1\"");
                 }

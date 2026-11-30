@@ -65,13 +65,13 @@ O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de
 
 | Comando | Aparece em | Resultado |
 | --- | --- | --- |
-| **Compactar com HOLO** | Arquivos e pastas | Cria `relatorio.holo` ao lado do item, sem a extensão original no nome. Se o nome já existir, cria `relatorio (2).holo`. |
+| **Compactar com HOLO** | Arquivos e pastas, um ou vários | Um item vira `relatorio.holo` ao lado dele, sem a extensão original no nome. Vários itens selecionados viram um único arquivo com o nome da pasta, como `Fotos.holo` dentro de `Fotos`. Se o nome já existir, cria `relatorio (2).holo`. |
 | **Extrair aqui** | Arquivos `.holo` | Um `.holo` feito de uma pasta volta como uma pasta com o nome do arquivo. Um `.holo` de um único arquivo coloca esse arquivo ao lado dele. |
 | **Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
 
 - Os comandos nunca substituem arquivos. Quando **Extrair aqui** encontra um nome já usado, uma janela do HOLO pergunta se deve manter os dois, com um nome numerado, ou cancelar.
 - Uma janela pequena de progresso só aparece quando a operação demora. **Cancelar** interrompe o trabalho sem deixar saída parcial. Um erro mostra a mensagem e oferece abrir o arquivo no Studio para verificar ou reparar.
-- Os comandos aceitam um item por vez e usam o ícone do HOLO. O menu clássico do Windows tem rótulos fixos, então o comando não mostra o nome da pasta de destino.
+- Os comandos usam o ícone do HOLO e aparecem também com vários itens selecionados. Extrair vários `.holo` de uma vez extrai cada um. O menu clássico do Windows tem rótulos fixos, então o comando não mostra o nome da pasta de destino.
 
 No Windows 11, abra **Mostrar mais opções** no menu de contexto ou pressione Shift+F10. Estes comandos usam o menu clássico do Explorador. [Integração com o Explorador](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
 
@@ -87,6 +87,6 @@ No Windows 11, abra **Mostrar mais opções** no menu de contexto ou pressione S
 
 O `build.ps1` também gera o `HOLO-Studio-Setup.exe`, com o Studio, o motor, a licença e este manual embutidos. O `package.ps1` gera o ZIP offline e o SHA-256 dos dois.
 
-O Studio usa WPF, compilado pelo .NET Framework 4.8 que acompanha o Windows. O `build.ps1` compila o motor Rust, lê a versão do `Cargo.toml` e gera o ícone a partir da logo branca. O Studio exige a versão `2` do protocolo exibida por `holo studio-protocol` e usa `holo list --long` para preencher a lista. O motor roda como subprocesso assíncrono, e a integração transporta código de saída, stdout e stderr.
+O Studio usa WPF, compilado pelo .NET Framework 4.8 que acompanha o Windows. O `build.ps1` compila o motor Rust, lê a versão do `Cargo.toml` e gera o ícone a partir da logo branca. O Studio exige a versão `3` do protocolo exibida por `holo studio-protocol`, usa `holo list --long` para preencher a lista e `holo pack-items` para compactar uma seleção. O motor roda como subprocesso assíncrono, e a integração transporta código de saída, stdout e stderr.
 
 O teste integrado (`HoloStudio.exe --smoke-workflow PASTA`) exercita criação, navegação, busca exata e semântica, prévia, extração completa e seletiva com conflitos, índice, diagnóstico, reparo, resgate, troca de tema e cancelamento com limpeza. O `studio\explorer-smoke.ps1` executa os comandos do Explorador como o registro os chama. O workflow Windows instala o pacote, confere os comandos, a associação e a versão registrada, roda os dois testes, desinstala e publica o ZIP e as capturas como artefatos. Para refazer as capturas desta página, execute `.\studio\screenshots.ps1`.

@@ -69,7 +69,7 @@ jobs:
               try {
                 if ($key.GetValue('') -cne $verbs[$verb][0]) { throw "Unexpected Explorer label: $verb" }
                 if ($key.GetValue('Icon') -ne ('"' + $exe + '",0')) { throw 'Explorer icon missing.' }
-                if ($key.GetValue('MultiSelectModel') -cne 'Single') { throw "Explorer command accepts many items: $verb" }
+                if ($key.GetValue('MultiSelectModel') -cne 'Player') { throw "Explorer command rejects a selection: $verb" }
                 $commandKey = $key.OpenSubKey('command')
                 try {
                   if ($commandKey.GetValue('') -ne ('"' + $exe + '" ' + $verbs[$verb][1] + ' "%1"')) {

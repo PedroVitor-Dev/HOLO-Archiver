@@ -29,7 +29,8 @@ pub use search::{TextHit, TextSearch};
 pub use semantic::SemanticHit;
 pub use split::Protection;
 pub use writer::{
-    Container, PackOptions, PackStats, pack_path, pack_path_with_dictionary, pack_path_with_options,
+    Container, PackOptions, PackStats, pack_items_with_options, pack_path,
+    pack_path_with_dictionary, pack_path_with_options,
 };
 
 pub const HEADER: &[u8; 6] = b"HOLO\x00\x05";

@@ -17,7 +17,7 @@ $exe = Join-Path $InstallRoot 'HoloStudio.exe'
 $marker = Join-Path $InstallRoot '.holo-studio-install'
 $files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'studio.md')
 
-# Classic Explorer menu commands. Every command acts on one item and never replaces existing files.
+# Classic Explorer menu commands. They accept a selection and never replace existing files.
 $verbs = [ordered]@{
     'Software\Classes\*\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
     'Software\Classes\Directory\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
@@ -50,7 +50,7 @@ function Add-ExplorerMenu {
         try {
             $key.SetValue('', $verbs[$path][0])
             $key.SetValue('Icon', ('"' + $exe + '",0'))
-            $key.SetValue('MultiSelectModel', 'Single')
+            $key.SetValue('MultiSelectModel', 'Player')
             $command = $key.CreateSubKey('command')
             try { $command.SetValue('', ('"' + $exe + '" ' + $verbs[$path][1] + ' "%1"')) }
             finally { $command.Dispose() }

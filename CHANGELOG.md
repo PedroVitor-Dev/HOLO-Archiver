@@ -8,6 +8,7 @@ A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêine
 - Proteção escolhível com `--protection normal | high | none`. O padrão normal acrescenta cerca de 12% a dados incompressíveis, contra 47% na 1.0; `high` repete a resistência da 1.0. [ADR-009](docs/decisions.md#adr-009--proteção-normal-como-padrão-do-07)
 - Blocos parecidos viram delta de um bloco anterior. Na bancada contra o RAR, os arquivos ficaram de 24% a 88% menores que na 1.0, e as versões, 5,9 vezes menores que no RAR padrão. [Medições](docs/desempenho-contra-rar.md#entrega-4--contêiner-07-na-cli)
 - `--format 0.5` grava o formato da 1.0 para quem ainda usa essa versão. A 1.0 não abre arquivos 0.7.
+- Explorador: **Compactar com HOLO** com vários itens selecionados cria um único arquivo com o nome da pasta, e os comandos de extração aceitam vários `.holo`. Novo `holo pack-items` para compactar vários itens; o Studio passa a exigir a versão 3 do protocolo.
 - Studio: escolha da proteção e do formato 0.5 ao compactar, aviso para conteúdo já comprimido, prévia de fotos, vídeo e áudio, e aviso em vez de bytes para outros binários.
 
 ## 1.0.1

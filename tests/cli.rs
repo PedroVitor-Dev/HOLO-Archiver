@@ -51,7 +51,7 @@ fn cli_packs_lists_extracts_and_reads_legacy_archive() -> io::Result<()> {
         run(&["--version"]),
         format!("holo {}\n", env!("CARGO_PKG_VERSION"))
     );
-    assert_eq!(run(&["studio-protocol"]), "2\n");
+    assert_eq!(run(&["studio-protocol"]), "3\n");
     run(&["pack", "windows/crlf.txt", "crlf.holo"]);
     assert_eq!(
         run(&["preview", "crlf.holo", "crlf.txt", "0", "16"]),
@@ -65,6 +65,18 @@ fn cli_packs_lists_extracts_and_reads_legacy_archive() -> io::Result<()> {
     assert!(
         old.starts_with("archive\tformat=0.5\t")
             && old.lines().next().unwrap().ends_with("\tprotection=high")
+    );
+    run(&[
+        "pack-items",
+        "items.holo",
+        "input",
+        "windows/crlf.txt",
+        "--protection",
+        "high",
+    ]);
+    assert_eq!(
+        run(&["list", "items.holo"]),
+        "file\t5\tcrlf.txt\ndir\t-\tinput\ndir\t-\tinput/empty\nfile\t5\tinput/notes.txt\n"
     );
     run(&["pack", "input", "bare.holo", "--protection", "none"]);
     let bare = run(&["list", "bare.holo", "--long"]);

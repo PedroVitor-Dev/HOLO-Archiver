@@ -72,7 +72,22 @@ pub fn pack_path_with_options(
     destination: &Path,
     options: PackOptions<'_>,
 ) -> io::Result<PackStats> {
-    pack_in_format(input, destination, options, 3, HEADER)
+    pack_in_format(&[input], destination, options, 3, HEADER)
+}
+
+/// Pack several files and folders, such as a selection in a file manager, as top-level entries of one
+/// folder archive. Their names must differ.
+pub fn pack_items_with_options(
+    inputs: &[&Path],
+    destination: &Path,
+    options: PackOptions<'_>,
+) -> io::Result<PackStats> {
+    if inputs.len() < 2 {
+        return Err(invalid(
+            "pack several items at once, or use pack_path_with_options",
+        ));
+    }
+    pack_in_format(inputs, destination, options, 3, HEADER)
 }
 
 #[cfg(test)]
@@ -83,7 +98,7 @@ pub(super) fn pack_at_level(
     zstd_level: i32,
 ) -> io::Result<PackStats> {
     pack_in_format(
-        input,
+        &[input],
         destination,
         PackOptions {
             dictionary,
@@ -100,21 +115,41 @@ pub(super) fn pack_v04(input: &Path, destination: &Path) -> io::Result<PackStats
 }
 
 fn pack_in_format(
-    input: &Path,
+    inputs: &[&Path],
     destination: &Path,
     options: PackOptions<'_>,
     zstd_level: i32,
     header: &[u8; 6],
 ) -> io::Result<PackStats> {
-    let input: std::path::PathBuf = input.components().collect();
-    let meta = checked_metadata(&input)?;
-    let input = input.canonicalize()?;
     let output_parent = parent(destination).canonicalize()?;
-    if meta.is_dir() && output_parent.starts_with(&input) {
-        return Err(invalid(
-            "archive output must be outside the source directory",
-        ));
+    let mut sources = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        let input: std::path::PathBuf = input.components().collect();
+        let meta = checked_metadata(&input)?;
+        let input = input.canonicalize()?;
+        if meta.is_dir() && output_parent.starts_with(&input) {
+            return Err(invalid(
+                "archive output must be outside the source directory",
+            ));
+        }
+        let name = input
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| invalid("source filename must be valid UTF-8"))?
+            .to_owned();
+        sources.push((name, input, meta));
     }
+    let items = sources.len() > 1;
+    if items {
+        sources.sort_unstable_by(|left, right| left.0.cmp(&right.0));
+        if sources.windows(2).any(|pair| pair[0].0 == pair[1].0) {
+            return Err(invalid("items to pack must have different names"));
+        }
+    }
+    let Some((_, input, meta)) = sources.first() else {
+        return Err(invalid("nothing to pack"));
+    };
+    let (input, meta) = (input.clone(), meta.clone());
     require_new(destination)?;
 
     let mut staging = profile::time(Phase::OutputCreate, || {
@@ -146,7 +181,7 @@ fn pack_in_format(
         encoder,
         dictionary,
         manifest: Manifest {
-            folder: meta.is_dir(),
+            folder: items || meta.is_dir(),
             chunks: Vec::new(),
             entries: Vec::new(),
             dictionary: None,
@@ -173,7 +208,28 @@ fn pack_in_format(
         writer.stats.archive_bytes = HEADER.len() as u64;
     }
 
-    if meta.is_dir() {
+    if items {
+        writer.discovered = sources.len();
+        if writer.discovered > writer.limits.0 {
+            return Err(invalid("too many archive entries"));
+        }
+        for (name, path, meta) in &sources {
+            check_path(name)?;
+            if meta.is_dir() {
+                writer.manifest.entries.push(Entry {
+                    path: name.clone(),
+                    file: None,
+                });
+                writer.walk(path, name, meta)?;
+            } else {
+                let file = writer.read_file(path, name)?;
+                writer.manifest.entries.push(Entry {
+                    path: name.clone(),
+                    file: Some(file),
+                });
+            }
+        }
+    } else if meta.is_dir() {
         writer.walk(&input, "", &meta)?;
     } else {
         let name = input

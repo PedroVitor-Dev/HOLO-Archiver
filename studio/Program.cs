@@ -20,6 +20,13 @@ namespace HoloStudio
         [STAThread]
         public static int Main(string[] args)
         {
+            // Before any window: a process whose selection item went to another one ends here.
+            System.Collections.Generic.List<string> selection = null;
+            if (args.Length >= 2 && args[0] == Explorer.Pack) {
+                selection = Selection.Gather(Path.GetFullPath(args[1]));
+                if (selection == null)
+                    return 0;
+            }
             var application = new Application();
             application.DispatcherUnhandledException += (sender, e) => Report(e);
             Theme.Load(application);
@@ -34,7 +41,7 @@ namespace HoloStudio
             string executable = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "holo.exe");
             using (var engine = new Engine(executable)) {
                 if (args.Length >= 2 && Explorer.Handles(args[0]))
-                    return Explorer.Run(application, engine, args);
+                    return Explorer.Run(application, engine, args, selection);
                 if (args.Length >= 2 && args[0] == "--screenshot")
                     return Smoke.Screenshot(application, engine, args);
                 var studio = new Studio(engine, settings);

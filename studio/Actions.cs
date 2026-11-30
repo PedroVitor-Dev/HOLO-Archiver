@@ -529,7 +529,7 @@ namespace HoloStudio
         {
             if (protocolChecked)
                 return;
-            if ((await engine.Read("studio-protocol")).Trim() != "2")
+            if ((await engine.Read("studio-protocol")).Trim() != "3")
                 throw new IOException("A versão do motor HOLO é incompatível com o Studio. Reinstale o HOLO Studio.");
             protocolChecked = true;
         }

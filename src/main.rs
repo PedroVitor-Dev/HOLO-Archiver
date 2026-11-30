@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use holo_archiver::archive::{
     Archive, Container, Dictionary, Domain, GroupState, HEADER, PackOptions, Protection,
-    pack_path_with_options, write_recovered_bytes,
+    pack_items_with_options, pack_path_with_options, write_recovered_bytes,
 };
 use holo_archiver::{MAX_ARCHIVE, profile, unpack};
 
@@ -79,11 +79,23 @@ fn run() -> io::Result<()> {
             Ok(())
         }
         [command] if command == "studio-protocol" => {
-            println!("2");
+            println!("3");
             Ok(())
         }
         [command, input, output, options @ ..] if command == "pack" => {
-            run_pack(Path::new(input), Path::new(output), options)
+            run_pack(&[Path::new(input)], Path::new(output), options)
+        }
+        [command, output, rest @ ..] if command == "pack-items" => {
+            let split = rest
+                .iter()
+                .position(|arg| arg.to_str().is_some_and(|arg| arg.starts_with("--")))
+                .unwrap_or(rest.len());
+            let (items, options) = rest.split_at(split);
+            if items.len() < 2 {
+                return Err(io::Error::new(io::ErrorKind::InvalidInput, usage()));
+            }
+            let items: Vec<_> = items.iter().map(Path::new).collect();
+            run_pack(&items, Path::new(output), options)
         }
         [command, operation, raw, output, domain, license, origin]
             if command == "dict" && operation == "create" =>
@@ -324,7 +336,7 @@ fn utf8(value: &OsStr) -> io::Result<&str> {
     })
 }
 
-fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> io::Result<()> {
+fn run_pack(inputs: &[&Path], output: &Path, mut options: &[std::ffi::OsString]) -> io::Result<()> {
     let mut dictionary = None;
     let mut structured = None;
     let mut format = None;
@@ -367,15 +379,15 @@ fn run_pack(input: &Path, output: &Path, mut options: &[std::ffi::OsString]) -> 
         Some("0.5") => Container::V05,
         _ => Container::V07(protection.unwrap_or_default()),
     };
-    let stats = pack_path_with_options(
-        input,
-        output,
-        PackOptions {
-            dictionary: dictionary.as_ref(),
-            structured: structured.unwrap_or(true),
-            container,
-        },
-    )?;
+    let options = PackOptions {
+        dictionary: dictionary.as_ref(),
+        structured: structured.unwrap_or(true),
+        container,
+    };
+    let stats = match inputs {
+        [input] => pack_path_with_options(input, output, options)?,
+        _ => pack_items_with_options(inputs, output, options)?,
+    };
     println!(
         "Original: {} B | Unique: {} B | Stored before protection: {} B | Archive: {} B",
         stats.original_bytes, stats.unique_bytes, stats.stored_bytes, stats.archive_bytes
@@ -451,5 +463,5 @@ fn print_exact_search(archive: &mut Archive<File>, query: &str) -> io::Result<()
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.7 | 0.5] [--protection normal | high | none]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.7 | 0.5] [--protection normal | high | none]\n  holo pack-items OUTPUT.holo ITEM ITEM... [pack options]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
 }
