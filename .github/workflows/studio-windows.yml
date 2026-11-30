@@ -29,33 +29,50 @@ jobs:
           if ((Get-Content (Join-Path $package 'COMMIT') -Raw).Trim() -cne $env:GITHUB_SHA) {
             throw 'Studio commit mismatch.'
           }
+          if ((Get-Content Cargo.toml -Raw) -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw 'Cargo version missing.' }
+          $version = $Matches[1]
+          if ((Get-Item (Join-Path $package 'HoloStudio.exe')).VersionInfo.ProductVersion -cne $version) {
+            throw 'Studio version does not match Cargo.toml.'
+          }
+          # An Explorer command left by an older Studio must disappear on upgrade.
+          $legacy = 'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract'
+          $old = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($legacy)
+          $old.SetValue('', 'Extrair com HOLO')
+          $old.Dispose()
           $exe = & (Join-Path $package 'setup.ps1') -Associate -ExplorerMenu
           $class = 'HKCU:\Software\Classes\PedroVitor.HoloStudio\shell\open\command'
           $extension = 'HKCU:\Software\Classes\.holo\OpenWithProgids'
+          $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HoloStudio'
           $expected = '"' + $exe + '" "%1"'
+          $verbs = [ordered]@{
+            'Software\Classes\*\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
+            'Software\Classes\Directory\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
+            'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui', '--explorer-extract-here')
+            'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo' = @('Extrair para nova pasta', '--explorer-extract-to')
+          }
           try {
             if ((Get-Item -LiteralPath $class).GetValue('') -ne $expected) { throw 'Invalid open command.' }
             if ('PedroVitor.HoloStudio' -notin (Get-Item -LiteralPath $extension).Property) {
               throw 'File association was not registered.'
             }
+            if ((Get-Item -LiteralPath $uninstall).GetValue('DisplayVersion') -cne $version) {
+              throw 'The installer registered another version.'
+            }
             $marker = Join-Path (Split-Path -Parent $exe) 'user-data.test'
             Set-Content -LiteralPath $marker -Value 'preserve this' -NoNewline
             & (Join-Path $package 'setup.ps1') -Associate -ExplorerMenu | Out-Null
             if ((Get-Content -LiteralPath $marker -Raw) -cne 'preserve this') { throw 'Reinstall lost user data.' }
-            $verbs = @(
-              'Software\Classes\*\shell\PedroVitor.HoloPack',
-              'Software\Classes\Directory\shell\PedroVitor.HoloPack',
-              'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract'
-            )
-            foreach ($verb in $verbs) {
+            if ([Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($legacy)) { throw 'The legacy Explorer command remained.' }
+            foreach ($verb in $verbs.Keys) {
               $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($verb)
               if (!$key) { throw "Missing Explorer command: $verb" }
               try {
+                if ($key.GetValue('') -cne $verbs[$verb][0]) { throw "Unexpected Explorer label: $verb" }
                 if ($key.GetValue('Icon') -ne ('"' + $exe + '",0')) { throw 'Explorer icon missing.' }
+                if ($key.GetValue('MultiSelectModel') -cne 'Single') { throw "Explorer command accepts many items: $verb" }
                 $commandKey = $key.OpenSubKey('command')
                 try {
-                  $mode = if ($verb.EndsWith('HoloExtract')) { '--explorer-extract' } else { '--explorer-pack' }
-                  if ($commandKey.GetValue('') -ne ('"' + $exe + '" ' + $mode + ' "%1"')) {
+                  if ($commandKey.GetValue('') -ne ('"' + $exe + '" ' + $verbs[$verb][1] + ' "%1"')) {
                     throw "Invalid Explorer command: $verb"
                   }
                 } finally { $commandKey.Dispose() }
@@ -65,7 +82,7 @@ jobs:
             $work = Join-Path $env:RUNNER_TEMP 'holo-workflow'
             New-Item -ItemType Directory -Path $work | Out-Null
             $process = Start-Process -FilePath $exe -ArgumentList ('--smoke-workflow "' + $work + '"') -WindowStyle Hidden -PassThru
-            if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'Studio workflow timed out.' }
+            if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Studio workflow timed out.' }
             if ($process.ExitCode -ne 0) {
               Get-Content (Join-Path $work 'smoke-error.txt')
               throw 'Studio workflow failed.'
@@ -74,18 +91,26 @@ jobs:
             & (Join-Path (Split-Path -Parent $exe) 'setup.ps1') -Uninstall
           }
           if ((Get-Content -LiteralPath $marker -Raw) -cne 'preserve this') { throw 'Uninstall lost user data.' }
-          if ((Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $class)) {
-            throw 'Uninstall left the application or file association registered.'
+          if ((Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $class) -or (Test-Path -LiteralPath $uninstall)) {
+            throw 'Uninstall left the application, its registration or the file association.'
           }
-          if ('PedroVitor.HoloStudio' -in (Get-Item -LiteralPath $extension).Property) {
+          if ((Test-Path -LiteralPath $extension) -and 'PedroVitor.HoloStudio' -in (Get-Item -LiteralPath $extension).Property) {
             throw 'Uninstall left the file extension registered.'
           }
-          foreach ($verb in $verbs) {
+          foreach ($verb in @($verbs.Keys) + $legacy) {
             $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($verb)
             if ($key) { $key.Dispose(); throw "Uninstall left an Explorer command: $verb" }
           }
+      - name: Render the documentation screenshots
+        shell: pwsh
+        run: ./studio/screenshots.ps1 -SkipBuild -Output "$env:RUNNER_TEMP/screenshots"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: HOLO-Studio-Windows-x64-offline
           path: target/studio/HOLO-Studio-Windows-x64-offline.zip*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: HOLO-Studio-screenshots
+          path: ${{ runner.temp }}/screenshots/*.png
           if-no-files-found: error

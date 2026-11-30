@@ -17,13 +17,33 @@ $exe = Join-Path $InstallRoot 'HoloStudio.exe'
 $marker = Join-Path $InstallRoot '.holo-studio-install'
 $files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'studio.md')
 
+# Classic Explorer menu commands. Every command acts on one item and never replaces existing files.
 $verbs = [ordered]@{
     'Software\Classes\*\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
     'Software\Classes\Directory\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
-    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract' = @('Extrair com HOLO', '--explorer-extract')
+    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui', '--explorer-extract-here')
+    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo' = @('Extrair para nova pasta', '--explorer-extract-to')
+}
+$legacyVerbs = @('Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract')
+
+function Remove-Verbs([string[]]$Paths) {
+    foreach ($path in $Paths) { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($path, $false) }
+}
+
+# Removes registry keys left empty by the commands and the association, innermost first.
+function Remove-EmptyKeys {
+    $registry = [Microsoft.Win32.Registry]::CurrentUser
+    foreach ($path in @('Software\Classes\SystemFileAssociations\.holo\shell', 'Software\Classes\SystemFileAssociations\.holo',
+                        'Software\Classes\.holo\OpenWithProgids', 'Software\Classes\.holo')) {
+        $key = $registry.OpenSubKey($path)
+        if (!$key) { continue }
+        try { $empty = $key.SubKeyCount -eq 0 -and $key.ValueCount -eq 0 } finally { $key.Dispose() }
+        if ($empty) { $registry.DeleteSubKey($path, $false) }
+    }
 }
 
 function Add-ExplorerMenu {
+    Remove-Verbs $legacyVerbs
     $registry = [Microsoft.Win32.Registry]::CurrentUser
     foreach ($path in $verbs.Keys) {
         $key = $registry.CreateSubKey($path)
@@ -47,6 +67,17 @@ function Remove-Association {
     }
 }
 
+# Asks the Explorer to reload icons and menu commands after association changes.
+function Update-Shell {
+    if (!('HoloSetup.Shell' -as [type])) {
+        Add-Type -Namespace HoloSetup -Name Shell -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("shell32.dll")]
+public static extern void SHChangeNotify(int eventId, uint flags, System.IntPtr first, System.IntPtr second);
+'@
+    }
+    [HoloSetup.Shell]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+}
+
 if ($Uninstall) {
     if (!(Test-Path -LiteralPath $marker -PathType Leaf)) { throw 'Studio installation not found.' }
     foreach ($name in $files) {
@@ -56,13 +87,13 @@ if ($Uninstall) {
     Remove-Item -LiteralPath $marker
     if (!$NoRegistration) {
         Remove-Association
-        foreach ($path in $verbs.Keys) {
-            [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($path, $false)
-        }
+        Remove-Verbs (@($verbs.Keys) + $legacyVerbs)
+        Remove-EmptyKeys
         if (Test-Path -LiteralPath $registered) { Remove-Item -LiteralPath $registered -Recurse }
         $menu = [Environment]::GetFolderPath('Programs')
         $shortcut = Join-Path $menu 'HOLO Studio.lnk'
         if (Test-Path -LiteralPath $shortcut -PathType Leaf) { Remove-Item -LiteralPath $shortcut }
+        Update-Shell
     }
     if (!(Get-ChildItem -LiteralPath $InstallRoot -Force)) { Remove-Item -LiteralPath $InstallRoot }
     Write-Output 'HOLO Studio removed.'
@@ -84,6 +115,8 @@ if ((Test-Path -LiteralPath $InstallRoot) -and !(Test-Path -LiteralPath $marker 
 if ([IO.Path]::GetFullPath($PSScriptRoot) -eq $InstallRoot) {
     throw 'Run setup from the extracted package, outside the installation folder.'
 }
+$version = (Get-Item -LiteralPath (Join-Path $PSScriptRoot 'HoloStudio.exe')).VersionInfo.ProductVersion
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'The package does not carry a HOLO Studio version.' }
 New-Item -ItemType Directory -Path $InstallRoot -Force | Out-Null
 foreach ($name in $files) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $InstallRoot $name) -Force
@@ -99,9 +132,19 @@ if (!$NoRegistration) {
 
     New-Item -Path $registered -Force | Out-Null
     $setup = Join-Path $InstallRoot 'setup.ps1'
-    New-ItemProperty -Path $registered -Name DisplayName -Value 'HOLO Studio' -Force | Out-Null
-    New-ItemProperty -Path $registered -Name DisplayIcon -Value $exe -Force | Out-Null
-    New-ItemProperty -Path $registered -Name UninstallString -Value ('powershell.exe -NoProfile -File "' + $setup + '" -Uninstall') -Force | Out-Null
+    $size = [int]((Get-ChildItem -LiteralPath $InstallRoot -File | Measure-Object -Property Length -Sum).Sum / 1KB)
+    $entries = [ordered]@{
+        DisplayName = 'HOLO Studio'; DisplayVersion = $version; Publisher = 'HOLO Archiver'; DisplayIcon = $exe
+        InstallLocation = $InstallRoot
+        UninstallString = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + $setup + '" -Uninstall'
+    }
+    foreach ($name in $entries.Keys) {
+        New-ItemProperty -Path $registered -Name $name -Value $entries[$name] -Force | Out-Null
+    }
+    foreach ($name in @('NoModify', 'NoRepair')) {
+        New-ItemProperty -Path $registered -Name $name -PropertyType DWord -Value 1 -Force | Out-Null
+    }
+    New-ItemProperty -Path $registered -Name EstimatedSize -PropertyType DWord -Value $size -Force | Out-Null
 
     if ($ExplorerMenu) { Add-ExplorerMenu }
     if ($Associate) {
@@ -116,5 +159,6 @@ if (!$NoRegistration) {
         New-Item -Path $extension -Force | Out-Null
         New-ItemProperty -Path $extension -Name $progId -PropertyType String -Value '' -Force | Out-Null
     }
+    if ($ExplorerMenu -or $Associate) { Update-Shell }
 }
 Write-Output $exe
