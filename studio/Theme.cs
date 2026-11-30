@@ -52,9 +52,7 @@ namespace HoloStudio
         internal static void Load(Application app)
         {
             application = app;
-            Assembly assembly = Assembly.GetExecutingAssembly();
-            using (Stream stream = assembly.GetManifestResourceStream("Theme.xaml"))
-                app.Resources.MergedDictionaries.Add((ResourceDictionary)XamlReader.Load(stream));
+            app.Resources.MergedDictionaries.Add(Load<ResourceDictionary>("Theme.xaml"));
             logoBlack = Crop(LoadBitmap("LogoBlack.png"));
             logoWhite = Crop(LoadBitmap("LogoWhite.png"));
             SystemEvents.UserPreferenceChanged += (sender, args) => {
@@ -67,10 +65,16 @@ namespace HoloStudio
         internal static BitmapSource Logo { get { return Dark ? logoWhite : logoBlack; } }
         internal static BitmapSource LogoFor(bool dark) { return dark ? logoWhite : logoBlack; }
 
+        /// <summary>Loads embedded XAML. The installer shares these files under another assembly name.</summary>
         internal static T Load<T>(string resource) where T : class
         {
-            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
-                return (T)XamlReader.Load(stream);
+            Assembly assembly = Assembly.GetExecutingAssembly();
+            string text;
+            using (Stream stream = assembly.GetManifestResourceStream(resource))
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+                text = reader.ReadToEnd();
+            text = text.Replace("assembly=HoloStudio\"", "assembly=" + assembly.GetName().Name + "\"");
+            return (T)XamlReader.Parse(text);
         }
 
         /// <summary>Raised for every window loaded from XAML; the screenshot mode uses it to capture dialogs.</summary>

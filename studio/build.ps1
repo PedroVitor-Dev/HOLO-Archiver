@@ -39,6 +39,19 @@ try {
         @references @resources @sources
     if ($LASTEXITCODE -ne 0) { throw 'Studio build failed.' }
     Copy-Item -LiteralPath (Join-Path $root 'target\release\holo.exe') -Destination $output -Force
+
+    # The graphical installer embeds the Studio, the engine, the license and the manual in one executable.
+    $setupSources = Join-Path $PSScriptRoot 'setup'
+    $setup = Join-Path $output 'HOLO-Studio-Setup.exe'
+    $payload = @(
+        @((Join-Path $output 'HoloStudio.exe'), 'HoloStudio.exe'), @((Join-Path $output 'holo.exe'), 'holo.exe'),
+        @((Join-Path $root 'LICENSE'), 'LICENSE'), @((Join-Path $root 'docs\studio.md'), 'studio.md')
+    ) | ForEach-Object { '/resource:' + $_[0] + ',payload/' + $_[1] }
+    & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /warnaserror "/out:$setup" "/win32icon:$icon" `
+        @references "/resource:$PSScriptRoot\Theme.xaml,Theme.xaml" "/resource:$setupSources\SetupWindow.xaml,SetupWindow.xaml" `
+        "/resource:$black,LogoBlack.png" "/resource:$white,LogoWhite.png" @payload `
+        (Join-Path $PSScriptRoot 'Theme.cs') (Join-Path $PSScriptRoot 'WindowCapture.cs') (Join-Path $setupSources 'Installer.cs') (Join-Path $setupSources 'Setup.cs') $assembly
+    if ($LASTEXITCODE -ne 0) { throw 'Studio installer build failed.' }
     Write-Output $exe
 }
 finally { Pop-Location }

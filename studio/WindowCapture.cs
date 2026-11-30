@@ -1,0 +1,76 @@
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace HoloStudio
+{
+    /// <summary>Saves a window as PNG for the documentation screenshots, title bar included.</summary>
+    internal static class WindowCapture
+    {
+#pragma warning disable 0649
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Bounds
+        {
+            public int Left, Top, Right, Bottom;
+        }
+#pragma warning restore 0649
+
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Bounds bounds);
+        [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Bounds bounds, int size);
+        [DllImport("user32.dll")] private static extern IntPtr GetWindowDC(IntPtr window);
+        [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr window, IntPtr context);
+        [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr window, IntPtr context, uint flags);
+        [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr context);
+        [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr context, int width, int height);
+        [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr context, IntPtr item);
+        [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr item);
+        [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr context);
+
+        /// <summary>Captures the whole window, title bar included, without showing it on screen.</summary>
+        internal static void Save(Window window, string output)
+        {
+            IntPtr handle = new WindowInteropHelper(window).Handle;
+            Bounds outer, frame;
+            GetWindowRect(handle, out outer);
+            if (DwmGetWindowAttribute(handle, 9, out frame, Marshal.SizeOf(typeof(Bounds))) != 0)
+                frame = outer;
+            int width = outer.Right - outer.Left, height = outer.Bottom - outer.Top;
+            IntPtr screen = GetWindowDC(handle);
+            IntPtr memory = CreateCompatibleDC(screen);
+            IntPtr bitmap = CreateCompatibleBitmap(screen, width, height);
+            IntPtr previous = SelectObject(memory, bitmap);
+            BitmapSource image;
+            try {
+                if (!PrintWindow(handle, memory, 2))
+                    throw new IOException("PrintWindow falhou.");
+                SelectObject(memory, previous);
+                image = Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            } finally {
+                DeleteObject(bitmap);
+                DeleteDC(memory);
+                ReleaseDC(handle, screen);
+            }
+            var crop = new Int32Rect(frame.Left - outer.Left, frame.Top - outer.Top,
+                Math.Min(frame.Right - frame.Left, width), Math.Min(frame.Bottom - frame.Top, height));
+            BitmapSource cropped = new CroppedBitmap(image, crop);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(cropped, PixelFormats.Bgr24, null, 0)));
+            using (FileStream stream = File.Create(output))
+                encoder.Save(stream);
+        }
+
+        /// <summary>Documentation hook: saves the first rendered window to the path, then closes it.</summary>
+        internal static void SaveFirst(Window window, string output)
+        {
+            window.ContentRendered += async (sender, e) => {
+                await System.Threading.Tasks.Task.Delay(600);
+                Save(window, Path.GetFullPath(output));
+                window.Close();
+            };
+        }
+    }
+}

@@ -15,6 +15,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Cannot identify Studio commit.' }
 [IO.File]::WriteAllText((Join-Path $package 'COMMIT'), "$commit`n")
 $zip = Join-Path $output 'HOLO-Studio-Windows-x64-offline.zip'
 Compress-Archive -Path (Join-Path $package '*') -DestinationPath $zip -Force
-$hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-[IO.File]::WriteAllText("$zip.sha256", "$hash  $([IO.Path]::GetFileName($zip))`n")
+foreach ($file in @($zip, (Join-Path $output 'HOLO-Studio-Setup.exe'))) {
+    $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText("$file.sha256", "$hash  $([IO.Path]::GetFileName($file))`n")
+}
 Write-Output $zip

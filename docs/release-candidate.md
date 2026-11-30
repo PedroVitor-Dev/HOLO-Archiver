@@ -20,7 +20,7 @@ A CLI roda com o executável extraído. Para o Studio, extraia o ZIP e siga o [m
 
 ## Publicar uma versão
 
-Uma tag `v*` dispara o workflow `release.yml`. Ele confere que a tag corresponde à versão do `Cargo.toml`, compila e verifica a CLI de Windows, Linux e macOS, gera o instalador offline do Studio e cria a Release no GitHub com os pacotes, os arquivos `.sha256` e a seção da versão no histórico como notas. Para uma tag que já existe, execute o workflow manualmente pela aba Actions e informe a tag. Uma Release existente recebe os pacotes novos no lugar dos anteriores.
+Uma tag `v*` dispara o workflow `release.yml`. Ele confere que a tag corresponde à versão do `Cargo.toml`, compila e verifica a CLI de Windows, Linux e macOS, gera o instalador gráfico e o ZIP offline do Studio e cria a Release no GitHub com os pacotes, os arquivos `.sha256` e a seção da versão no histórico como notas. Para uma tag que já existe, execute o workflow manualmente pela aba Actions e informe a tag. Uma Release existente recebe os pacotes novos no lugar dos anteriores.
 
 ## Critérios de bloqueio
 

@@ -58,7 +58,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-studio
-          path: target/studio/HOLO-Studio-Windows-x64-offline.zip*
+          path: |
+            target/studio/HOLO-Studio-Windows-x64-offline.zip*
+            target/studio/HOLO-Studio-Setup.exe*
           if-no-files-found: error
 
   publish:
@@ -91,7 +93,8 @@ jobs:
           $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
           [IO.File]::WriteAllText($notes, $section.Groups[1].Value.Trim() + "`n")
           $assets = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'assets') -File | ForEach-Object FullName)
-          if ($assets.Count -ne 8) { throw "Expected 8 release files, found $($assets.Count)." }
+          # Three CLI packages and the offline ZIP, each with its .sha256; tags from 1.0.1 on also carry the installer.
+          if ($assets.Count -lt 8) { throw "Expected at least 8 release files, found $($assets.Count)." }
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:TAG @assets --clobber

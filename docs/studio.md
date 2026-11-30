@@ -49,17 +49,17 @@ O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e 
 
 ![Selo de verificação de um arquivo danificado e recuperável](images/studio-verificacao.png)
 
-## Instalar offline
+## Instalar
 
-Extraia o ZIP do Studio e execute o instalador na pasta extraída em uma sessão de PowerShell:
+Baixe o `HOLO-Studio-Setup.exe` da página da versão e abra o arquivo. O assistente mostra a pasta de instalação, a licença e duas opções, marcadas por padrão: abrir arquivos `.holo` com o Studio e adicionar os comandos do Explorador descritos abaixo. A instalação é por usuário, não pede permissão de administrador, inclui o motor Rust e aparece na lista de aplicativos do Windows com a versão instalada. Para atualizar, abra o instalador de uma versão nova. Requer Windows x64 com .NET Framework 4.8, que acompanha o Windows 10 e o 11.
 
-```powershell
-.\setup.ps1 -Associate -ExplorerMenu
-```
+O instalador ainda não tem assinatura digital. Na primeira execução, o SmartScreen pode mostrar "O Windows protegeu o computador". Confira o SHA-256 publicado com o arquivo e escolha **Mais informações > Executar assim mesmo**.
 
-`-Associate` registra o Studio como opção de abertura de arquivos `.holo`, com o ícone do HOLO. O Windows continua encarregado de escolher o aplicativo padrão. `-ExplorerMenu` instala os comandos do Explorador de Arquivos descritos abaixo. Sem opções, o instalador copia o Studio e cria o atalho no menu Iniciar. A instalação é por usuário, inclui o motor Rust e aparece na lista de aplicativos do Windows com a versão instalada. Requer Windows x64 com .NET Framework 4.8.
+Para desinstalar, use a lista de aplicativos do Windows. A desinstalação remove o Studio, os comandos, a associação e o atalho, e preserva o cache de dicionários, as preferências e os arquivos do usuário.
 
-Para desinstalar, use a lista de aplicativos do Windows ou execute o `setup.ps1 -Uninstall` da pasta de instalação. A desinstalação remove os comandos, a associação e o ícone, e preserva o cache de dicionários, as preferências e os arquivos do usuário.
+Para automações, `HOLO-Studio-Setup.exe --quiet` instala sem janelas, e `--no-associate` ou `--no-explorer-menu` deixam de fora a associação ou os comandos. `--uninstall --quiet` desinstala. O código de saída é 0 em caso de sucesso, e os erros ficam em `%TEMP%\HOLO-Studio-Setup.log`.
+
+O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de PowerShell na pasta extraída, `.\setup.ps1 -Associate -ExplorerMenu`. Os parâmetros equivalem às opções do assistente, e `setup.ps1 -Uninstall`, na pasta de instalação, desinstala.
 
 ## Usar pelo Explorador de Arquivos
 
@@ -84,6 +84,8 @@ No Windows 11, abra **Mostrar mais opções** no menu de contexto ou pressione S
 .\target\studio\HoloStudio.exe
 .\studio\package.ps1
 ```
+
+O `build.ps1` também gera o `HOLO-Studio-Setup.exe`, com o Studio, o motor, a licença e este manual embutidos. O `package.ps1` gera o ZIP offline e o SHA-256 dos dois.
 
 O Studio usa WPF, compilado pelo .NET Framework 4.8 que acompanha o Windows. O `build.ps1` compila o motor Rust, lê a versão do `Cargo.toml` e gera o ícone a partir da logo branca. O Studio exige a versão `2` do protocolo exibida por `holo studio-protocol` e usa `holo list --long` para preencher a lista. O motor roda como subprocesso assíncrono, e a integração transporta código de saída, stdout e stderr.
 

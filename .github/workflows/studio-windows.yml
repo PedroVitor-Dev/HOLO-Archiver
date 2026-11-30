@@ -101,13 +101,59 @@ jobs:
             $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($verb)
             if ($key) { $key.Dispose(); throw "Uninstall left an Explorer command: $verb" }
           }
+      - name: Install and remove with the graphical installer in quiet mode
+        shell: pwsh
+        run: |
+          $setup = './target/studio/HOLO-Studio-Setup.exe'
+          $hash = (Get-FileHash -LiteralPath $setup).Hash.ToLowerInvariant()
+          if ((Get-Content "$setup.sha256" -Raw).TrimEnd() -cne "$hash  HOLO-Studio-Setup.exe") { throw 'Installer checksum mismatch.' }
+          if ((Get-Content Cargo.toml -Raw) -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw 'Cargo version missing.' }
+          $version = $Matches[1]
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\HOLO Studio'
+          # The script test above keeps a user file in the folder on purpose.
+          if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
+          $log = Join-Path $env:TEMP 'HOLO-Studio-Setup.log'
+          $process = Start-Process -FilePath $setup -ArgumentList '--quiet' -PassThru
+          if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Installer timed out.' }
+          if ($process.ExitCode -ne 0) { Get-Content $log -ErrorAction SilentlyContinue; throw 'Installer failed.' }
+          $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HoloStudio'
+          $entry = Get-ItemProperty -LiteralPath $uninstall
+          if ($entry.DisplayVersion -cne $version) { throw 'The installer registered another version.' }
+          if ($entry.UninstallString -cne ('"' + (Join-Path $root 'HoloStudioSetup.exe') + '" --uninstall')) {
+            throw 'Unexpected uninstall command.'
+          }
+          foreach ($name in @('HoloStudio.exe', 'holo.exe', 'LICENSE', 'studio.md', 'HoloStudioSetup.exe')) {
+            if (!(Test-Path -LiteralPath (Join-Path $root $name))) { throw "Installer missed $name." }
+          }
+          foreach ($key in @('HKCU:\Software\Classes\PedroVitor.HoloStudio',
+                             'HKCU:\Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere',
+                             'HKCU:\Software\Classes\Directory\shell\PedroVitor.HoloPack')) {
+            if (!(Test-Path -LiteralPath $key)) { throw "Installer did not register $key." }
+          }
+          $work = Join-Path $env:RUNNER_TEMP 'holo-setup-workflow'
+          New-Item -ItemType Directory -Path $work | Out-Null
+          $studio = Start-Process -FilePath (Join-Path $root 'HoloStudio.exe') -ArgumentList ('--smoke-workflow "' + $work + '"') -PassThru
+          if (!$studio.WaitForExit(60000)) { $studio.Kill(); throw 'Installed Studio workflow timed out.' }
+          if ($studio.ExitCode -ne 0) { Get-Content (Join-Path $work 'smoke-error.txt'); throw 'Installed Studio workflow failed.' }
+          # The installed copy relaunches itself from a temporary folder, so wait for the folder to go away.
+          $process = Start-Process -FilePath (Join-Path $root 'HoloStudioSetup.exe') -ArgumentList '--uninstall --quiet' -PassThru
+          if (!$process.WaitForExit(30000) -or $process.ExitCode -ne 0) { throw 'Uninstaller did not start.' }
+          $deadline = (Get-Date).AddSeconds(60)
+          while ((Test-Path -LiteralPath $root) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path -LiteralPath $root) { Get-Content $log -ErrorAction SilentlyContinue; throw 'Uninstall left the folder.' }
+          foreach ($key in @($uninstall, 'HKCU:\Software\Classes\PedroVitor.HoloStudio', 'HKCU:\Software\Classes\*\shell\PedroVitor.HoloPack',
+                             'HKCU:\Software\Classes\SystemFileAssociations\.holo')) {
+            if (Test-Path -LiteralPath $key) { throw "Uninstall left $key." }
+          }
       - name: Render the documentation screenshots
         shell: pwsh
         run: ./studio/screenshots.ps1 -SkipBuild -Output "$env:RUNNER_TEMP/screenshots"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: HOLO-Studio-Windows-x64-offline
-          path: target/studio/HOLO-Studio-Windows-x64-offline.zip*
+          path: |
+            target/studio/HOLO-Studio-Windows-x64-offline.zip*
+            target/studio/HOLO-Studio-Setup.exe*
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
