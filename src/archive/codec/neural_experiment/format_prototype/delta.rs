@@ -2,8 +2,9 @@
 //!
 //! Fingerprints of each chunk find an earlier chunk that probably shares most of its bytes. The
 //! new chunk is then compressed by Zstd with the base's content as a raw dictionary. Each chunk
-//! records its depth, the number of bases a reader decodes first. A base already at the depth
-//! limit is never chosen, so losing one base costs at most the chunks chained behind it.
+//! records its depth, the number of bases a reader decodes first. When the best base is already
+//! at the depth limit, the chunk starts a new chain, so losing one chunk costs at most the
+//! chunks chained behind it.
 
 use std::collections::HashMap;
 use std::io;
