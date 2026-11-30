@@ -118,6 +118,21 @@ fn folder_round_trip_deduplicates_and_reads_only_selected_chunks() -> io::Result
 
     let mut bytes = fs::read(&output)?;
     let original = Archive::open(Cursor::new(&bytes))?;
+    let stored: Vec<_> = original
+        .entries()
+        .filter_map(|entry| Some((entry.path, entry.stored?)))
+        .collect();
+    assert_eq!(
+        stored.iter().map(|(_, bytes)| bytes).sum::<u64>(),
+        stats.stored_bytes
+    );
+    assert!(stored.contains(&("repetido.bin", 0)));
+    assert!(
+        stored
+            .iter()
+            .any(|&(path, bytes)| path == "dados/cópia.bin" && bytes > 0)
+    );
+    assert!(original.is_folder() && !original.has_semantic_index());
     let disjoint_file = original
         .manifest
         .entries

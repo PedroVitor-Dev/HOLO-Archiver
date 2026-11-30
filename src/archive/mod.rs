@@ -53,6 +53,13 @@ pub struct Archive<R> {
 pub struct EntryInfo<'a> {
     pub path: &'a str,
     pub size: Option<u64>,
+    /// Stored bytes, before protection, of the chunks this file uses first.
+    ///
+    /// Deduplicated chunks count once, on the first file that references them,
+    /// so the values add up to the stored size of the whole archive.
+    pub stored: Option<u64>,
+    /// BLAKE3 digest of the file contents.
+    pub hash: Option<&'a str>,
 }
 
 impl<R: Read + Seek> Archive<R> {
@@ -190,10 +197,43 @@ impl<R: Read + Seek> Archive<R> {
     }
 
     pub fn entries(&self) -> impl Iterator<Item = EntryInfo<'_>> {
-        self.manifest.entries.iter().map(|entry| EntryInfo {
-            path: &entry.path,
-            size: entry.file.as_ref().map(|file| file.size),
-        })
+        let chunks = &self.manifest.chunks;
+        // The manifest validation guarantees that chunks appear in first-use order.
+        self.manifest
+            .entries
+            .iter()
+            .scan(0, move |next_chunk, entry| {
+                let stored = entry.file.as_ref().map(|file| {
+                    let mut stored = 0;
+                    for &id in &file.chunks {
+                        if id == *next_chunk {
+                            stored += chunks[id].stored as u64;
+                            *next_chunk += 1;
+                        }
+                    }
+                    stored
+                });
+                Some(EntryInfo {
+                    path: &entry.path,
+                    size: entry.file.as_ref().map(|file| file.size),
+                    stored,
+                    hash: entry.file.as_ref().map(|file| file.hash.as_str()),
+                })
+            })
+    }
+
+    /// Container version from the protected footer, such as 5 for format 0.5.
+    pub fn format_version(&self) -> u8 {
+        self.footer[5]
+    }
+
+    /// Whether the archive was packed from a folder rather than a single file.
+    pub fn is_folder(&self) -> bool {
+        self.manifest.folder
+    }
+
+    pub fn has_semantic_index(&self) -> bool {
+        self.manifest.index.is_some()
     }
 
     pub fn extract(&mut self, destination: &Path) -> io::Result<()> {

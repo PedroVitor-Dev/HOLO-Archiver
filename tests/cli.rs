@@ -7,6 +7,8 @@ fn cli_packs_lists_extracts_and_reads_legacy_archive() -> io::Result<()> {
     let temp = tempfile::tempdir()?;
     fs::create_dir_all(temp.path().join("input/empty"))?;
     fs::write(temp.path().join("input/notes.txt"), b"notes")?;
+    fs::create_dir(temp.path().join("windows"))?;
+    fs::write(temp.path().join("windows/crlf.txt"), b"a\r\nb\x07")?;
     fs::write(
         temp.path().join("legacy.holo"),
         holo_archiver::pack(b"legacy")?,
@@ -29,6 +31,33 @@ fn cli_packs_lists_extracts_and_reads_legacy_archive() -> io::Result<()> {
     assert!(stats.contains("Original: 5 B | Unique: 5 B"));
     let list = run(&["list", "new.holo"]);
     assert_eq!(list, "dir\t-\tempty\nfile\t5\tnotes.txt\n");
+    let archive_bytes = fs::metadata(temp.path().join("new.holo"))?.len();
+    let notes_hash = blake3::hash(b"notes").to_hex();
+    let detailed = run(&["list", "new.holo", "--long"]);
+    let lines: Vec<_> = detailed.lines().collect();
+    assert_eq!(
+        lines[0],
+        format!("archive\tformat=0.5\tsource=folder\tindex=no\tbytes={archive_bytes}")
+    );
+    assert_eq!(lines[1], "dir\t-\t-\t-\tempty");
+    let fields: Vec<_> = lines[2].split('\t').collect();
+    assert_eq!(fields[..2], ["file", "5"]);
+    assert!(fields[2].parse::<u64>().is_ok_and(|stored| stored > 0));
+    assert_eq!(fields[3..], [notes_hash.as_str(), "notes.txt"]);
+    assert_eq!(lines.len(), 3);
+    assert_eq!(
+        run(&["--version"]),
+        format!("holo {}\n", env!("CARGO_PKG_VERSION"))
+    );
+    assert_eq!(run(&["studio-protocol"]), "1\n");
+    run(&["pack", "windows/crlf.txt", "crlf.holo"]);
+    assert_eq!(
+        run(&["preview", "crlf.holo", "crlf.txt", "0", "16"]),
+        "a\r\nb\\u{7}"
+    );
+    assert!(
+        run(&["list", "crlf.holo", "--long"]).starts_with("archive\tformat=0.5\tsource=file\t")
+    );
     assert_eq!(run(&["preview", "new.holo", "notes.txt", "2", "8"]), "tes");
     assert_eq!(run(&["search", "new.holo", "tes"]), "2\tnotes.txt\n");
     assert_eq!(

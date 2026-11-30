@@ -14,8 +14,9 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | Comando | Comportamento |
 | --- | --- |
 | `holo --help` | Mostra os comandos disponíveis. |
+| `holo --version` | Mostra a versão do executável, como `holo 0.6.0`. |
 | `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured | --no-structured]` | Empacota um arquivo ou o conteúdo de uma pasta. A saída de uma pasta deve ficar fora da árvore de origem. |
-| `holo list ARQUIVO.holo` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. |
+| `holo list ARQUIVO.holo [--long]` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. Com `--long`, acrescenta o resumo do contêiner, os bytes comprimidos e o BLAKE3 de cada arquivo. |
 | `holo preview ARQUIVO.holo ENTRADA OFFSET TAMANHO` | Mostra uma prévia de texto a partir do deslocamento em bytes. O resultado termina no fim da entrada ou no limite solicitado, de até 65.536 bytes. |
 | `holo search ARQUIVO.holo CONSULTA [--semantic]` | Busca texto exato ou ordena trechos por conceitos em um índice local. |
 | `holo index ARQUIVO.holo SAÍDA.holo` | Escreve uma cópia com índice semântico interno protegido. |
@@ -42,7 +43,17 @@ holo unpack exemplo.holo Documentos.recuperados
 
 O conteúdo da pasta aparece diretamente dentro de `Documentos.recuperados`. A listagem consulta metadados. Para verificar também o conteúdo, use `verify`.
 
-A prévia lê os chunks necessários e confere o hash de cada chunk decodificado. Imprime o texto em UTF-8, substitui sequências UTF-8 inválidas e escapa caracteres de controle, preservando tabulações e quebras de linha. Use `verify` para conferir o hash do arquivo completo.
+A listagem detalhada atende o HOLO Studio e scripts:
+
+```text
+archive	format=0.5	source=folder	index=no	bytes=13230
+dir	-	-	-	projetos
+file	4096	1210	<BLAKE3 em hexadecimal>	projetos/notas.txt
+```
+
+A primeira linha descreve o contêiner com pares `chave=valor`: versão do formato, origem `folder` ou `file`, presença do índice semântico e tamanho em bytes. Uma linha `dictionary` aparece em seguida quando o arquivo depende de um `.hdict`. Nas entradas, o terceiro campo conta os bytes armazenados antes da proteção. Blocos repetidos contam uma vez, na primeira entrada que os usa, então a soma da coluna é o total comprimido do arquivo. O formato não guarda datas de modificação.
+
+A prévia lê os chunks necessários e confere o hash de cada chunk decodificado. Imprime o texto em UTF-8, substitui sequências UTF-8 inválidas e escapa caracteres de controle, preservando tabulações e quebras de linha, inclusive CRLF. Use `verify` para conferir o hash do arquivo completo.
 
 ## Buscar texto
 

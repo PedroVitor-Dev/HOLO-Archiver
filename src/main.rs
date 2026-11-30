@@ -51,6 +51,10 @@ fn run() -> io::Result<()> {
             println!("{}", usage());
             Ok(())
         }
+        [flag] if flag == "--version" || flag == "-V" => {
+            println!("holo {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
         [command] if command == "studio-protocol" => {
             println!("1");
             Ok(())
@@ -92,6 +96,39 @@ fn run() -> io::Result<()> {
             }
             Ok(())
         }
+        [command, input, flag] if command == "list" && flag == "--long" => {
+            let file = open_input(input)?;
+            let bytes = file.metadata()?.len();
+            let mut archive = Archive::open_with_dictionary_dir(file, directory)?;
+            let mut stdout = io::stdout().lock();
+            writeln!(
+                stdout,
+                "archive\tformat=0.{}\tsource={}\tindex={}\tbytes={bytes}",
+                archive.format_version(),
+                if archive.is_folder() {
+                    "folder"
+                } else {
+                    "file"
+                },
+                if archive.has_semantic_index() {
+                    "yes"
+                } else {
+                    "no"
+                },
+            )?;
+            drop(stdout);
+            print_dependency(&mut archive);
+            let mut stdout = io::stdout().lock();
+            for entry in archive.entries() {
+                match (entry.size, entry.stored, entry.hash) {
+                    (Some(size), Some(stored), Some(hash)) => {
+                        writeln!(stdout, "file\t{size}\t{stored}\t{hash}\t{}", entry.path)?
+                    }
+                    _ => writeln!(stdout, "dir\t-\t-\t-\t{}", entry.path)?,
+                }
+            }
+            Ok(())
+        }
         [command, input, entry, offset, length] if command == "preview" => {
             let offset = utf8(offset)?.parse().map_err(io::Error::other)?;
             let length: usize = utf8(length)?.parse().map_err(io::Error::other)?;
@@ -108,7 +145,7 @@ fn run() -> io::Result<()> {
             let mut stdout = io::stdout().lock();
             for ch in text.chars() {
                 match ch {
-                    '\n' | '\t' => write!(stdout, "{ch}")?,
+                    '\n' | '\r' | '\t' => write!(stdout, "{ch}")?,
                     ch if ch.is_control() => write!(stdout, "{}", ch.escape_default())?,
                     ch => write!(stdout, "{ch}")?,
                 }
@@ -364,5 +401,5 @@ fn print_exact_search(archive: &mut Archive<File>, query: &str) -> io::Result<()
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured]\n  holo list INPUT.holo\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
 }
