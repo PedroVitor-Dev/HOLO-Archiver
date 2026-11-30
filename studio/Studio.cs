@@ -128,6 +128,7 @@ namespace HoloStudio
             WireMenu();
             WireList();
             WireInput();
+            WireMedia();
             ApplySettings();
             Theme.Changed += (sender, args) => {
                 UpdateThemeControls();
@@ -711,6 +712,9 @@ namespace HoloStudio
 
         internal async Task<bool> LoadPreview(Item item)
         {
+            string kind = MediaKind(item.Name);
+            if (kind != null && !item.IsHit)
+                return await LoadMedia(item, kind);
             pendingPreview = false;
             string text = null;
             bool done = await Operate("Carregando a prévia…", async () => {
@@ -721,6 +725,13 @@ namespace HoloStudio
                 return done;
             previewed = item;
             previewTitle.Text = item.IsHit ? "PRÉVIA A PARTIR DO BYTE " + item.Offset.ToString("N0", Format.Culture) : "PRÉVIA · ATÉ 16 KB";
+            if (LooksBinary(text)) {
+                previewTitle.Text = "PRÉVIA";
+                ShowNote("Sem prévia de texto: o conteúdo é binário (" + item.TypeName + "). Use Extrair para abri-lo no programa adequado.");
+                loadPreview.Visibility = Visibility.Collapsed;
+                return true;
+            }
+            ShowText();
             preview.Text = text.Length == 0 ? (item.Size == 0 ? "(arquivo vazio)" : "") : text;
             preview.ScrollToHome();
             loadPreview.Visibility = Visibility.Collapsed;
@@ -822,8 +833,9 @@ namespace HoloStudio
             if (item.Hash != null)
                 AddFact("BLAKE3", item.Hash, true);
             previewTitle.Visibility = Visibility.Visible;
-            preview.Visibility = Visibility.Visible;
+            previewArea.Visibility = Visibility.Visible;
             if (item != previewed) {
+                ShowText();
                 previewTitle.Text = "PRÉVIA";
                 preview.Text = "";
                 if (busy || detailsPane.Visibility != Visibility.Visible)
@@ -844,8 +856,9 @@ namespace HoloStudio
         private void ShowReport(string title, string text)
         {
             bool visible = text != null;
+            ShowText();
             previewTitle.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            preview.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            previewArea.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             if (visible) {
                 previewTitle.Text = title;
                 preview.Text = text;

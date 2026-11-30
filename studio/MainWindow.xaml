@@ -345,9 +345,29 @@
                     Visibility="Collapsed" Padding="6,1"/>
             <TextBlock Name="PreviewTitle" Text="PRÉVIA" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
           </DockPanel>
-          <TextBox Name="Preview" IsReadOnly="True" TextWrapping="Wrap" FontFamily="{StaticResource F.Mono}" FontSize="12"
-                   VerticalScrollBarVisibility="Auto" Background="{DynamicResource B.SurfaceAlt}" BorderThickness="0"
-                   Padding="10,8" IsInactiveSelectionHighlightEnabled="True" AutomationProperties.Name="Prévia de texto"/>
+          <Grid Name="PreviewArea">
+            <TextBox Name="Preview" IsReadOnly="True" TextWrapping="Wrap" FontFamily="{StaticResource F.Mono}" FontSize="12"
+                     VerticalScrollBarVisibility="Auto" Background="{DynamicResource B.SurfaceAlt}" BorderThickness="0"
+                     Padding="10,8" IsInactiveSelectionHighlightEnabled="True" AutomationProperties.Name="Prévia de texto"/>
+            <Border Name="MediaHost" Visibility="Collapsed" Background="{DynamicResource B.SurfaceAlt}" CornerRadius="6" Padding="8">
+              <DockPanel>
+                <DockPanel Name="MediaControls" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed">
+                  <Button Name="MediaPlay" DockPanel.Dock="Left" Style="{StaticResource Link}" Content="Reproduzir" Padding="6,2"/>
+                  <Button Name="MediaStop" DockPanel.Dock="Left" Style="{StaticResource Link}" Content="Parar" Padding="6,2"/>
+                  <TextBlock Name="MediaTime" Style="{StaticResource Muted}" VerticalAlignment="Center" HorizontalAlignment="Right"
+                             FontSize="12"/>
+                </DockPanel>
+                <Grid>
+                  <Image Name="PreviewImage" Stretch="Uniform" StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality"
+                         AutomationProperties.Name="Prévia da imagem"/>
+                  <MediaElement Name="PreviewMedia" LoadedBehavior="Manual" UnloadedBehavior="Close" ScrubbingEnabled="True"
+                                Stretch="Uniform" Visibility="Collapsed" AutomationProperties.Name="Prévia de vídeo ou áudio"/>
+                </Grid>
+              </DockPanel>
+            </Border>
+            <TextBlock Name="PreviewNote" Visibility="Collapsed" TextWrapping="Wrap" TextAlignment="Center" Margin="16"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+          </Grid>
         </DockPanel>
       </Border>
 

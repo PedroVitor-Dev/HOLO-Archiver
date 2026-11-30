@@ -163,6 +163,28 @@ namespace HoloStudio
             if (!await studio.SalvageTo(rescued) || File.ReadAllText(Path.Combine(rescued, "Equipe", "notas.txt")) != text)
                 throw Failure(studio, "resgatar");
 
+            string media = Path.Combine(root, "Midia");
+            Directory.CreateDirectory(media);
+            var pixels = BitmapSource.Create(4, 4, 96, 96, PixelFormats.Bgr24, null, new byte[4 * 4 * 3], 12);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(pixels));
+            using (FileStream stream = File.Create(Path.Combine(media, "foto.png")))
+                png.Save(stream);
+            byte[] noise = new byte[64 * 1024];
+            new Random(3).NextBytes(noise);
+            File.WriteAllBytes(Path.Combine(media, "dados.bin"), noise);
+            string mediaArchive = Path.Combine(root, "midia.holo");
+            if (!await studio.PackArchive(new CompressRequest { Source = media, Target = mediaArchive, Structured = false }))
+                throw Failure(studio, "criar o arquivo de mídia");
+            Item photo = studio.Row("foto.png");
+            studio.Select(photo);
+            if (!await studio.LoadPreview(photo) || !studio.ShowingImage)
+                throw Failure(studio, "mostrar a imagem");
+            Item binary = studio.Row("dados.bin");
+            studio.Select(binary);
+            if (!await studio.LoadPreview(binary) || studio.PreviewNote == null)
+                throw Failure(studio, "reconhecer o binário");
+
             Theme.Apply(ThemeMode.Dark);
             if (!Theme.Dark || ((SolidColorBrush)Theme.Brush("B.Window")).Color.R > 64)
                 throw new IOException("Falha ao aplicar o tema escuro.");
