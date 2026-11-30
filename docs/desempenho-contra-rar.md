@@ -197,16 +197,172 @@ p50 / p95 em ms, com cache quente e as entradas lidas uma vez antes de medir. Os
 
 O pack dos arquivos pequenos caiu 49% no p50 e 47% no p95. O do misto caiu 29%, e o das versões, 46%. O motor do HOLO continua usando uma thread, e mesmo assim ficou mais rápido que o RAR m3 com todas as threads em cinco famílias. Nos registros, o `encode` ainda leva 85% do pack. Ele inclui o Zstd de referência e 632 tentativas do codec colunar, que venceu em 592 blocos.
 
+## Entrega 3 · Protótipo de formato em bancada
+
+A bancada `format_prototype_against_release` planeja cada família como a CLI: a mesma ordem de varredura, o FastCDC, a deduplicação e o roteamento com a compactação estruturada automática. O plano é gravado no contêiner da release ou num contêiner de bancada. Cada variante compacta a partir do disco e restaura para o disco no mesmo processo, e a bancada confere cada byte restaurado. Sem delta, o contêiner atual escrito pela bancada reproduz byte a byte o arquivo de `pack_path_with_options`, então todas as variantes partem do mesmo payload. Nada mudou no formato gravado pelo `pack`. [Bancada](../src/archive/codec/neural_experiment/format_prototype.rs)
+
+### Contêiner com regiões separadas
+
+| Região | Conteúdo |
+| --- | --- |
+| Cabeçalho, 32 B | Marcador, posição da cópia A, comprimento do arquivo e checksum |
+| Região fonte | Payloads dos blocos em sequência, sem cabeçalho nem preenchimento |
+| Metadados, cópia A | Os K símbolos fonte dos metadados e dois de reparo |
+| Região de paridade | Símbolos de reparo RaptorQ de cada grupo, em sequência |
+| Metadados, cópia B | Outros K + 2 símbolos de reparo dos metadados |
+
+A leitura saudável de um bloco é uma leitura contígua da região fonte, seguida da decodificação e do hash do conteúdo. Não há cápsula nem hash do payload para conferir antes. O mapa de integridade guarda 8 B do BLAKE3 de cada símbolo fonte e de reparo, e só entra quando um bloco não confere ou no `verify`. Os metadados reúnem o mapa e um manifesto binário com inteiros variáveis, caminhos com prefixo compartilhado e hashes brutos. O tamanho de cada arquivo vem dos blocos, e um arquivo de um bloco só reaproveita o hash do bloco. O conjunto é compactado com Zstd 9 e codificado em RaptorQ em cápsulas de 1.076 B, que se identificam sozinhas. Qualquer uma das cópias decodifica os metadados. Quando um símbolo não confere na posição esperada, o leitor tenta os deslocamentos que observou nas cópias e no comprimento do arquivo, o que cobre um deslocamento por arquivo. [Contêiner](../src/archive/codec/neural_experiment/format_prototype/split.rs)
+
+A variante **layout** mantém a proteção da release: grupos de até 256 KiB de payload, com ceil(K/3) + 4 símbolos de reparo. A variante **agrupado** usa a mesma regra em grupos de até 4 MiB. Como a paridade fica longe dos dados, uma rajada atinge os símbolos fonte ou os de reparo de um grupo, quase nunca os dois.
+
+### Delta entre versões
+
+Para cada bloco novo e compressível, o delta procura um bloco anterior com os mesmos 64 bytes iniciais ou finais. Uma edição no meio do bloco preserva as duas bordas, porque o FastCDC corta onde os bytes anteriores coincidem. O bloco é compactado com Zstd 3, usando o conteúdo da base como dicionário. O delta só fica quando economiza 1/16 do payload roteado e pelo menos 32 B. A profundidade de um bloco conta as bases que o leitor decodifica antes dele. Quando o melhor candidato já está no limite de oito, o bloco começa uma cadeia nova, codificado sozinho. Recorrer a uma base mais antiga formaria uma estrela em torno da primeira versão, e perder um bloco dela derrubaria as 30 versões. Blocos armazenados sem compressão não usam nem viram base. A variante **delta** grava esse plano no contêiner atual, e a **combinado**, no agrupado. [Delta](../src/archive/codec/neural_experiment/format_prototype/delta.rs)
+
+### Como foi medido
+
+Mesma máquina da [entrega 1](#entrega-1--linha-de-base-pela-cli), com o HOLO no commit `547cf22`. Os tempos medem pack e extração no mesmo processo, com cache quente, sem os 20 a 25 ms de criar o processo da CLI. Os tempos do misto vêm de 21 rodadas, e os das outras famílias, de sete, em que o p95 é a pior rodada. A linha da release usa `pack_path_with_options` e `extract_directory`, que conferem também os metadados de cada arquivo de origem antes e depois da leitura. Isso custa cerca de 3 ms no misto, e por isso as variantes se comparam com o **atual**, o mesmo contêiner escrito pela bancada. A família `stage5`, com as 33 entradas do corpus, restaurou byte a byte em todas as variantes.
+
+### Tamanho final
+
+Bytes do arquivo completo. A última coluna compara o combinado com o RAR m5 sólido com 10% de recuperação da [linha de base](#tamanho-final), que ficava de 1,33× a 34,03× menor que o HOLO.
+
+| Família | Atual | Layout | Agrupado | Delta | Combinado | Combinado / RAR m5 rr10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Misto | 582.964 | 511.739 | 506.619 | 580.760 | 505.041 (−13,4%) | 1,38× |
+| Arquivos pequenos | 4.136.914 | 3.104.035 | 3.066.147 | 4.136.914 | 3.066.147 (−25,9%) | 2,17× |
+| Versões | 2.583.094 | 2.383.127 | 2.354.455 | 448.520 | 368.748 (−85,7%) | 4,86× |
+| Registros | 2.849.778 | 2.548.663 | 2.517.839 | 2.849.778 | 2.517.839 (−11,6%) | 1,27× |
+| Mídia | 15.174.546 | 14.189.502 | 14.009.070 | 15.174.546 | 14.009.070 (−7,7%) | 1,23× |
+| Alta entropia | 49.454.460 | 46.257.232 | 45.661.768 | 49.454.460 | 45.661.768 (−7,7%) | 1,23× |
+
+| Misto | Payload | Reparos, cabeçalhos e preenchimento | Metadados | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Atual | 356.859 | 167.693 | 58.412 | 582.964 |
+| Layout | 356.859 | 129.024 | 25.856 | 511.739 |
+| Agrupado | 356.859 | 123.904 | 25.856 | 506.619 |
+| Combinado | 356.305 | 122.880 | 25.856 | 505.041 |
+
+No misto, o layout tirou 38.669 B de cabeçalhos de cápsula e preenchimento, porque cada símbolo de 1.024 B deixou de levar 78 B. Os metadados caíram de 58.412 para 25.856 B nas duas cópias, incluindo 3,7 KB de mapa. Juntar os dois grupos num só poupou mais cinco símbolos de reparo. Nos arquivos pequenos, os metadados foram de 1.031.478 para 221.688 B. Em mídia e alta entropia, o mapa duplicado fez os metadados crescerem, de 181.836 para 275.488 B e de 557.618 para 880.200 B, mas o fim dos cabeçalhos de cápsula reduziu a proteção em 4,1 MB na alta entropia. O delta só encontrou bases nas versões, e em um bloco do misto.
+
+### Tempo
+
+Misto, 21 rodadas, p50 / p95 em ms. A restauração com dano altera 4 KiB a 40% do arquivo, como na bancada da CLI. A extração de uma entrada decodificou 4 blocos em todas as variantes.
+
+| Variante | Pack | Extração | Uma entrada | Com dano |
+| --- | ---: | ---: | ---: | ---: |
+| Release | 26,7 / 28,5 | 18,9 / 20,2 | 2,3 / 3,5 | 20,2 / 21,8 |
+| Atual | 23,9 / 25,8 | 19,4 / 20,6 | 2,2 / 4,2 | 20,2 / 26,8 |
+| Layout | 24,1 / 25,9 | 18,9 / 20,9 | 2,2 / 3,8 | 19,2 / 21,7 |
+| Agrupado | 23,3 / 25,7 | 18,4 / 20,3 | 2,1 / 3,2 | 19,5 / 23,9 |
+| Delta | 26,3 / 30,0 | 18,9 / 20,9 | 2,5 / 3,3 | 20,4 / 23,8 |
+| Combinado | 24,8 / 25,8 | 18,2 / 19,1 | 2,0 / 3,5 | 18,9 / 21,0 |
+
+Demais famílias, sete rodadas, p50 / p95 em ms.
+
+| Família | Operação | Atual | Layout | Agrupado | Delta | Combinado |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Arquivos pequenos | pack | 292,1 / 329,0 | 287,0 / 299,8 | 292,2 / 325,5 | 288,1 / 309,2 | 282,0 / 292,0 |
+| Arquivos pequenos | extração | 770,2 / 856,7 | 773,2 / 819,1 | 782,8 / 847,7 | 774,8 / 815,3 | 785,8 / 799,8 |
+| Arquivos pequenos | com dano | 804,2 / 867,4 | 771,7 / 816,1 | 723,8 / 791,6 | 754,1 / 852,7 | 743,1 / 773,9 |
+| Versões | pack | 54,2 / 65,5 | 53,5 / 57,1 | 56,4 / 66,6 | 63,1 / 70,1 | 64,7 / 81,4 |
+| Versões | extração | 32,8 / 35,8 | 32,0 / 32,7 | 31,1 / 35,9 | 28,3 / 30,0 | 26,6 / 34,9 |
+| Versões | com dano | 34,1 / 37,9 | 30,9 / 34,0 | 38,0 / 41,9 | 28,6 / 34,5 | 28,4 / 30,9 |
+| Registros | pack | 229,8 / 254,8 | 227,6 / 253,6 | 222,1 / 237,7 | 231,0 / 249,1 | 229,6 / 255,5 |
+| Registros | extração | 75,5 / 133,4 | 69,4 / 87,2 | 69,4 / 146,1 | 71,6 / 88,7 | 71,4 / 97,9 |
+| Registros | com dano | 74,6 / 118,0 | 67,5 / 88,1 | 76,1 / 87,5 | 77,3 / 90,9 | 76,9 / 102,2 |
+| Mídia | pack | 91,0 / 94,5 | 80,8 / 87,7 | 87,1 / 97,6 | 94,6 / 252,1 | 88,4 / 104,3 |
+| Mídia | extração | 38,6 / 41,2 | 26,6 / 31,0 | 28,7 / 34,5 | 38,7 / 42,0 | 28,2 / 28,5 |
+| Mídia | com dano | 37,1 / 41,0 | 29,0 / 33,4 | 51,0 / 63,3 | 37,9 / 39,2 | 50,3 / 60,0 |
+| Alta entropia | pack | 323,5 / 406,5 | 291,8 / 324,0 | 330,7 / 387,7 | 352,6 / 419,3 | 323,4 / 355,4 |
+| Alta entropia | extração | 130,9 / 135,4 | 84,0 / 89,5 | 85,1 / 99,2 | 120,4 / 128,6 | 91,5 / 212,1 |
+| Alta entropia | com dano | 121,7 / 124,4 | 80,6 / 90,8 | 104,9 / 113,8 | 123,1 / 148,4 | 113,5 / 121,0 |
+
+Sem cápsulas e sem o hash do payload, a extração caiu 31% na mídia e 36% na alta entropia, no p50. O pack do layout ficou 11% e 10% mais rápido nelas, por não calcular o checksum de cada cápsula. Nas outras famílias, sem delta, pack e extração variaram dentro do ruído entre rodadas, e alguns p95 de sete rodadas passaram do dobro do p50. O delta deixou o pack das versões 19% mais lento no p50, de 54,2 para 64,7 ms, e a extração 19% mais rápida. A extração de uma versão decodificou 59 blocos em vez de 12, e levou 4,1 ms em vez de 3,6 ms. Um grupo de 4 MiB custa mais para reconstruir: a restauração com dano da mídia subiu de 37,1 para 51,0 ms no agrupado, enquanto a do layout caiu para 29,0 ms.
+
+### Cobertura de recuperação
+
+A matriz repete os padrões da [v0.3](format-v0.3.md#matriz-de-danos-no-windows) e da [v0.5](format-v0.5.md#teste-integrado-com-vários-grupos) na área de dados: unidades sorteadas, uma rajada contígua e unidades concentradas grupo a grupo, com 5%, 10%, 20% e 30%. As unidades são cápsulas no atual e símbolos no protótipo. Cada padrão roda com dois orçamentos. O **absoluto** apaga os mesmos bytes que o atual perderia, como a v0.5 comparou layouts. O **relativo** apaga a mesma fração de cada arquivo, como a matriz da v0.3 e o registro de recuperação do RAR. Uma recuperação integral restaura todos os arquivos com os hashes conferidos. Foram 12 sementes por célula, e 4 em mídia e alta entropia. Para fugir da grade de 5 pontos, a bancada também acha, por bisseção, o maior dano que cada semente ainda restaura por inteiro. O leitor atual da bancada concordou com o leitor da release em todos os casos.
+
+| Misto, orçamento absoluto | Atual | Layout | Agrupado | Combinado |
+| --- | ---: | ---: | ---: | ---: |
+| Sorteado 5%, 10% e 20% | 36/36 | 36/36 | 36/36 | 36/36 |
+| Sorteado 30% | 0/12 | 0/12 | 0/12 | 0/12 |
+| Contíguo 10% | 8/12 | 12/12 | 12/12 | 12/12 |
+| Contíguo 20% | 0/12 | 3/12 | 12/12 | 12/12 |
+| Concentrado 10% | 6/12 | 6/12 | 12/12 | 12/12 |
+| Concentrado 20% | 0/12 | 0/12 | 12/12 | 12/12 |
+| Rajada de 10% sobre cada fronteira de região ou grupo | 1/3 | 5/5 | 3/3 | 3/3 |
+| Últimos 58.412 B, o manifesto e o rodapé atuais | 0/1 | 1/1 | 1/1 | 1/1 |
+| Metade das cápsulas de metadados | 0/12 | 12/12 | 12/12 | 12/12 |
+| Manifesto ou cópia A inteira | 0/1 | 1/1 | 1/1 | 1/1 |
+| Todos os reparos | 1/1 | 1/1 | 1/1 | 1/1 |
+| 777 B inseridos ou 433 B removidos no meio, 1.139 B a menos no início, 1.119 B a menos no fim | 4/4 | 4/4 | 4/4 | 4/4 |
+
+Mediana, entre as sementes, do maior dano restaurado, em % da área de dados, com orçamento relativo. No combinado, o mínimo entre as sementes coincidiu com a mediana, exceto na mídia: 24,0% no sorteado e 4,5% no concentrado. No atual, os mínimos ficaram até 2,5 pontos abaixo, e 11,5 pontos no contíguo do misto, com 7,0%.
+
+| Família | Sorteado, atual | Sorteado, combinado | Contíguo, atual | Contíguo, combinado | Concentrado, atual | Concentrado, combinado |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Misto | 25,5% | 25,5% | 18,5% | 25,0% | 7,5% | 25,5% |
+| Arquivos pequenos | 22,5% | 25,0% | 3,0% | 25,0% | 3,0% | 25,0% |
+| Versões | 23,5% | 25,5% | 3,5% | 25,5% | 3,5% | 25,5% |
+| Registros | 22,5% | 25,0% | 3,5% | 25,0% | 3,5% | 25,0% |
+| Mídia | 21,0% | 24,5% | 0,5% | 10,0% | 0,5% | 10,0% |
+| Alta entropia | 19,5% | 24,0% | 0,0% | 3,0% | 0,0% | 3,0% |
+
+Com a mesma razão de reparo, o agrupado manteve ou ampliou o limiar em todas as famílias e padrões. Na rajada e no dano concentrado, o ganho vem do tamanho do grupo: no atual, perder mais de 90 cápsulas de um mesmo grupo de 256 KiB já o torna irrecuperável. O layout com grupos de 256 KiB melhorou pouco nas rajadas, porque elas atingem os símbolos fonte ou os reparos de um grupo, não os dois. Com orçamento absoluto, o dano sorteado tolerado pelo combinado no misto caiu de 25,5% para 23,0%: o arquivo é 13% menor e a paridade acompanha o payload. Nas demais famílias, o agrupado ficou no máximo meio ponto abaixo do atual nessa leitura, ou acima. As versões com delta só suportam 3% nela, porque o arquivo ficou 7× menor. Em todas as famílias, o protótipo sobreviveu à perda da cópia A inteira e de metade das cápsulas de metadados, que derrubam o atual. A rajada de 10% sobre cada fronteira derrubou o atual em todas as fronteiras das outras cinco famílias, e o agrupado passou em 3 de 3 nos arquivos pequenos, nas versões e nos registros, 5 de 7 na mídia e 8 de 19 na alta entropia.
+
+### Profundidade das cadeias
+
+Versões no contêiner agrupado, com a profundidade máxima de cada cadeia de delta. Decodificados é o pior caso, entre as versões, de blocos decodificados por bloco da própria versão. As duas últimas colunas contam as versões perdidas quando um único bloco se perde, sozinho ou junto com os que dependem dele. [Bancada das cadeias](../src/archive/codec/neural_experiment/format_prototype/chains.rs)
+
+| Profundidade | Arquivo | Blocos com delta | Decodificados | Versões perdidas, pior caso | Versões perdidas, média |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| Sem delta | 2.354.455 | 0 | 1,00× | 21 | 1,80 |
+| 1 | 1.230.066 | 100 | 1,69× | 24 | 2,60 |
+| 2 | 871.413 | 133 | 2,55× | 24 | 3,63 |
+| 4 | 561.936 | 158 | 3,38× | 28 | 4,97 |
+| 8 | 368.748 | 177 | 5,83× | 30 | 7,57 |
+| 16 | 247.605 | 186 | 10,33× | 30 | 12,29 |
+| Sem limite | 198.349 | 191 | 15,31× | 30 | 14,95 |
+
+Sem delta, um bloco que não mudou entre 21 versões já leva as 21 quando se perde. O delta acrescenta as versões encadeadas depois dele, e o limite contém essa soma: com profundidade 8, a perda de um bloco custa 7,6 versões em média, contra 15 sem limite. Antes de a cadeia recomeçar no limite, a busca recuava para bases mais antigas. O arquivo com profundidade 4 ficava em 336.915 B, mas um bloco da primeira versão sustentava as 30. No misto, um bloco ganhou base, e nos arquivos pequenos e nos registros, nenhum.
+
+### A meta da entrega
+
+A meta era chegar a 466.371 B no misto, 20% abaixo dos 582.964 B atuais, com cobertura medida equivalente e no máximo 10% de piora no p95 do pack e da extração. O combinado ficou em 505.041 B, 13,4% abaixo. Sua cobertura ficou igual ou maior em todas as células e limiares da leitura relativa, e o p95 empatou no pack e caiu 7% na extração. A meta de tamanho não foi atingida. Acima do payload, sobram 122.880 B de paridade e 25.856 B de metadados. Para chegar à meta, faltariam 38.670 B. As duas alternativas medidas que chegam perto quebram outro critério.
+
+| Misto | Arquivo | Sorteado, relativo | Contíguo, relativo | Pack p50 / p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Atual | 582.964 | 25,5% | 18,5% | 24,9 / 25,5 ms |
+| Combinado | 505.041 (−13,4%) | 25,5% | 25,0% | 25,2 / 33,1 ms |
+| Agrupado com ceil(K/4) + 4 reparos | 476.923 (−18,2%) | 20,5% | 20,5% | 23,7 / 38,0 ms |
+| Delta contra o bloco anterior do mesmo arquivo | 467.808 (−19,8%) | 25,5% | 25,0% | 38,7 / 40,3 ms |
+
+Com ceil(K/4) + 4 reparos, o dano sorteado tolerado desceu de 25,5% para 20,5%, e a célula de 20% do orçamento absoluto passou de 12/12 para 0/12. Usar o bloco anterior do mesmo arquivo como base funciona como um bloco sólido curto: o payload caiu 8,0%, mas cada bloco de texto ganha uma tentativa de Zstd com dicionário, e o pack ficou 58% mais lento. Os tempos desta tabela vêm de uma rodada de sete repetições com a matriz, e o p95 do combinado oscilou nela.
+
+### Limites e regressões
+
+- A restauração com dano da mídia subiu 37% no agrupado, porque um grupo de 4 MiB tem até 4.096 símbolos fonte para reconstruir. O tamanho do grupo é um parâmetro do layout, e grupos menores trocariam parte da cobertura contra rajadas por uma reconstrução mais barata.
+- Com um grupo maior, um dano além do limite perde mais arquivos de uma vez. No concentrado de 30% do misto, o combinado salvou 33% dos arquivos, e o atual, 58%. Nas versões, o agrupado salvou 20%, o atual, 45%, e o combinado, nada, porque o delta encolheu o arquivo a um grupo só.
+- O mapa nas duas cópias pesa em dados incompressíveis: 700 KB na alta entropia. Com 4 B por símbolo, cairia à metade, com mais chance de aceitar um símbolo corrompido, que o hash do conteúdo ainda recusaria.
+- Nos arquivos pequenos, os metadados ocupam 7% do arquivo e as duas cópias ficam separadas só pela paridade. Apagar o último 1.031.472 B, o manifesto e o rodapé atuais, leva as duas, e o atual também perde tudo.
+- O leitor tolera um deslocamento por arquivo, que ele descobre nas cópias dos metadados e no comprimento. A v0.5 ressincroniza cada cápsula numa janela de 8 KiB, e reordena ou descarta duplicatas pelo ESI. No protótipo, símbolos trocados de lugar viram apagamentos.
+- O escritor guarda a paridade até o fim da região fonte, e a cópia A só sai depois. Um escritor em fluxo precisa de um arquivo temporário para a paridade ou de regiões por segmento.
+- O delta só considera blocos compressíveis. Versões de binários que não comprimem continuam dependendo da deduplicação exata.
+
+As direções medidas aqui estão na [ADR-007](decisions.md#adr-007--regiões-separadas-e-delta-limitado-no-próximo-contêiner).
+
 ## Próximos passos
 
 | Frente | Evidência | Direção |
 | --- | --- | --- |
 | Pack de registros | `encode` 85%, com o codec colunar escolhido em 592 de 632 blocos | Medir o custo de cada etapa do codec colunar e da tentativa de esquema variável. |
 | Scan de muitos arquivos pequenos | `scan` ainda leva 50% do pack dos arquivos pequenos | Medir a conferência final pelo caminho contra uma checagem pela identidade do arquivo no handle. |
-| Manifesto | 24,8% do arquivo nos arquivos pequenos | Entrega 3: manifesto binário e compactado, com os hashes em formato bruto. |
-| Hashes na leitura saudável | `capsule-check` 36% e `content-check` 16% na alta entropia | Evitar o segundo hash quando payload e conteúdo são os mesmos bytes. Medir o checksum por cápsula contra um mapa de integridade por grupo. |
-| Tamanho em dados incompressíveis | 1,33× o RAR em mídia e alta entropia | Entrega 3: contrato de recuperação por perfil, cabeçalho menor por símbolo e manifesto binário. |
-| Versões | 34× o RAR sólido | Entrega 3: delta contra uma base semelhante, com cadeias limitadas. |
+| Próximo contêiner | Entrega 3: −13,4% no misto, −25,9% nos arquivos pequenos e −85,7% nas versões, com cobertura igual ou maior | Especificar o formato da [ADR-007](decisions.md#adr-007--regiões-separadas-e-delta-limitado-no-próximo-contêiner) com escritor em fluxo, e medir grupos de 1 e 2 MiB na restauração com dano. |
+| Paridade | No misto, acima do payload sobram 122.880 B de reparo e 25.856 B de metadados | A meta de 20% exige menos reparo. Definir um contrato de recuperação por perfil e anunciar só o que a matriz demonstrar. |
+| Contexto entre blocos | O bloco anterior como base reduziu o payload do misto em 8,0%, com pack 58% mais lento | Agrupar sólidos onde o ganho pagar o custo, com uma tentativa mais barata que o Zstd com dicionário por bloco. |
+| Versões | 4,86× o RAR sólido com cadeias de até oito deltas | Escolher a profundidade por perfil com a tabela de cadeias, e medir versões de binários. |
 
 ## Reproduzir
 
@@ -219,3 +375,13 @@ cargo test --release --locked cli_benchmark_against_rar -- --ignored --nocapture
 ```
 
 `HOLO_BENCH_RUNS` muda o número de rodadas. `HOLO_BENCH_FAMILIES`, `HOLO_BENCH_TOOLS` e `HOLO_BENCH_OPERATIONS` aceitam listas separadas por vírgula. `HOLO_BENCH_BIN` aponta outro executável do HOLO. O cache frio exige Windows. Sem `HOLO_BENCH_RAR`, a bancada mede só o HOLO. A família opcional `stage5`, com todas as divisões do corpus congelado, só roda quando aparece em `HOLO_BENCH_FAMILIES`.
+
+A entrega 3 roda no mesmo processo, sem o executável nem o RAR:
+
+```powershell
+$env:HOLO_BENCH_OUT = 'prototipo.json'
+cargo test --release --locked format_prototype_against_release -- --ignored --nocapture
+cargo test --release --locked format_prototype_delta_depth -- --ignored --nocapture
+```
+
+`HOLO_BENCH_VARIANTS` acrescenta variantes ao atual: `layout`, `agrupado`, `delta` e `combinado` por padrão, e também `combinado-256k`, `delta-amostrado`, `contexto` e `agrupado-k4`. `HOLO_BENCH_RUNS` vale 7 por padrão, e 3 na bancada das cadeias. `HOLO_BENCH_SEEDS` muda as sementes da matriz, 12 por padrão. `HOLO_BENCH_MATRIX=0` e `HOLO_BENCH_THRESHOLDS=0` pulam a matriz e os limiares. A bancada das cadeias mede as versões, a menos que `HOLO_BENCH_FAMILIES` diga outra coisa. As tabelas desta página usaram sete rodadas, 21 nos tempos do misto, e 4 sementes em mídia e alta entropia, cada família num processo.
