@@ -1,0 +1,245 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+
+namespace HoloStudio
+{
+    /// <summary>
+    /// Commands started from the Windows Explorer context menu. A compact progress window appears only when
+    /// the work takes longer than a moment or needs an answer. Exit codes: 0 done, 1 failed, 2 cancelled.
+    /// Automation can answer a name conflict with --on-conflict keep-both|cancel and skip every window with --quiet.
+    /// </summary>
+    internal sealed class Explorer
+    {
+        internal const string Pack = "--explorer-pack";
+        internal const string ExtractHere = "--explorer-extract-here";
+        internal const string ExtractTo = "--explorer-extract-to";
+        private const string LegacyExtract = "--explorer-extract";
+
+        private readonly Application application;
+        private readonly Engine engine;
+        private readonly string mode, path;
+        private readonly bool? keepBoth;
+        private readonly bool quiet;
+        private Window window;
+        private TextBlock heading, detail, message;
+        private ProgressBar progress;
+        private Button primary, secondary;
+        private DispatcherTimer showTimer;
+        private TaskCompletionSource<int> answer;
+        private bool working = true, closing, finished;
+
+        internal static bool Handles(string argument)
+        {
+            return argument == Pack || argument == ExtractHere || argument == ExtractTo || argument == LegacyExtract;
+        }
+
+        internal static int Run(Application application, Engine engine, string[] args)
+        {
+            bool? keepBoth = null;
+            bool quiet = false;
+            for (int i = 2; i < args.Length; i++) {
+                if (args[i] == "--quiet") {
+                    quiet = true;
+                } else if (args[i] == "--on-conflict" && i + 1 < args.Length) {
+                    keepBoth = args[i + 1] == "keep-both" ? true : args[i + 1] == "cancel" ? (bool?)false : null;
+                    i++;
+                }
+            }
+            string mode = args[0] == LegacyExtract ? ExtractTo : args[0];
+            var task = new Explorer(application, engine, mode, args[1], keepBoth, quiet);
+            application.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            application.Dispatcher.BeginInvoke(new Action(task.Start));
+            return application.Run();
+        }
+
+        private Explorer(Application application, Engine engine, string mode, string path, bool? keepBoth, bool quiet)
+        {
+            this.quiet = quiet;
+            this.application = application;
+            this.engine = engine;
+            this.mode = mode;
+            this.path = path;
+            this.keepBoth = keepBoth;
+        }
+
+        private async void Start()
+        {
+            window = Theme.LoadWindow("TaskWindow.xaml");
+            heading = Prompt.Find<TextBlock>(window, "Heading");
+            detail = Prompt.Find<TextBlock>(window, "Detail");
+            message = Prompt.Find<TextBlock>(window, "Message");
+            progress = Prompt.Find<ProgressBar>(window, "Progress");
+            primary = Prompt.Find<Button>(window, "Primary");
+            secondary = Prompt.Find<Button>(window, "Secondary");
+            primary.Click += (sender, args) => {
+                if (answer != null) answer.TrySetResult(0);
+                else if (working) engine.Cancel();
+            };
+            secondary.Click += (sender, args) => {
+                if (answer != null) answer.TrySetResult(1);
+            };
+            window.Closing += (sender, args) => {
+                if (finished)
+                    return;
+                if (answer != null) {
+                    // Closing the window answers the open question as "cancel"; the flow resumes after the close.
+                    closing = true;
+                    TaskCompletionSource<int> pending = answer;
+                    window.Dispatcher.BeginInvoke(new Action(() => pending.TrySetResult(-1)));
+                } else if (working) {
+                    args.Cancel = true;
+                    engine.Cancel();
+                }
+            };
+            showTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+            showTimer.Tick += (sender, args) => Reveal();
+            if (!quiet)
+                showTimer.Start();
+
+            int code = 0;
+            Exception failure = null;
+            try {
+                string full = Path.GetFullPath(path);
+                if ((await engine.Read("studio-protocol")).Trim() != "2")
+                    throw new IOException("A versão do motor HOLO é incompatível com o Studio. Reinstale o HOLO Studio.");
+                if (mode == Pack) await Compress(full);
+                else if (mode == ExtractTo) await ExtractToFolder(full);
+                else await ExtractHereAsync(full);
+            } catch (OperationCanceledException) {
+                code = 2;
+            } catch (Exception error) {
+                failure = error;
+                code = 1;
+            }
+            working = false;
+            if (failure != null && !quiet) {
+                bool archive = mode != Pack && File.Exists(path);
+                string text = failure is System.ComponentModel.Win32Exception
+                    ? "Não foi possível iniciar o motor HOLO (holo.exe). " + failure.Message : Studio.Clean(failure.Message);
+                int choice = await Ask("Não foi possível concluir", text, "Fechar", archive ? "Abrir no HOLO Studio" : null, true);
+                if (choice == 1)
+                    Process.Start(Process.GetCurrentProcess().MainModule.FileName, "\"" + Path.GetFullPath(path) + "\"");
+            }
+            finished = true;
+            showTimer.Stop();
+            if (!closing)
+                window.Close();
+            application.Shutdown(code);
+        }
+
+        private void Reveal()
+        {
+            showTimer.Stop();
+            if (!window.IsVisible)
+                window.Show();
+        }
+
+        private Task<int> Ask(string title, string text, string first, string second, bool error = false)
+        {
+            answer = new TaskCompletionSource<int>();
+            progress.Visibility = Visibility.Collapsed;
+            heading.Text = title;
+            message.Text = text;
+            message.Visibility = Visibility.Visible;
+            if (error)
+                message.SetResourceReference(TextBlock.ForegroundProperty, "B.Danger");
+            primary.Content = first;
+            primary.Style = (Style)Theme.Resource("Primary");
+            primary.IsDefault = true;
+            secondary.Content = second;
+            secondary.Visibility = second == null ? Visibility.Collapsed : Visibility.Visible;
+            Reveal();
+            window.Activate();
+            return answer.Task;
+        }
+
+        private static string Archive(string full)
+        {
+            if (!File.Exists(full))
+                throw new IOException("O arquivo não existe mais: " + full);
+            if (!string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Selecione um arquivo .holo para extrair.");
+            return full;
+        }
+
+        private static string ParentOf(string full)
+        {
+            string parent = Path.GetDirectoryName(full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (string.IsNullOrEmpty(parent))
+                throw new IOException("Selecione um arquivo ou uma pasta fora da raiz da unidade.");
+            return parent;
+        }
+
+        private async Task Compress(string full)
+        {
+            string source = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!Files.Exists(source))
+                throw new IOException("O item não existe mais: " + source);
+            string parent = ParentOf(source);
+            string target = Files.Unique(parent, Files.ArchiveStem(source) + ".holo", true);
+            window.Title = "Compactar com HOLO";
+            heading.Text = "Compactando “" + Path.GetFileName(source) + "”";
+            detail.Text = "Criando " + Path.GetFileName(target);
+            await Files.WriteNew(engine, target, staging => new[] { "pack", source, staging }, false);
+        }
+
+        private async Task ExtractToFolder(string full)
+        {
+            string archive = Archive(full);
+            string parent = ParentOf(archive);
+            string target = Files.Unique(parent, Files.FolderStem(archive), false);
+            window.Title = "Extrair com HOLO";
+            heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
+            detail.Text = "Para a pasta nova “" + Path.GetFileName(target) + "”";
+            await Files.WriteNew(engine, target, staging => Paths.Reader("unpack-dir", archive, staging), true);
+        }
+
+        /// <summary>
+        /// A folder archive comes back as a folder named after the .holo; a single-file archive puts its file next
+        /// to the .holo. A name that is already taken is never replaced: the user keeps both or cancels.
+        /// </summary>
+        private async Task ExtractHereAsync(string full)
+        {
+            string archive = Archive(full);
+            string parent = ParentOf(archive);
+            window.Title = "Extrair com HOLO";
+            heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
+            detail.Text = "Nesta pasta: " + parent;
+            ArchiveIndex index = ArchiveIndex.Parse(archive, await engine.Read(Paths.Reader("list", archive, "--long")));
+            bool folder = index.FolderSource;
+            string name = folder ? Files.FolderStem(archive) : index.Children[""][0].Name;
+            if (Files.Exists(Path.Combine(parent, name))) {
+                bool keep = keepBoth.HasValue ? keepBoth.Value
+                    : quiet ? false
+                    : await Ask("Já existe “" + name + "” nesta pasta",
+                        "O HOLO não substitui arquivos. O item extraído pode receber um nome numerado, como “"
+                        + Path.GetFileName(Files.Unique(parent, name, !folder)) + "”.",
+                        "Manter os dois", "Cancelar") == 0;
+                if (!keep)
+                    throw new OperationCanceledException();
+                answer = null;
+                primary.ClearValue(FrameworkElement.StyleProperty);
+                primary.IsDefault = false;
+                primary.Content = "Cancelar";
+                secondary.Visibility = Visibility.Collapsed;
+                message.Visibility = Visibility.Collapsed;
+                progress.Visibility = Visibility.Visible;
+                heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
+            }
+            string staging = Files.CreateStaging(parent);
+            try {
+                string output = Path.Combine(staging, "output");
+                await engine.Read(Paths.Reader("unpack-dir", archive, output));
+                string produced = folder ? output : Path.Combine(output, name);
+                string target = Files.Unique(parent, name, !folder);
+                if (folder) Directory.Move(produced, target);
+                else File.Move(produced, target);
+            } finally { Files.DeleteStaging(staging); }
+        }
+    }
+}

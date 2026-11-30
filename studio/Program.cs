@@ -1,0 +1,77 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace HoloStudio
+{
+    internal static class Program
+    {
+        internal static string Version
+        {
+            get {
+                var attribute = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+                return attribute == null ? "dev" : attribute.InformationalVersion;
+            }
+        }
+
+        [STAThread]
+        public static int Main(string[] args)
+        {
+            var application = new Application();
+            application.DispatcherUnhandledException += (sender, e) => Report(e);
+            Theme.Load(application);
+            bool automation = args.Length > 0 && (args[0] == "--smoke" || args[0] == "--smoke-workflow"
+                || args[0] == "--screenshot");
+            Settings settings = automation ? new Settings { Persist = false } : Settings.Load();
+            Theme.Apply(settings.ThemeChoice);
+            string capture = Environment.GetEnvironmentVariable("HOLO_STUDIO_CAPTURE");
+            if (!string.IsNullOrEmpty(capture))
+                Smoke.CaptureNextWindow(capture);
+
+            string executable = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "holo.exe");
+            using (var engine = new Engine(executable)) {
+                if (args.Length >= 2 && Explorer.Handles(args[0]))
+                    return Explorer.Run(application, engine, args);
+                if (args.Length >= 2 && args[0] == "--screenshot")
+                    return Smoke.Screenshot(application, engine, args);
+                var studio = new Studio(engine, settings);
+                if (args.Length == 2 && args[0] == "--smoke-workflow")
+                    return Smoke.RunWorkflow(application, studio, args[1]);
+                if (args.Length == 3 && args[0] == "--smoke")
+                    return Smoke.RunSearch(application, studio, args[1], args[2]);
+                if (args.Length == 2 && args[0] == "--compress") {
+                    string source = Path.GetFullPath(args[1]);
+                    studio.Window.Loaded += async (sender, e) => await studio.Compress(source);
+                } else if (args.Length == 1) {
+                    string target = Path.GetFullPath(args[0]);
+                    studio.Window.Loaded += async (sender, e) => {
+                        if (string.Equals(Path.GetExtension(target), ".holo", StringComparison.OrdinalIgnoreCase))
+                            await studio.OpenArchive(target);
+                        else if (Files.Exists(target))
+                            await studio.Compress(target);
+                    };
+                }
+                return application.Run(studio.Window);
+            }
+        }
+
+        private static void Report(DispatcherUnhandledExceptionEventArgs e)
+        {
+            try {
+                Directory.CreateDirectory(Paths.Data);
+                File.AppendAllText(Path.Combine(Paths.Data, "studio-errors.log"),
+                    DateTime.Now.ToString("s") + " " + e.Exception + Environment.NewLine, Encoding.UTF8);
+            } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            Window owner = Application.Current == null ? null : Application.Current.MainWindow;
+            if (owner != null && owner.IsVisible) {
+                e.Handled = true;
+                Prompt.Show(owner, PromptKind.Error, "Erro inesperado no HOLO Studio",
+                    "A operação foi interrompida. Os detalhes foram gravados em " + Path.Combine(Paths.Data, "studio-errors.log") + ".",
+                    e.Exception.Message, "OK");
+            }
+        }
+    }
+}

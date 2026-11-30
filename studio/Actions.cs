@@ -1,245 +1,527 @@
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 
 namespace HoloStudio
 {
     internal sealed partial class Studio
     {
-        private Button create, extract, verify, heal, index, dictionary;
-        private CheckBox semantic;
-        private ComboBox scale;
-        private string dictionaryCache;
-        private bool closeRequested;
-        private bool writes;
+        private static readonly Task Done = Task.FromResult(0);
 
-        private void WireActions()
+        // ---------------------------------------------------------------- wiring
+
+        private void WireTools()
         {
-            create = Control<Button>("Create");
-            extract = Control<Button>("Extract");
-            verify = Control<Button>("Verify");
-            heal = Control<Button>("Heal");
-            index = Control<Button>("Index");
-            dictionary = Control<Button>("Dictionary");
-            semantic = Control<CheckBox>("Semantic");
-            scale = Control<ComboBox>("Scale");
-            dictionaryCache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "HOLO Studio", "Dictionaries");
-
-            create.Click += async (sender, args) => await PickSource();
-            extract.Click += async (sender, args) => await PickExtract();
-            heal.Click += async (sender, args) => await PickCopy("heal", ".reparado");
-            index.Click += async (sender, args) => await PickCopy("index", ".indexado");
-            verify.Click += async (sender, args) => await VerifyArchive();
-            dictionary.Click += async (sender, args) => await ManageDictionary();
-            scale.SelectionChanged += (sender, args) => {
-                double[] sizes = { 12, 15, 18 };
-                if (scale.SelectedIndex >= 0) {
-                    window.FontSize = sizes[scale.SelectedIndex];
-                    preview.FontSize = window.FontSize;
-                }
-            };
-            SetBusy(false);
+            Tool("Compress", "ToolCompress", () => Compress(null));
+            Tool("Extract", "ToolExtract", Extract);
+            Tool("Verify", "ToolVerify", Verify);
+            Tool("Heal", "ToolHeal", Heal);
+            Tool("Salvage", "ToolSalvage", Salvage);
+            Tool("View", "ToolView", View);
+            Tool("Index", "ToolIndex", Index);
+            Tool("Dictionaries", "ToolDictionaries", Dictionaries);
+            Find<Button>("WelcomeOpen").Click += async (sender, args) => await PickArchive();
+            Find<Button>("WelcomeCompress").Click += async (sender, args) => await Compress(null);
+            themeToggle.Click += (sender, args) => SetTheme(Theme.Dark ? ThemeMode.Light : ThemeMode.Dark);
         }
 
-        private void SetActionState()
+        private void Tool(string name, string control, Func<Task> action)
         {
-            create.IsEnabled = dictionary.IsEnabled = !busy;
-            semantic.IsEnabled = verify.IsEnabled = heal.IsEnabled = index.IsEnabled = !busy && archive != null;
-            var selected = SelectedRow();
-            extract.IsEnabled = !busy && archive != null && selected != null && !selected.Directory;
-            cancel.IsEnabled = busy && !writes;
+            var button = Find<Button>(control);
+            tools[name] = button;
+            AutomationProperties.SetName(button, (string)button.Content);
+            button.Click += async (sender, args) => await action();
         }
 
-        private string SavePath(string file, string filter)
+        private void WireMenu()
         {
-            var dialog = new SaveFileDialog { FileName = file, Filter = filter, OverwritePrompt = false };
-            return dialog.ShowDialog(window) == true ? dialog.FileName : null;
-        }
-
-        private async Task PickSource()
-        {
-            string input = null;
-            var choice = MessageBox.Show(window, "Deseja compactar uma pasta? Escolha Não para um arquivo.",
-                "Criar arquivo HOLO", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-            if (choice == MessageBoxResult.Yes) {
-                using (var picker = new System.Windows.Forms.FolderBrowserDialog()) {
-                    if (picker.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-                        input = picker.SelectedPath;
-                }
-            } else if (choice == MessageBoxResult.No) {
-                var picker = new OpenFileDialog { CheckFileExists = true };
-                if (picker.ShowDialog(window) == true)
-                    input = picker.FileName;
-            }
-            if (input == null)
-                return;
-            string output = SavePath(Path.GetFileName(input.TrimEnd(Path.DirectorySeparatorChar)) + ".holo",
-                "Arquivos HOLO (*.holo)|*.holo");
-            if (output == null)
-                return;
-            var profile = MessageBox.Show(window,
-                "Sim: automático, tenta reduzir registros estruturados.\nNão: rápido, pula a análise estrutural.\nAmbos usam proteção RaptorQ padrão.",
-                "Perfil de compactação", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-            if (profile == MessageBoxResult.Cancel)
-                return;
-            bool useDictionary = false;
-            string package = null;
-            if (Directory.Exists(dictionaryCache) && Directory.GetFiles(dictionaryCache, "*.hdict").Length > 0 &&
-                MessageBox.Show(window, "Usar um dicionário local?", "Compactação", MessageBoxButton.YesNo) == MessageBoxResult.Yes) {
-                var picker = new OpenFileDialog { Filter = "Dicionários HOLO (*.hdict)|*.hdict", InitialDirectory = dictionaryCache };
-                if (picker.ShowDialog(window) != true)
-                    return;
-                useDictionary = true;
-                package = picker.FileName;
-            }
-            await PackArchive(input, output, profile == MessageBoxResult.Yes, useDictionary ? package : null);
-        }
-
-        private async Task PackArchive(string input, string output, bool structured, string package)
-        {
-            bool written = await Operate("Compactando…", async () => {
-                await CheckProtocol();
-                string result = await WriteOutput(output, staging => {
-                    var args = new List<string> { "pack", input, staging };
-                    if (!structured) args.Add("--no-structured");
-                    if (package != null) { args.Add("--dict"); args.Add(package); }
-                    return args.ToArray();
+            Command("Open", "MenuOpen", "G.Folder", "G.FolderLine", PickArchive);
+            menu["Recent"] = Find<MenuItem>("MenuRecent");
+            Command("Close", "MenuClose", null, null, () => { CloseArchive(); return Done; });
+            Command("Reveal", "MenuReveal", null, null, () => {
+                if (Archive != null)
+                    Shell.Reveal(Archive.File);
+                return Done;
+            });
+            Command("Exit", "MenuExit", null, null, () => { Window.Close(); return Done; });
+            Command("Compress", "MenuCompress", "G.Tray", "G.ArrowIn", () => Compress(null));
+            Command("Extract", "MenuExtract", "G.Tray", "G.ArrowOut", Extract);
+            Command("Verify", "MenuVerify", "G.Shield", "G.ShieldCheck", Verify);
+            Command("Heal", "MenuHeal", "G.Bandage", null, Heal);
+            Command("Salvage", "MenuSalvage", "G.Buoy", "G.BuoyBands", Salvage);
+            Command("View", "MenuView", "G.Eye", "G.Pupil", View);
+            Command("Search", "MenuSearch", "G.Search", "G.SearchHandle", () => {
+                query.Focus();
+                query.SelectAll();
+                return Done;
+            });
+            Command("Index", "MenuIndex", "G.SparkleSmall", "G.Sparkle", Index);
+            Command("Dictionaries", "MenuDictionaries", "G.Book", "G.BookLines", Dictionaries);
+            Command("ThemeSystem", "ThemeSystem", null, null, () => { SetTheme(ThemeMode.System); return Done; });
+            Command("ThemeLight", "ThemeLight", null, null, () => { SetTheme(ThemeMode.Light); return Done; });
+            Command("ThemeDark", "ThemeDark", null, null, () => { SetTheme(ThemeMode.Dark); return Done; });
+            foreach (int percent in new[] { 100, 125, 150 }) {
+                int value = percent;
+                Command("Scale" + value, "Scale" + value, null, null, () => {
+                    ApplyScale(value);
+                    settings.Save();
+                    return Done;
                 });
-                preview.Text = result;
-                status.Text = "Arquivo criado.";
+            }
+            Command("ShowTree", "MenuShowTree", null, null, () => {
+                ShowTree(!settings.ShowTree);
+                settings.Save();
+                return Done;
             });
-            if (written && !closeRequested) {
-                string result = preview.Text;
-                await OpenArchive(output);
-                previewTitle.Text = "Resultado da compactação";
-                preview.Text = result;
+            Command("ShowDetails", "MenuShowDetails", null, null, () => {
+                ShowDetails(!settings.ShowDetails);
+                settings.Save();
+                return Done;
+            });
+            Command("Refresh", "MenuRefresh", null, null, Reload);
+            Command("Docs", "MenuDocs", null, null, () => { OpenManual(); return Done; });
+            Command("About", "MenuAbout", "G.Circle", "G.InfoMark", About);
+        }
+
+        private void Command(string name, string control, string line, string accent, Func<Task> action)
+        {
+            var item = Find<MenuItem>(control);
+            menu[name] = item;
+            if (line != null || accent != null)
+                item.Icon = Theme.MenuGlyph(line, accent);
+            item.Click += async (sender, args) => await action();
+        }
+
+        private IEnumerable<Control> ContextItems()
+        {
+            List<Item> selected = Selected();
+            Item single = selected.Count == 1 ? selected[0] : null;
+            var entries = new List<Control>();
+            if (single != null && single.IsDirectory && !single.IsHit)
+                entries.Add(Entry("Abrir pasta", "G.Folder", null, () => Activate(single)));
+            if (single != null && !single.IsDirectory)
+                entries.Add(Entry("Ver prévia", "G.Eye", "G.Pupil", View));
+            if (single != null && single.IsHit)
+                entries.Add(Entry("Mostrar na pasta", "G.Folder", "G.FolderLine", () => {
+                    Navigate(Parent(single.Path), single.Path);
+                    return Done;
+                }));
+            entries.Add(Entry(selected.Count == 1 ? "Extrair para…" : "Extrair seleção para…", "G.Tray", "G.ArrowOut", Extract));
+            entries.Add(new Separator());
+            entries.Add(Entry("Copiar caminho no arquivo", null, null, () => {
+                Copy(string.Join(Environment.NewLine, selected.Select(item => item.Path)));
+                return Done;
+            }));
+            if (single != null && single.Hash != null)
+                entries.Add(Entry("Copiar BLAKE3", null, null, () => { Copy(single.Hash); return Done; }));
+            return entries;
+        }
+
+        private static MenuItem Entry(string header, string line, string accent, Func<Task> action)
+        {
+            var item = new MenuItem { Header = header };
+            if (line != null || accent != null)
+                item.Icon = Theme.MenuGlyph(line, accent);
+            item.Click += async (sender, args) => await action();
+            return item;
+        }
+
+        private void Copy(string text)
+        {
+            try {
+                Clipboard.SetText(text);
+                SetStatus("Copiado para a área de transferência.", Tone.Success);
+            } catch (System.Runtime.InteropServices.COMException) {
+                SetStatus("A área de transferência está ocupada. Tente de novo.", Tone.Warning);
             }
         }
 
-        private async Task PickExtract()
+        // ---------------------------------------------------------------- commands
+
+        private async Task PickArchive()
         {
-            var row = SelectedRow();
-            if (row == null || row.Directory)
+            if (busy)
                 return;
-            string output = SavePath(Path.GetFileName(row.Path), "Todos os arquivos (*.*)|*.*");
-            if (output != null)
-                await ExtractEntry(row, output);
+            var dialog = new OpenFileDialog {
+                Filter = "Arquivos HOLO (*.holo)|*.holo", CheckFileExists = true, Title = "Abrir arquivo HOLO"
+            };
+            if (dialog.ShowDialog(Window) == true)
+                await OpenArchive(dialog.FileName);
         }
 
-        private Task<bool> ExtractEntry(Row row, string output)
+        internal async Task Compress(string source)
         {
-            return Operate("Recuperando entrada…", async () => {
-                await WriteOutput(output, staging => WithCache("extract", archive, row.Path, staging));
-                status.Text = "Entrada recuperada.";
-            });
-        }
-
-        private async Task PickCopy(string operation, string suffix)
-        {
-            string output = SavePath(Path.GetFileNameWithoutExtension(archive) + suffix + ".holo",
-                "Arquivos HOLO (*.holo)|*.holo");
-            if (output != null)
-                await MakeCopy(operation, output);
-        }
-
-        private Task<bool> MakeCopy(string operation, string output)
-        {
-            return Operate(operation == "heal" ? "Reparando…": "Gerando índice…", async () => {
-                string result = await WriteOutput(output, staging => WithCache(operation, archive, staging));
-                previewTitle.Text = operation == "heal" ? "Reparo" : "Índice semântico";
-                preview.Text = result.Trim();
-                status.Text = "Cópia gravada.";
-            });
-        }
-
-        private Task<bool> VerifyArchive()
-        {
-            return Operate("Verificando integridade…", async () => {
-                var reply = await engine.Run(WithCache("verify", archive));
-                previewTitle.Text = "Diagnóstico de integridade";
-                preview.Text = reply.Output + reply.Error;
-                status.Text = reply.ExitCode == 0 ? "Verificação concluída." : "Foram encontrados problemas.";
-            });
-        }
-
-        private async Task ManageDictionary()
-        {
-            var action = MessageBox.Show(window, "Sim: importar um .hdict. Não: inspecionar um dicionário.",
-                "Dicionários", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-            if (action == MessageBoxResult.Cancel)
+            if (busy)
                 return;
-            var picker = new OpenFileDialog { Filter = "Dicionários HOLO (*.hdict)|*.hdict", InitialDirectory = dictionaryCache };
-            if (picker.ShowDialog(window) != true)
-                return;
-            await Operate("Verificando dicionário…", async () => {
+            CompressRequest request = CompressDialog.Show(Window, source);
+            if (request != null)
+                await PackArchive(request);
+        }
+
+        internal async Task<bool> PackArchive(CompressRequest request)
+        {
+            string result = null;
+            bool written = await Operate("Compactando " + Path.GetFileName(request.Source.TrimEnd('\\')) + "…", async () => {
                 await CheckProtocol();
-                string result = await engine.Read("dict", "inspect", picker.FileName);
-                if (action == MessageBoxResult.Yes) {
+                result = await Files.WriteNew(engine, request.Target, staging => {
+                    var args = new List<string> { "pack", request.Source, staging };
+                    if (!request.Structured)
+                        args.Add("--no-structured");
+                    if (request.Dictionary != null) {
+                        args.Add("--dict");
+                        args.Add(request.Dictionary);
+                    }
+                    return args.ToArray();
+                }, false);
+            });
+            if (!written || closeRequested || !await OpenArchive(request.Target))
+                return false;
+            report = result.Trim();
+            reportTitle = "RESUMO DA COMPACTAÇÃO";
+            UpdateDetails();
+            ulong original = PackField(result, "Original"), stored = PackField(result, "Archive");
+            SetStatus("Arquivo criado: " + Format.Bytes(original) + " → " + Format.Bytes(stored)
+                + " (" + Format.Percent(stored, original) + " do original, com proteção).", Tone.Success);
+            return true;
+        }
+
+        private static ulong PackField(string text, string label)
+        {
+            Match match = Regex.Match(text ?? "", Regex.Escape(label) + @": (\d+) B");
+            ulong value;
+            return match.Success && ulong.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out value)
+                ? value : 0;
+        }
+
+        internal Task OpenExtractDialog() { return Extract(); }
+
+        internal Task OpenAbout() { return About(); }
+
+        private async Task Extract()
+        {
+            if (busy || Archive == null)
+                return;
+            List<Item> selected = Selected();
+            string label = selected.Count == 1 ? selected[0].Name : Format.Count(selected.Count, "item", "itens");
+            ExtractRequest request = ExtractDialog.Show(Window, Archive.File, selected.Count, label);
+            if (request != null)
+                await ExtractTo(request.Destination, request.Selection ? selected : null, request.OpenWhenDone, null);
+        }
+
+        /// <summary>
+        /// Extracts the whole archive (selection == null) or the selected entries into a folder. A missing
+        /// destination is created whole; items placed in an existing folder never replace what is there.
+        /// </summary>
+        internal async Task<bool> ExtractTo(string destination, List<Item> selection, bool openWhenDone, bool? keepBoth)
+        {
+            if (busy || Archive == null)
+                return false;
+            string baseFolder = selection == null || showingResults ? "" : folder;
+            bool exists = Directory.Exists(destination);
+            List<string> names = selection == null
+                ? Archive.Children[""].Select(item => item.Name).ToList()
+                : selection.Select(item => Relative(item.Path, baseFolder).Split('\\')[0]).Distinct().ToList();
+            bool keep = false;
+            if (exists) {
+                List<string> conflicts = Files.Conflicts(names, destination);
+                if (conflicts.Count > 0) {
+                    if (keepBoth == null)
+                        keepBoth = !Unattended && Prompt.Show(Window, PromptKind.Warning, "Já existem itens com esses nomes",
+                            Format.Count(conflicts.Count, "item já existe", "itens já existem") + " em " + destination + ": "
+                            + Files.Describe(conflicts) + ".\nO HOLO não substitui arquivos. Os itens extraídos podem receber um nome numerado.",
+                            null, "Manter os dois", "Cancelar") == 0;
+                    if (keepBoth != true) {
+                        SetStatus("Extração cancelada: nada foi alterado no destino.", Tone.Warning);
+                        return false;
+                    }
+                    keep = true;
+                }
+            }
+            int total = 0;
+            bool done = await Operate(selection == null ? "Extraindo " + Archive.Name + "…" : "Extraindo a seleção…", async () => {
+                await CheckProtocol();
+                string parent = exists ? destination : Path.GetDirectoryName(destination);
+                Directory.CreateDirectory(parent);
+                string staging = Files.CreateStaging(parent);
+                try {
+                    string output = Path.Combine(staging, "output");
+                    if (selection == null) {
+                        await engine.Read(Paths.Reader("unpack-dir", Archive.File, output));
+                        total = Archive.FileCount;
+                    } else {
+                        Directory.CreateDirectory(output);
+                        var files = new List<Item>();
+                        var seen = new HashSet<string>(StringComparer.Ordinal);
+                        foreach (Item item in selection) {
+                            if (!item.IsDirectory) {
+                                if (seen.Add(item.Path))
+                                    files.Add(item);
+                                continue;
+                            }
+                            Directory.CreateDirectory(Path.Combine(output, Relative(item.Path, baseFolder)));
+                            foreach (Item nested in Archive.Below(item.Path)) {
+                                if (nested.IsDirectory)
+                                    Directory.CreateDirectory(Path.Combine(output, Relative(nested.Path, baseFolder)));
+                                else if (seen.Add(nested.Path))
+                                    files.Add(nested);
+                            }
+                        }
+                        foreach (Item file in files) {
+                            total++;
+                            SetStatus("Extraindo " + total.ToString("N0", Format.Culture) + " de "
+                                + files.Count.ToString("N0", Format.Culture) + ": " + file.Name, Tone.Busy);
+                            string target = Path.Combine(output, Relative(file.Path, baseFolder));
+                            Directory.CreateDirectory(Path.GetDirectoryName(target));
+                            await engine.Read(Paths.Reader("extract", Archive.File, file.Path, target));
+                        }
+                    }
+                    if (exists)
+                        Files.Place(output, destination, keep);
+                    else
+                        Directory.Move(output, destination);
+                } finally { Files.DeleteStaging(staging); }
+            });
+            if (!done)
+                return false;
+            SetStatus("Extração concluída: " + Format.Count(total, "arquivo conferido", "arquivos conferidos") + " em "
+                + destination + ".", Tone.Success);
+            if (openWhenDone && !Unattended)
+                Shell.OpenFolder(destination);
+            return true;
+        }
+
+        private static string Relative(string path, string baseFolder)
+        {
+            string relative = baseFolder.Length > 0 && path.StartsWith(baseFolder + "/", StringComparison.Ordinal)
+                ? path.Substring(baseFolder.Length + 1) : path;
+            return relative.Replace('/', '\\');
+        }
+
+        internal Task<bool> ExtractEntry(Item item, string output)
+        {
+            return Operate("Extraindo " + item.Name + "…", async () => {
+                await Files.WriteNew(engine, output, staging => Paths.Reader("extract", Archive.File, item.Path, staging), false);
+                SetStatus("Entrada extraída e conferida.", Tone.Success);
+            });
+        }
+
+        private async Task View()
+        {
+            Item item = SingleSelection();
+            if (item == null || Archive == null)
+                return;
+            if (item.IsDirectory) {
+                await Activate(item);
+                return;
+            }
+            if (detailsPane.Visibility != Visibility.Visible) {
+                ShowDetails(true);
+                settings.Save();
+            }
+            previewed = null;
+            await LoadPreview(item);
+        }
+
+        internal async Task<bool> Verify()
+        {
+            if (busy || Archive == null)
+                return false;
+            string text = null;
+            bool done = await Operate("Verificando a integridade de " + Archive.Name + "…", async () => {
+                EngineReply reply = await engine.Run(Paths.Reader("verify", Archive.File));
+                text = (reply.Output + reply.Error).Trim();
+                if (reply.ExitCode != 0 && !text.Contains("archive\t"))
+                    throw new IOException(Clean(reply.Error));
+            });
+            if (!done)
+                return false;
+            health = Health.Parse(text);
+            report = text;
+            reportTitle = "RELATÓRIO DE VERIFICAÇÃO";
+            rows.UnselectAll();
+            UpdateDetails();
+            if (health.State == "Intact")
+                SetStatus("Verificação concluída: o arquivo está íntegro.", Tone.Success);
+            else if (health.State == "Recovered")
+                SetStatus("A proteção corrigiu danos. Grave uma cópia com Reparar.", Tone.Warning);
+            else
+                SetStatus("Faltam dados. Use Resgatar para exportar os arquivos completos.", Tone.Error);
+            return true;
+        }
+
+        internal string ReportText { get { return report; } }
+
+        private async Task Heal()
+        {
+            if (busy || Archive == null)
+                return;
+            string output = SaveCopyAs(Files.FolderStem(Archive.File) + ".reparado.holo", "Salvar a cópia reparada");
+            if (output == null || !await MakeCopy("heal", output) || Unattended)
+                return;
+            if (Prompt.Show(Window, PromptKind.Success, "Cópia reparada gravada", output, null, "Abrir a cópia", "Fechar") == 0)
+                await OpenArchive(output);
+        }
+
+        private async Task Index()
+        {
+            if (busy || Archive == null)
+                return;
+            string output = SaveCopyAs(Files.FolderStem(Archive.File) + ".indexado.holo", "Salvar a cópia indexada");
+            if (output == null || !await MakeCopy("index", output) || Unattended)
+                return;
+            if (Prompt.Show(Window, PromptKind.Success, "Cópia indexada gravada",
+                "A cópia aceita busca por conceitos, em português e inglês, sem conexão.\n" + output, null,
+                "Abrir a cópia", "Fechar") == 0)
+                await OpenArchive(output);
+        }
+
+        private string SaveCopyAs(string name, string title)
+        {
+            string folderPath = Path.GetDirectoryName(Archive.File);
+            var dialog = new SaveFileDialog {
+                Filter = "Arquivos HOLO (*.holo)|*.holo", OverwritePrompt = false, AddExtension = true, DefaultExt = ".holo",
+                InitialDirectory = folderPath, FileName = Path.GetFileName(Files.Unique(folderPath, name, true)), Title = title
+            };
+            if (dialog.ShowDialog(Window) != true)
+                return null;
+            if (Files.Exists(dialog.FileName)) {
+                ShowError("O destino já existe", "Escolha um nome novo. O HOLO não substitui arquivos existentes.");
+                return null;
+            }
+            return dialog.FileName;
+        }
+
+        internal async Task<bool> MakeCopy(string operation, string output)
+        {
+            string result = null;
+            bool heal = operation == "heal";
+            bool done = await Operate(heal ? "Reparando em uma cópia nova…" : "Gerando o índice semântico…", async () => {
+                result = await Files.WriteNew(engine, output, staging => Paths.Reader(operation, Archive.File, staging), false);
+            });
+            if (!done)
+                return false;
+            report = result.Trim();
+            reportTitle = heal ? "REPARO" : "ÍNDICE SEMÂNTICO";
+            rows.UnselectAll();
+            UpdateDetails();
+            SetStatus((heal ? "Cópia reparada e verificada: " : "Cópia indexada gravada: ") + Path.GetFileName(output), Tone.Success);
+            return true;
+        }
+
+        private async Task Salvage()
+        {
+            if (busy || Archive == null)
+                return;
+            string parent = Path.GetDirectoryName(Archive.File);
+            string target = Files.Unique(parent, Files.FolderStem(Archive.File) + " (resgate)", false);
+            int choice = Prompt.Show(Window, PromptKind.Question, "Resgatar arquivos íntegros",
+                "Os arquivos completos, com BLAKE3 conferido, vão para uma pasta nova. Entradas com dados ausentes ficam de fora e aparecem no relatório.",
+                target, "Resgatar", "Escolher outra pasta…", "Cancelar");
+            if (choice == 1) {
+                string chosen = Shell.PickFolder(Window, "Escolha onde criar a pasta do resgate", parent);
+                if (chosen == null)
+                    return;
+                target = Files.Unique(chosen, Path.GetFileName(target), false);
+            } else if (choice != 0) {
+                return;
+            }
+            await SalvageTo(target);
+        }
+
+        internal async Task<bool> SalvageTo(string target)
+        {
+            string result = null;
+            bool done = await Operate("Resgatando os arquivos íntegros…", async () => {
+                result = await Files.WriteNew(engine, target, staging => Paths.Reader("salvage", Archive.File, staging), true);
+            });
+            if (!done)
+                return false;
+            report = result.Trim();
+            reportTitle = "RESGATE";
+            rows.UnselectAll();
+            UpdateDetails();
+            string summary = ArchiveIndex.Lines(result).FirstOrDefault() ?? "";
+            Match counts = Regex.Match(summary, @"Exported (\d+) verified files; (\d+) missing");
+            string message = counts.Success
+                ? counts.Groups[1].Value + " arquivo(s) exportado(s); " + counts.Groups[2].Value + " ausente(s)."
+                : "Resgate concluído.";
+            SetStatus(message + " " + target, counts.Success && counts.Groups[2].Value == "0" ? Tone.Success : Tone.Warning);
+            if (!Unattended && Prompt.Show(Window, PromptKind.Success, "Resgate concluído", message, target, "Abrir a pasta", "Fechar") == 0)
+                Shell.OpenFolder(target);
+            return true;
+        }
+
+        private async Task Dictionaries()
+        {
+            if (busy)
+                return;
+            int imported = Directory.Exists(Paths.Dictionaries) ? Directory.GetFiles(Paths.Dictionaries, "*.hdict").Length : 0;
+            int choice = Prompt.Show(Window, PromptKind.Info, "Dicionários locais",
+                "Um dicionário .hdict ajuda a compactar dados parecidos. Quem extrai precisa do mesmo pacote. "
+                + Format.Count(imported, "dicionário importado", "dicionários importados") + " no cache do usuário.",
+                Paths.Dictionaries, "Importar…", "Inspecionar…", "Fechar");
+            if (choice != 0 && choice != 1)
+                return;
+            var picker = new OpenFileDialog { Filter = "Dicionários HOLO (*.hdict)|*.hdict", Title = "Escolha um dicionário" };
+            if (choice == 1 && Directory.Exists(Paths.Dictionaries))
+                picker.InitialDirectory = Paths.Dictionaries;
+            if (picker.ShowDialog(Window) != true)
+                return;
+            string info = null;
+            bool done = await Operate("Verificando o dicionário…", async () => {
+                await CheckProtocol();
+                info = await engine.Read("dict", "inspect", picker.FileName);
+                if (choice == 0) {
                     writes = true;
                     SetActionState();
-                    Directory.CreateDirectory(dictionaryCache);
-                    await engine.Read("dict", "import", picker.FileName, dictionaryCache);
+                    Directory.CreateDirectory(Paths.Dictionaries);
+                    await engine.Read("dict", "import", picker.FileName, Paths.Dictionaries);
                 }
-                previewTitle.Text = "Dicionário";
-                preview.Text = result;
-                status.Text = action == MessageBoxResult.Yes ? "Dicionário importado." : "Dicionário verificado.";
             });
+            if (!done)
+                return;
+            SetStatus(choice == 0 ? "Dicionário importado." : "Dicionário verificado.", Tone.Success);
+            Prompt.Show(Window, PromptKind.Success, choice == 0 ? "Dicionário importado" : "Dicionário verificado",
+                Path.GetFileName(picker.FileName), info.Trim(), "OK");
+        }
+
+        private async Task About()
+        {
+            string engineVersion = "indisponível";
+            if (!busy)
+                await Operate("Consultando o motor…", async () => {
+                    engineVersion = (await engine.Read("--version")).Trim();
+                }, true);
+            Prompt.Show(Window, PromptKind.Brand, "HOLO Studio " + Program.Version,
+                "Arquivador offline com compactação sem perdas, prévia, busca e recuperação de danos.",
+                "Studio " + Program.Version + "\nMotor: " + engineVersion + "\nProtocolo do Studio: 2"
+                + "\nGrava o formato 0.5; cópias indexadas usam o 0.6.\nLicença GPL-3.0-only.", "OK");
+        }
+
+        private void OpenManual()
+        {
+            string manual = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "studio.md");
+            if (File.Exists(manual))
+                Shell.OpenDocument(manual);
+            else
+                ShowError("Manual não encontrado", "O manual studio.md acompanha o pacote de instalação do HOLO Studio.");
         }
 
         private async Task CheckProtocol()
         {
             if (protocolChecked)
                 return;
-            if ((await engine.Read("studio-protocol")).Trim() != "1")
-                throw new IOException("Versão do motor incompatível com o Studio.");
+            if ((await engine.Read("studio-protocol")).Trim() != "2")
+                throw new IOException("A versão do motor HOLO é incompatível com o Studio. Reinstale o HOLO Studio.");
             protocolChecked = true;
         }
-
-        private string[] WithCache(params string[] args)
-        {
-            var result = new List<string>(args);
-            result.Add("--dict-dir");
-            result.Add(dictionaryCache);
-            return result.ToArray();
-        }
-
-        private Task<bool> RunExplorerAction(string source, bool pack)
-        {
-            return Operate(pack ? "Compactando pelo Explorador…" : "Extraindo pelo Explorador…", async () => {
-                await CheckProtocol();
-                string input = Path.GetFullPath(source);
-                if (input.Equals(Path.GetPathRoot(input), StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("Selecione um arquivo ou uma pasta fora da raiz da unidade.");
-                string destination = pack
-                    ? input.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + ".holo"
-                    : Path.Combine(Path.GetDirectoryName(input), Path.GetFileNameWithoutExtension(input) + ".extraido");
-                if (!pack && !string.Equals(Path.GetExtension(input), ".holo", StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("Selecione um arquivo .holo para extrair.");
-                await WriteOutput(destination, staging => pack
-                    ? new[] { "pack", input, staging }
-                    : WithCache("unpack-dir", input, staging), !pack);
-            });
-        }
-        private async Task<string> WriteOutput(string destination, Func<string, string[]> args, bool folder = false)
-        {
-            if (File.Exists(destination) || Directory.Exists(destination))
-                throw new IOException("O destino já existe. Escolha um nome novo.");
-            string directory = Path.Combine(Path.GetDirectoryName(destination), ".holo-studio-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(directory);
-            string staging = Path.Combine(directory, "output");
-            try {
-                string result = await engine.Read(args(staging));
-                if (folder) Directory.Move(staging, destination);
-                else File.Move(staging, destination);
-                return result;
-            }
-            finally { Directory.Delete(directory, true); }
-        }
-
     }
 }

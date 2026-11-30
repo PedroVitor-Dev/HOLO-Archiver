@@ -1,0 +1,298 @@
+using Microsoft.Win32;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Shapes = System.Windows.Shapes;
+
+namespace HoloStudio
+{
+    internal enum PromptKind { Info, Question, Warning, Error, Success, Brand }
+
+    /// <summary>Themed replacement for MessageBox with up to three buttons.</summary>
+    internal static class Prompt
+    {
+        /// <summary>Keeps the end of a long path in view, where the file or folder name is.</summary>
+        internal static void ShowEnd(TextBox box)
+        {
+            if (box.IsKeyboardFocused)
+                return;
+            box.CaretIndex = box.Text.Length;
+            box.ScrollToHorizontalOffset(double.MaxValue);
+        }
+
+        /// <summary>Returns the index of the chosen button, or -1 when the window is closed.</summary>
+        internal static int Show(Window owner, PromptKind kind, string heading, string message, string details,
+            params string[] buttons)
+        {
+            Window dialog = Theme.LoadWindow("PromptDialog.xaml");
+            if (owner != null && owner.IsVisible)
+                dialog.Owner = owner;
+            else
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            dialog.Title = heading;
+            Find<TextBlock>(dialog, "Heading").Text = heading;
+            var text = Find<TextBlock>(dialog, "Message");
+            text.Text = message ?? "";
+            text.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
+            if (!string.IsNullOrEmpty(details)) {
+                var box = Find<TextBox>(dialog, "Details");
+                box.Text = details;
+                box.Visibility = Visibility.Visible;
+            }
+            Decorate(dialog, kind);
+            int choice = -1;
+            var panel = Find<StackPanel>(dialog, "Buttons");
+            for (int i = 0; i < buttons.Length; i++) {
+                int index = i;
+                var button = new Button { Content = buttons[i], Margin = new Thickness(i == 0 ? 0 : 8, 0, 0, 0) };
+                if (i == 0) {
+                    button.Style = (Style)Theme.Resource("Primary");
+                    button.IsDefault = true;
+                }
+                if (i == buttons.Length - 1 && buttons.Length > 1)
+                    button.IsCancel = true;
+                button.Click += (sender, args) => { choice = index; dialog.Close(); };
+                panel.Children.Add(button);
+            }
+            if (buttons.Length == 1)
+                ((Button)panel.Children[0]).IsCancel = true;
+            dialog.ShowDialog();
+            return choice;
+        }
+
+        internal static void Error(Window owner, string heading, string message)
+        {
+            Show(owner, PromptKind.Error, heading, message, null, "OK");
+        }
+
+        private static void Decorate(Window dialog, PromptKind kind)
+        {
+            var tile = Find<Border>(dialog, "Tile");
+            var shape = Find<Shapes.Path>(dialog, "GlyphShape");
+            var mark = Find<Shapes.Path>(dialog, "GlyphMark");
+            string line = "G.Circle", accent = "G.InfoMark", tone = null, soft = null;
+            switch (kind) {
+                case PromptKind.Question: line = "G.Circle"; accent = "G.InfoMark"; break;
+                case PromptKind.Warning: line = "G.Triangle"; accent = "G.Exclaim"; tone = "B.Warning"; soft = "B.WarningSoft"; break;
+                case PromptKind.Error: line = "G.Circle"; accent = "G.Cross"; tone = "B.Danger"; soft = "B.DangerSoft"; break;
+                case PromptKind.Success: line = "G.Circle"; accent = "G.Check"; tone = "B.Success"; soft = "B.SuccessSoft"; break;
+                case PromptKind.Brand:
+                    Find<Viewbox>(dialog, "GlyphBox").Visibility = Visibility.Collapsed;
+                    Find<Image>(dialog, "LogoImage").Visibility = Visibility.Visible;
+                    tile.Background = Brushes.Transparent;
+                    return;
+            }
+            shape.Data = (Geometry)Theme.Resource(line);
+            mark.Data = (Geometry)Theme.Resource(accent);
+            if (tone != null) {
+                shape.SetResourceReference(Shapes.Shape.StrokeProperty, tone);
+                mark.SetResourceReference(Shapes.Shape.StrokeProperty, tone);
+                tile.SetResourceReference(Border.BackgroundProperty, soft);
+            }
+        }
+
+        internal static T Find<T>(Window window, string name) where T : class
+        {
+            return (T)window.FindName(name);
+        }
+    }
+
+    internal sealed class CompressRequest
+    {
+        internal string Source;
+        internal string Target;
+        internal bool Structured = true;
+        internal string Dictionary;
+    }
+
+    internal static class CompressDialog
+    {
+        internal static CompressRequest Show(Window owner, string source)
+        {
+            Window dialog = Theme.LoadWindow("CompressDialog.xaml");
+            dialog.Owner = owner;
+            var sourceBox = Prompt.Find<TextBox>(dialog, "Source");
+            var target = Prompt.Find<TextBox>(dialog, "Target");
+            var useDictionary = Prompt.Find<CheckBox>(dialog, "UseDictionary");
+            var dictionaryRow = Prompt.Find<DockPanel>(dialog, "DictionaryRow");
+            var dictionary = Prompt.Find<TextBox>(dialog, "Dictionary");
+            var error = Prompt.Find<TextBlock>(dialog, "Error");
+            bool targetEdited = false;
+            CompressRequest request = null;
+
+            Action suggest = () => {
+                string path = sourceBox.Text.Trim().Trim('"');
+                if (targetEdited || path.Length == 0 || !Files.Exists(path))
+                    return;
+                string parent = Path.GetDirectoryName(path.TrimEnd('\\', '/'));
+                if (string.IsNullOrEmpty(parent))
+                    return;
+                target.Text = Files.Unique(parent, Files.ArchiveStem(path) + ".holo", true);
+                targetEdited = false;
+            };
+            sourceBox.TextChanged += (sender, args) => {
+                suggest();
+                Prompt.ShowEnd(sourceBox);
+            };
+            target.TextChanged += (sender, args) => {
+                if (target.IsKeyboardFocused) targetEdited = true;
+                else Prompt.ShowEnd(target);
+            };
+            if (source != null)
+                sourceBox.Text = source;
+
+            bool hasDictionaries = Directory.Exists(Paths.Dictionaries)
+                && Directory.GetFiles(Paths.Dictionaries, "*.hdict").Length > 0;
+            Action refresh = () => {
+                dictionaryRow.IsEnabled = useDictionary.IsChecked == true;
+            };
+            useDictionary.Checked += (sender, args) => refresh();
+            useDictionary.Unchecked += (sender, args) => refresh();
+            useDictionary.ToolTip = hasDictionaries ? null : "Importe um dicionário em Ferramentas > Dicionários para usá-lo aqui.";
+            refresh();
+
+            Prompt.Find<Button>(dialog, "PickFile").Click += (sender, args) => {
+                var picker = new OpenFileDialog { CheckFileExists = true, Title = "Escolha o arquivo para compactar" };
+                if (picker.ShowDialog(dialog) == true)
+                    sourceBox.Text = picker.FileName;
+            };
+            Prompt.Find<Button>(dialog, "PickFolder").Click += (sender, args) => {
+                string folder = Shell.PickFolder(dialog, "Escolha a pasta para compactar", sourceBox.Text);
+                if (folder != null)
+                    sourceBox.Text = folder;
+            };
+            Prompt.Find<Button>(dialog, "PickTarget").Click += (sender, args) => {
+                var picker = new SaveFileDialog {
+                    Filter = "Arquivos HOLO (*.holo)|*.holo", OverwritePrompt = false, AddExtension = true, DefaultExt = ".holo",
+                    FileName = Path.GetFileName(target.Text), Title = "Salvar arquivo HOLO como"
+                };
+                string folder = Path.GetDirectoryName(target.Text);
+                if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder))
+                    picker.InitialDirectory = folder;
+                if (picker.ShowDialog(dialog) == true) {
+                    target.Text = picker.FileName;
+                    targetEdited = true;
+                }
+            };
+            Prompt.Find<Button>(dialog, "PickDictionary").Click += (sender, args) => {
+                var picker = new OpenFileDialog { Filter = "Dicionários HOLO (*.hdict)|*.hdict", Title = "Escolha um dicionário" };
+                if (Directory.Exists(Paths.Dictionaries))
+                    picker.InitialDirectory = Paths.Dictionaries;
+                if (picker.ShowDialog(dialog) == true) {
+                    dictionary.Text = picker.FileName;
+                    useDictionary.IsChecked = true;
+                }
+            };
+            Prompt.Find<Button>(dialog, "Ok").Click += (sender, args) => {
+                string input = sourceBox.Text.Trim().Trim('"'), output = target.Text.Trim().Trim('"');
+                string problem = null;
+                if (input.Length == 0 || !Files.Exists(input))
+                    problem = "Escolha um arquivo ou uma pasta existente.";
+                else if (Path.GetPathRoot(Path.GetFullPath(input)).Equals(Path.GetFullPath(input), StringComparison.OrdinalIgnoreCase))
+                    problem = "Escolha uma pasta dentro da unidade, não a raiz.";
+                else if (output.Length == 0)
+                    problem = "Informe o arquivo .holo de destino.";
+                else {
+                    if (!output.EndsWith(".holo", StringComparison.OrdinalIgnoreCase))
+                        output += ".holo";
+                    output = Path.GetFullPath(output);
+                    string full = Path.GetFullPath(input).TrimEnd('\\') + "\\";
+                    if (Files.Exists(output))
+                        problem = "Já existe um arquivo com esse nome. Escolha outro nome.";
+                    else if (!Directory.Exists(Path.GetDirectoryName(output)))
+                        problem = "A pasta de destino não existe.";
+                    else if (Directory.Exists(input) && output.StartsWith(full, StringComparison.OrdinalIgnoreCase))
+                        problem = "Salve o .holo fora da pasta que será compactada.";
+                    else if (useDictionary.IsChecked == true && !File.Exists(dictionary.Text))
+                        problem = "Escolha um dicionário .hdict ou desmarque a opção.";
+                }
+                if (problem != null) {
+                    error.Text = problem;
+                    error.Visibility = Visibility.Visible;
+                    return;
+                }
+                request = new CompressRequest {
+                    Source = Path.GetFullPath(input), Target = output,
+                    Structured = Prompt.Find<RadioButton>(dialog, "ProfileAuto").IsChecked == true,
+                    Dictionary = useDictionary.IsChecked == true ? dictionary.Text : null
+                };
+                dialog.Close();
+            };
+            dialog.Loaded += (sender, args) => {
+                Prompt.ShowEnd(sourceBox);
+                Prompt.ShowEnd(target);
+                if (source == null) sourceBox.Focus();
+                else Prompt.Find<Button>(dialog, "Ok").Focus();
+            };
+            dialog.ShowDialog();
+            return request;
+        }
+    }
+
+    internal sealed class ExtractRequest
+    {
+        internal string Destination;
+        internal bool Selection;
+        internal bool OpenWhenDone;
+    }
+
+    internal static class ExtractDialog
+    {
+        internal static ExtractRequest Show(Window owner, string archive, int selected, string selectionLabel)
+        {
+            Window dialog = Theme.LoadWindow("ExtractDialog.xaml");
+            dialog.Owner = owner;
+            var target = Prompt.Find<TextBox>(dialog, "Target");
+            var error = Prompt.Find<TextBlock>(dialog, "Error");
+            var scopeSelection = Prompt.Find<RadioButton>(dialog, "ScopeSelection");
+            Prompt.Find<TextBlock>(dialog, "Subtitle").Text = Path.GetFileName(archive);
+            target.Text = Path.Combine(Path.GetDirectoryName(archive), Files.FolderStem(archive));
+            if (selected > 0) {
+                scopeSelection.Content = "Somente a _seleção: " + selectionLabel;
+                scopeSelection.IsChecked = true;
+            } else {
+                scopeSelection.Content = "Somente a _seleção (nenhum item selecionado)";
+                scopeSelection.IsEnabled = false;
+            }
+            ExtractRequest request = null;
+            Prompt.Find<Button>(dialog, "PickTarget").Click += (sender, args) => {
+                string folder = Shell.PickFolder(dialog, "Escolha a pasta de destino", target.Text);
+                if (folder != null)
+                    target.Text = folder;
+            };
+            Prompt.Find<Button>(dialog, "Ok").Click += (sender, args) => {
+                string path = target.Text.Trim().Trim('"');
+                string problem = null;
+                try {
+                    if (path.Length == 0 || !Path.IsPathRooted(path))
+                        problem = "Informe o caminho completo da pasta de destino.";
+                    else if (File.Exists(path))
+                        problem = "O destino é um arquivo. Escolha uma pasta.";
+                    else
+                        path = Path.GetFullPath(path);
+                } catch (ArgumentException) { problem = "O caminho de destino é inválido."; }
+                catch (NotSupportedException) { problem = "O caminho de destino é inválido."; }
+                if (problem != null) {
+                    error.Text = problem;
+                    error.Visibility = Visibility.Visible;
+                    return;
+                }
+                request = new ExtractRequest {
+                    Destination = path, Selection = scopeSelection.IsChecked == true,
+                    OpenWhenDone = Prompt.Find<CheckBox>(dialog, "OpenWhenDone").IsChecked == true
+                };
+                dialog.Close();
+            };
+            target.TextChanged += (sender, args) => Prompt.ShowEnd(target);
+            dialog.Loaded += (sender, args) => {
+                Prompt.ShowEnd(target);
+                Prompt.Find<Button>(dialog, "Ok").Focus();
+            };
+            dialog.ShowDialog();
+            return request;
+        }
+    }
+}

@@ -49,7 +49,7 @@ fn cli_packs_lists_extracts_and_reads_legacy_archive() -> io::Result<()> {
         run(&["--version"]),
         format!("holo {}\n", env!("CARGO_PKG_VERSION"))
     );
-    assert_eq!(run(&["studio-protocol"]), "1\n");
+    assert_eq!(run(&["studio-protocol"]), "2\n");
     run(&["pack", "windows/crlf.txt", "crlf.holo"]);
     assert_eq!(
         run(&["preview", "crlf.holo", "crlf.txt", "0", "16"]),

@@ -15,7 +15,7 @@ if (!$InstallRoot) {
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
 $exe = Join-Path $InstallRoot 'HoloStudio.exe'
 $marker = Join-Path $InstallRoot '.holo-studio-install'
-$files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE')
+$files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'studio.md')
 
 $verbs = [ordered]@{
     'Software\Classes\*\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')

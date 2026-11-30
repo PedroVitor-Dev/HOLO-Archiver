@@ -56,7 +56,7 @@ fn run() -> io::Result<()> {
             Ok(())
         }
         [command] if command == "studio-protocol" => {
-            println!("1");
+            println!("2");
             Ok(())
         }
         [command, input, output, options @ ..] if command == "pack" => {

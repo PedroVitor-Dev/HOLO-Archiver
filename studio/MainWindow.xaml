@@ -1,78 +1,429 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="HOLO Studio" Width="1120" Height="720" MinWidth="740" MinHeight="480"
-        WindowStartupLocation="CenterScreen" Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
-        Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}" AllowDrop="True">
+        xmlns:h="clr-namespace:HoloStudio;assembly=HoloStudio"
+        Title="HOLO Studio" Width="1240" Height="780" MinWidth="840" MinHeight="540"
+        WindowStartupLocation="CenterScreen" AllowDrop="True"
+        Background="{DynamicResource B.Window}" Foreground="{DynamicResource B.Text}"
+        FontFamily="{DynamicResource F.Ui}" FontSize="13" UseLayoutRounding="True">
   <Window.Resources>
-    <Style TargetType="Button">
-      <Setter Property="Padding" Value="13,7"/>
-      <Setter Property="Margin" Value="0,0,8,0"/>
-      <Setter Property="MinHeight" Value="34"/>
-    </Style>
+    <GridView x:Key="BrowseView" AllowsColumnReorder="True">
+      <GridViewColumn Width="250">
+        <GridViewColumn.Header>
+          <GridViewColumnHeader Content="Nome" Tag="Name"/>
+        </GridViewColumn.Header>
+        <GridViewColumn.CellTemplate>
+          <DataTemplate>
+            <DockPanel Margin="5,0,0,0" ToolTip="{Binding Hint}">
+              <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,9,0" VerticalAlignment="Center"
+                     RenderOptions.BitmapScalingMode="HighQuality"/>
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </DockPanel>
+          </DataTemplate>
+        </GridViewColumn.CellTemplate>
+      </GridViewColumn>
+      <GridViewColumn Width="84">
+        <GridViewColumn.Header>
+          <GridViewColumnHeader Content="Tamanho" Tag="Size" HorizontalContentAlignment="Right"/>
+        </GridViewColumn.Header>
+        <GridViewColumn.CellTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding SizeText}" ToolTip="{Binding SizeExact}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+          </DataTemplate>
+        </GridViewColumn.CellTemplate>
+      </GridViewColumn>
+      <GridViewColumn Width="98">
+        <GridViewColumn.Header>
+          <GridViewColumnHeader Content="Comprimido" Tag="Stored" HorizontalContentAlignment="Right"
+                                ToolTip="Bytes armazenados antes da proteção. Blocos repetidos contam uma vez, na primeira entrada que os usa."/>
+        </GridViewColumn.Header>
+        <GridViewColumn.CellTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding StoredText}" ToolTip="{Binding StoredHint}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+          </DataTemplate>
+        </GridViewColumn.CellTemplate>
+      </GridViewColumn>
+      <GridViewColumn Width="150">
+        <GridViewColumn.Header>
+          <GridViewColumnHeader Content="Tipo" Tag="Type"/>
+        </GridViewColumn.Header>
+        <GridViewColumn.CellTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding TypeName}" TextTrimming="CharacterEllipsis" Margin="2,0,0,0"
+                       Foreground="{DynamicResource B.TextMuted}"/>
+          </DataTemplate>
+        </GridViewColumn.CellTemplate>
+      </GridViewColumn>
+      <GridViewColumn Width="98">
+        <GridViewColumn.Header>
+          <GridViewColumnHeader Content="Modificado" Tag="Modified"
+                                ToolTip="O formato .holo atual não guarda a data de modificação de cada entrada."/>
+        </GridViewColumn.Header>
+        <GridViewColumn.CellTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding ModifiedText}" Margin="2,0,0,0" Foreground="{DynamicResource B.TextMuted}"/>
+          </DataTemplate>
+        </GridViewColumn.CellTemplate>
+      </GridViewColumn>
+    </GridView>
+
+    <GridView x:Key="ResultsView" AllowsColumnReorder="True">
+      <GridViewColumn Width="220">
+        <GridViewColumn.Header>
+          <GridViewColumnHeader Content="Nome" Tag="Name"/>
+        </GridViewColumn.Header>
+        <GridViewColumn.CellTemplate>
+          <DataTemplate>
+            <DockPanel Margin="5,0,0,0" ToolTip="{Binding Path}">
+              <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,9,0" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </DockPanel>
+          </DataTemplate>
+        </GridViewColumn.CellTemplate>
+      </GridViewColumn>
+      <GridViewColumn Width="170">
+        <GridViewColumn.Header>
+          <GridViewColumnHeader Content="Pasta" Tag="Folder"/>
+        </GridViewColumn.Header>
+        <GridViewColumn.CellTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Folder}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource B.TextMuted}"/>
+          </DataTemplate>
+        </GridViewColumn.CellTemplate>
+      </GridViewColumn>
+      <GridViewColumn Width="110">
+        <GridViewColumn.Header>
+          <GridViewColumnHeader Content="Posição" Tag="Offset" HorizontalContentAlignment="Right"/>
+        </GridViewColumn.Header>
+        <GridViewColumn.CellTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding PositionText}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+          </DataTemplate>
+        </GridViewColumn.CellTemplate>
+      </GridViewColumn>
+      <GridViewColumn Width="110">
+        <GridViewColumn.Header>
+          <GridViewColumnHeader Content="Relevância" Tag="Score" HorizontalContentAlignment="Right"/>
+        </GridViewColumn.Header>
+        <GridViewColumn.CellTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding ScoreText}" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+          </DataTemplate>
+        </GridViewColumn.CellTemplate>
+      </GridViewColumn>
+    </GridView>
   </Window.Resources>
-  <Grid Margin="24" FocusManager.FocusedElement="{Binding ElementName=OpenArchive}">
+
+  <Grid Name="Root" TextOptions.TextFormattingMode="Display">
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <DockPanel Grid.Row="0" Margin="0,0,0,18">
-      <Image Name="Logo" Width="46" Height="46" Margin="0,0,12,0" DockPanel.Dock="Left"/>
-      <StackPanel>
-        <TextBlock Text="HOLO Studio" FontSize="25" FontWeight="SemiBold"/>
-        <TextBlock Name="ArchiveName" Text="Nenhum arquivo aberto" TextTrimming="CharacterEllipsis"/>
-      </StackPanel>
-    </DockPanel>
-    <DockPanel Grid.Row="1" Margin="0,0,0,16" LastChildFill="True">
-      <Button Name="OpenArchive" Content="_Abrir .holo" DockPanel.Dock="Left"/>
-      <Button Name="ShowEntries" Content="_Entradas" DockPanel.Dock="Left" IsEnabled="False"/>
-      <Button Name="Cancel" Content="_Cancelar" DockPanel.Dock="Right" IsEnabled="False" Margin="8,0,0,0"/>
-      <Button Name="Search" Content="_Buscar" DockPanel.Dock="Right" IsEnabled="False" Margin="8,0,0,0"/>
-      <TextBox Name="Query" VerticalContentAlignment="Center" Padding="8,4"
-               ToolTip="Busca exata no conteúdo" AutomationProperties.Name="Texto da busca exata" IsEnabled="False"/>
-    </DockPanel>
-    <WrapPanel Grid.Row="2" Margin="0,0,0,12">
-      <Button Name="Create" Content="_Criar"/>
-      <Button Name="Extract" Content="E_xtrair entrada"/>
-      <Button Name="Verify" Content="_Verificar"/>
-      <Button Name="Heal" Content="_Reparar cópia"/>
-      <Button Name="Index" Content="_Indexar cópia"/>
-      <Button Name="Dictionary" Content="_Dicionários"/>
-      <CheckBox Name="Semantic" Content="Busca semântica" VerticalAlignment="Center" Margin="4,0,14,0"/>
-      <ComboBox Name="Scale" SelectedIndex="0" Width="76" VerticalAlignment="Center"
-                AutomationProperties.Name="Escala de texto">
-        <ComboBoxItem Content="100%"/><ComboBoxItem Content="125%"/><ComboBoxItem Content="150%"/>
-      </ComboBox>
-    </WrapPanel>
-    <Grid Grid.Row="3">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
-      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <TextBlock Name="RowsTitle" Text="Entradas" Margin="0,0,0,8" FontWeight="SemiBold"/>
-      <TreeView Name="Tree" Grid.Row="1" AutomationProperties.Name="Árvore de entradas"
-                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
-        <TreeView.ItemTemplate><HierarchicalDataTemplate ItemsSource="{Binding Children}">
-          <TextBlock Text="{Binding Label}" ToolTip="{Binding Path}"/>
-        </HierarchicalDataTemplate></TreeView.ItemTemplate>
-      </TreeView>
-      <ListView Visibility="Collapsed" Name="Rows" Grid.Row="1" AutomationProperties.Name="Entradas e resultados"
-                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
-        <ListView.View><GridView>
-          <GridViewColumn Header="Caminho" Width="240" DisplayMemberBinding="{Binding Path}"/>
-          <GridViewColumn Header="Bytes / posição" Width="115" DisplayMemberBinding="{Binding Detail}"/>
-        </GridView></ListView.View>
-      </ListView>
-      <GridSplitter Grid.Column="1" Grid.RowSpan="2" Width="6" HorizontalAlignment="Center"/>
-      <TextBlock Name="PreviewTitle" Grid.Column="2" Text="Prévia" Margin="0,0,0,8" FontWeight="SemiBold"
-                 TextTrimming="CharacterEllipsis"/>
-      <TextBox Name="Preview" Grid.Row="1" Grid.Column="2" IsReadOnly="True" TextWrapping="Wrap"
-               FontFamily="Consolas" Padding="12" VerticalScrollBarVisibility="Auto"
-               AutomationProperties.Name="Prévia de texto"/>
+
+    <!-- Menu bar -->
+    <Border Grid.Row="0" Background="{DynamicResource B.Chrome}" Padding="6,0,6,0">
+      <Menu Name="MainMenu">
+        <MenuItem Header="_Arquivo">
+          <MenuItem Name="MenuOpen" Header="_Abrir arquivo .holo…" InputGestureText="Ctrl+O"/>
+          <MenuItem Name="MenuRecent" Header="Abrir _recente"/>
+          <MenuItem Name="MenuClose" Header="_Fechar arquivo" InputGestureText="Ctrl+W"/>
+          <Separator/>
+          <MenuItem Name="MenuReveal" Header="Mostrar no _Explorador"/>
+          <Separator/>
+          <MenuItem Name="MenuExit" Header="_Sair" InputGestureText="Alt+F4"/>
+        </MenuItem>
+        <MenuItem Header="_Comandos">
+          <MenuItem Name="MenuCompress" Header="_Compactar arquivos ou pasta…" InputGestureText="Ctrl+N"/>
+          <MenuItem Name="MenuExtract" Header="_Extrair para…" InputGestureText="Ctrl+E"/>
+          <Separator/>
+          <MenuItem Name="MenuVerify" Header="_Verificar integridade" InputGestureText="Ctrl+T"/>
+          <MenuItem Name="MenuHeal" Header="_Reparar em uma cópia…" InputGestureText="Ctrl+R"/>
+          <MenuItem Name="MenuSalvage" Header="Re_sgatar arquivos íntegros…"/>
+          <Separator/>
+          <MenuItem Name="MenuView" Header="_Ver prévia" InputGestureText="Enter"/>
+          <MenuItem Name="MenuSearch" Header="_Buscar no conteúdo" InputGestureText="Ctrl+F"/>
+        </MenuItem>
+        <MenuItem Header="_Ferramentas">
+          <MenuItem Name="MenuIndex" Header="Gravar cópia com _índice semântico…"/>
+          <MenuItem Name="MenuDictionaries" Header="_Dicionários…"/>
+        </MenuItem>
+        <MenuItem Header="E_xibir">
+          <MenuItem Header="_Tema">
+            <MenuItem Name="ThemeSystem" Header="Igual ao _sistema"/>
+            <MenuItem Name="ThemeLight" Header="_Claro"/>
+            <MenuItem Name="ThemeDark" Header="_Escuro"/>
+          </MenuItem>
+          <MenuItem Header="_Escala">
+            <MenuItem Name="Scale100" Header="100%"/>
+            <MenuItem Name="Scale125" Header="125%"/>
+            <MenuItem Name="Scale150" Header="150%"/>
+          </MenuItem>
+          <Separator/>
+          <MenuItem Name="MenuShowTree" Header="Árvore de _pastas"/>
+          <MenuItem Name="MenuShowDetails" Header="Painel de _detalhes"/>
+          <Separator/>
+          <MenuItem Name="MenuRefresh" Header="_Atualizar" InputGestureText="F5"/>
+        </MenuItem>
+        <MenuItem Header="Aj_uda">
+          <MenuItem Name="MenuDocs" Header="_Manual do HOLO Studio"/>
+          <MenuItem Name="MenuAbout" Header="_Sobre o HOLO Studio"/>
+        </MenuItem>
+      </Menu>
+    </Border>
+
+    <!-- Toolbar -->
+    <Border Grid.Row="1" Background="{DynamicResource B.Chrome}" BorderBrush="{DynamicResource B.Border}"
+            BorderThickness="0,0,0,1" Padding="10,2,14,8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Name="ThemeToggle" Style="{StaticResource IconButton}" Margin="0,0,16,0"
+                  AutomationProperties.Name="Alternar entre tema claro e escuro"/>
+          <Image Name="BrandLogo" Source="{DynamicResource I.Logo}" Height="46" Stretch="Uniform"
+                 RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="HOLO"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <Button Name="ToolCompress" Style="{StaticResource ToolButton}" Content="Compactar"
+                  h:Glyph.Line="{StaticResource G.Tray}" h:Glyph.Accent="{StaticResource G.ArrowIn}"
+                  ToolTip="Compactar um arquivo ou uma pasta em um novo .holo (Ctrl+N)"/>
+          <Button Name="ToolExtract" Style="{StaticResource ToolButton}" Content="Extrair para"
+                  h:Glyph.Line="{StaticResource G.Tray}" h:Glyph.Accent="{StaticResource G.ArrowOut}"
+                  ToolTip="Extrair o arquivo inteiro ou a seleção para uma pasta (Ctrl+E)"/>
+          <Button Name="ToolVerify" Style="{StaticResource ToolButton}" Content="Verificar"
+                  h:Glyph.Line="{StaticResource G.Shield}" h:Glyph.Accent="{StaticResource G.ShieldCheck}"
+                  ToolTip="Testar a integridade dos grupos, do manifesto e de cada arquivo (Ctrl+T)"/>
+          <Button Name="ToolHeal" Style="{StaticResource ToolButton}" Content="Reparar"
+                  h:Glyph.Line="{StaticResource G.Bandage}" h:Glyph.Solid="{StaticResource G.BandageDots}"
+                  ToolTip="Reconstruir o arquivo em uma cópia nova e verificada (Ctrl+R)"/>
+          <Button Name="ToolSalvage" Style="{StaticResource ToolButton}" Content="Resgatar"
+                  h:Glyph.Line="{StaticResource G.Buoy}" h:Glyph.Accent="{StaticResource G.BuoyBands}"
+                  ToolTip="Exportar para uma pasta nova os arquivos completos de um .holo danificado"/>
+          <Button Name="ToolView" Style="{StaticResource ToolButton}" Content="Ver"
+                  h:Glyph.Line="{StaticResource G.Eye}" h:Glyph.Accent="{StaticResource G.Pupil}"
+                  ToolTip="Ver a prévia de texto da entrada selecionada (Enter)"/>
+          <Rectangle Width="1" Margin="8,12,10,10" Fill="{DynamicResource B.Border}"/>
+          <Button Name="ToolIndex" Style="{StaticResource ToolButton}" Content="Indexar"
+                  h:Glyph.Line="{StaticResource G.SparkleSmall}" h:Glyph.Accent="{StaticResource G.Sparkle}"
+                  ToolTip="Gravar uma cópia com índice para a busca semântica offline"/>
+          <Button Name="ToolDictionaries" Style="{StaticResource ToolButton}" Content="Dicionários"
+                  h:Glyph.Line="{StaticResource G.Book}" h:Glyph.Accent="{StaticResource G.BookLines}"
+                  ToolTip="Inspecionar e importar dicionários .hdict locais"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Path and search bar -->
+    <Border Grid.Row="2" Padding="10,9,10,9">
+      <DockPanel>
+        <Button Name="GoUp" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Width="34" Height="34" Margin="0,0,6,0"
+                h:Glyph.Line="{StaticResource G.Up}" ToolTip="Subir um nível (Backspace)"
+                AutomationProperties.Name="Subir um nível"/>
+        <Border Name="SearchBox" DockPanel.Dock="Right" Width="360" Height="34" Margin="10,0,0,0" CornerRadius="6"
+                Background="{DynamicResource B.Input}" BorderThickness="1">
+          <Border.Style>
+            <Style TargetType="Border">
+              <Setter Property="BorderBrush" Value="{DynamicResource B.ControlBorder}"/>
+              <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                  <Setter Property="BorderBrush" Value="{DynamicResource B.Accent}"/>
+                </Trigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
+          <DockPanel>
+            <Viewbox DockPanel.Dock="Left" Width="16" Height="16" Margin="11,0,7,0">
+              <Canvas Width="24" Height="24">
+                <Path Data="{StaticResource G.Search}" Style="{StaticResource IconLine}" StrokeThickness="2"/>
+                <Path Data="{StaticResource G.SearchHandle}" Style="{StaticResource IconAccent}" StrokeThickness="2"/>
+              </Canvas>
+            </Viewbox>
+            <ToggleButton Name="Semantic" DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="Semântica"
+                          Margin="4,0,5,0" VerticalAlignment="Center"
+                          ToolTip="Buscar por conceitos no índice semântico do arquivo, em português ou inglês"
+                          AutomationProperties.Name="Busca semântica"/>
+            <Grid>
+              <TextBlock Name="QueryHint" Text="Buscar no conteúdo  (Ctrl+F)" Foreground="{DynamicResource B.TextFaint}"
+                         VerticalAlignment="Center" IsHitTestVisible="False"/>
+              <TextBox Name="Query" Style="{StaticResource Bare}" VerticalContentAlignment="Center"
+                       AutomationProperties.Name="Texto da busca no conteúdo"/>
+            </Grid>
+          </DockPanel>
+        </Border>
+        <Border Name="PathBox" Height="34" CornerRadius="6" Background="{DynamicResource B.Input}"
+                BorderBrush="{DynamicResource B.ControlBorder}" BorderThickness="1" Padding="8,0,6,0">
+          <DockPanel>
+            <Viewbox DockPanel.Dock="Left" Width="17" Height="17" Margin="2,0,6,0">
+              <Canvas Width="24" Height="24">
+                <Path Data="{StaticResource G.Archive}" Style="{StaticResource IconLine}" StrokeThickness="1.8"/>
+                <Path Data="{StaticResource G.ArchiveSlot}" Style="{StaticResource IconAccent}" StrokeThickness="1.8"/>
+              </Canvas>
+            </Viewbox>
+            <StackPanel Name="Crumbs" Orientation="Horizontal" VerticalAlignment="Center" ClipToBounds="True"/>
+          </DockPanel>
+        </Border>
+      </DockPanel>
+    </Border>
+
+    <!-- Work area -->
+    <Grid Name="Body" Grid.Row="3" Margin="10,0,10,10">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Name="TreeColumn" Width="210" MinWidth="150"/>
+        <ColumnDefinition Name="TreeGap" Width="8"/>
+        <ColumnDefinition Width="*" MinWidth="360"/>
+        <ColumnDefinition Name="DetailsGap" Width="8"/>
+        <ColumnDefinition Name="DetailsColumn" Width="316" MinWidth="240"/>
+      </Grid.ColumnDefinitions>
+
+      <Border Name="TreePane" Style="{StaticResource Card}">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="PASTAS" Style="{StaticResource Caption}" Margin="16,13,0,5"/>
+          <TreeView Name="Tree" AutomationProperties.Name="Árvore de pastas do arquivo">
+            <TreeView.ItemTemplate>
+              <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                <StackPanel Orientation="Horizontal" ToolTip="{Binding Path}">
+                  <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,7,0"/>
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </HierarchicalDataTemplate>
+            </TreeView.ItemTemplate>
+          </TreeView>
+        </DockPanel>
+      </Border>
+      <GridSplitter Name="TreeSplitter" Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+
+      <Border Grid.Column="2" Style="{StaticResource Card}">
+        <DockPanel>
+          <Border Name="ResultsBar" DockPanel.Dock="Top" Visibility="Collapsed" Background="{DynamicResource B.AccentSoft}"
+                  CornerRadius="7,7,0,0" Padding="14,7,8,7">
+            <DockPanel>
+              <Button Name="ClearResults" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Voltar para a pasta"/>
+              <TextBlock Name="ResultsText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+          </Border>
+          <Grid>
+            <ListView Name="Rows" SelectionMode="Extended" AutomationProperties.Name="Conteúdo do arquivo" Margin="1"/>
+            <TextBlock Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40,0,0"
+                       Style="{StaticResource Muted}" Visibility="Collapsed"/>
+          </Grid>
+        </DockPanel>
+      </Border>
+
+      <GridSplitter Name="DetailsSplitter" Grid.Column="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+      <Border Name="DetailsPane" Grid.Column="4" Style="{StaticResource Card}">
+        <DockPanel Margin="18,16,18,16">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <Border DockPanel.Dock="Left" Width="46" Height="46" CornerRadius="10" Margin="0,0,13,0"
+                    Background="{DynamicResource B.SurfaceAlt}" VerticalAlignment="Top">
+              <Image Name="DetailsIcon" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"/>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Name="DetailsName" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Name="DetailsKind" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+            </StackPanel>
+          </DockPanel>
+          <Border Name="HealthBadge" DockPanel.Dock="Top" CornerRadius="7" Padding="11,9" Margin="0,0,0,14"
+                  BorderThickness="1" Visibility="Collapsed">
+            <DockPanel>
+              <Viewbox DockPanel.Dock="Left" Width="18" Height="18" Margin="0,1,9,0" VerticalAlignment="Top">
+                <Canvas Width="24" Height="24">
+                  <Path Name="HealthShape" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                  <Path Name="HealthMark" StrokeThickness="2.2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Canvas>
+              </Viewbox>
+              <TextBlock Name="HealthText" TextWrapping="Wrap"/>
+            </DockPanel>
+          </Border>
+          <Grid Name="Facts" DockPanel.Dock="Top" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+          </Grid>
+          <DockPanel DockPanel.Dock="Top" Margin="0,6,0,7">
+            <Button Name="LoadPreview" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Carregar prévia"
+                    Visibility="Collapsed" Padding="6,1"/>
+            <TextBlock Name="PreviewTitle" Text="PRÉVIA" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+          </DockPanel>
+          <TextBox Name="Preview" IsReadOnly="True" TextWrapping="Wrap" FontFamily="{StaticResource F.Mono}" FontSize="12"
+                   VerticalScrollBarVisibility="Auto" Background="{DynamicResource B.SurfaceAlt}" BorderThickness="0"
+                   Padding="10,8" IsInactiveSelectionHighlightEnabled="True" AutomationProperties.Name="Prévia de texto"/>
+        </DockPanel>
+      </Border>
+
+      <Border Name="Welcome" Grid.ColumnSpan="5" Style="{StaticResource Card}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,32" MaxWidth="600">
+            <Image Source="{DynamicResource I.Logo}" Width="120" Height="120" HorizontalAlignment="Center"
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
+            <TextBlock Text="HOLO Studio" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+            <TextBlock Text="Compacte, explore e recupere arquivos .holo no seu computador, sem conexão."
+                       Style="{StaticResource Muted}" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center"
+                       TextWrapping="Wrap" Margin="0,6,0,24"/>
+            <WrapPanel HorizontalAlignment="Center">
+              <Button Name="WelcomeOpen" Style="{StaticResource HeroButton}"
+                      h:Glyph.Line="{StaticResource G.Folder}" h:Glyph.Accent="{StaticResource G.FolderLine}">
+                <StackPanel>
+                  <TextBlock Text="Abrir arquivo .holo" FontWeight="SemiBold"/>
+                  <TextBlock Text="Navegar, buscar, extrair e verificar" Style="{StaticResource Muted}" FontSize="12"
+                             Margin="0,3,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Button>
+              <Button Name="WelcomeCompress" Style="{StaticResource HeroButton}"
+                      h:Glyph.Line="{StaticResource G.Tray}" h:Glyph.Accent="{StaticResource G.ArrowIn}">
+                <StackPanel>
+                  <TextBlock Text="Compactar" FontWeight="SemiBold"/>
+                  <TextBlock Text="Um arquivo ou uma pasta em um novo .holo" Style="{StaticResource Muted}" FontSize="12"
+                             Margin="0,3,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Button>
+            </WrapPanel>
+            <TextBlock Text="Arraste um .holo para abrir, ou arquivos e pastas para compactar."
+                       Style="{StaticResource Muted}" FontSize="12" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+            <StackPanel Name="RecentPanel" Margin="8,30,8,0" Visibility="Collapsed">
+              <TextBlock Text="RECENTES" Style="{StaticResource Caption}" Margin="6,0,0,6"/>
+              <StackPanel Name="RecentList"/>
+            </StackPanel>
+            <TextBlock Name="WelcomeVersion" Style="{StaticResource Muted}" FontSize="11" HorizontalAlignment="Center"
+                       Margin="0,28,0,0"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <Grid Name="DropOverlay" Grid.ColumnSpan="5" Visibility="Collapsed" IsHitTestVisible="False">
+        <Rectangle RadiusX="9" RadiusY="9" Fill="{DynamicResource B.Overlay}" Stroke="{DynamicResource B.Accent}"
+                   StrokeThickness="2" StrokeDashArray="5 3"/>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Viewbox Width="56" Height="56">
+            <Canvas Width="24" Height="24">
+              <Path Data="{StaticResource G.Tray}" Style="{StaticResource IconLine}"/>
+              <Path Data="{StaticResource G.ArrowIn}" Style="{StaticResource IconAccent}"/>
+            </Canvas>
+          </Viewbox>
+          <TextBlock Name="DropText" FontSize="17" FontWeight="SemiBold" Margin="0,14,0,0" HorizontalAlignment="Center"/>
+        </StackPanel>
+      </Grid>
     </Grid>
-    <DockPanel Grid.Row="4" Margin="0,12,0,0">
-      <ProgressBar Name="Progress" DockPanel.Dock="Right" Width="110" Height="6"
-                   IsIndeterminate="True" Visibility="Collapsed" Margin="12,0,0,0"
-                   AutomationProperties.Name="Operação em andamento"/>
-      <TextBlock Name="Status" TextWrapping="Wrap"
-               Text="Abra um arquivo .holo ou arraste-o para esta janela." AutomationProperties.LiveSetting="Polite"/>
-    </DockPanel>
+
+    <!-- Status bar -->
+    <Border Grid.Row="4" Background="{DynamicResource B.Chrome}" BorderBrush="{DynamicResource B.Border}"
+            BorderThickness="0,1,0,0" Padding="14,6,12,6">
+      <DockPanel>
+        <StackPanel Name="BusyPanel" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed" Margin="12,0,0,0">
+          <ProgressBar Name="Progress" Width="140" IsIndeterminate="True" VerticalAlignment="Center"
+                       AutomationProperties.Name="Operação em andamento"/>
+          <Button Name="Cancel" Style="{StaticResource Link}" Content="Cancelar" Margin="8,0,0,0" Padding="6,1"
+                  ToolTip="Cancelar a operação (Esc)"/>
+        </StackPanel>
+        <TextBlock Name="Totals" DockPanel.Dock="Right" Style="{StaticResource Muted}" Margin="18,0,0,0" VerticalAlignment="Center"/>
+        <TextBlock Name="Selection" DockPanel.Dock="Right" Style="{StaticResource Muted}" Margin="18,0,0,0" VerticalAlignment="Center"/>
+        <DockPanel>
+          <Ellipse Name="StatusDot" DockPanel.Dock="Left" Width="7" Height="7" Margin="0,0,9,0" VerticalAlignment="Center"
+                   Fill="{DynamicResource B.Accent}"/>
+          <TextBlock Name="Status" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                     AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="Estado"/>
+        </DockPanel>
+      </DockPanel>
+    </Border>
   </Grid>
 </Window>
