@@ -23,6 +23,8 @@ $verbs = [ordered]@{
     'Software\Classes\Directory\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
     'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui', '--explorer-extract-here')
     'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo' = @('Extrair para nova pasta', '--explorer-extract-to')
+    'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
+    'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
 }
 $legacyVerbs = @('Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract')
 
@@ -34,6 +36,7 @@ function Remove-Verbs([string[]]$Paths) {
 function Remove-EmptyKeys {
     $registry = [Microsoft.Win32.Registry]::CurrentUser
     foreach ($path in @('Software\Classes\SystemFileAssociations\.holo\shell', 'Software\Classes\SystemFileAssociations\.holo',
+                        'Software\Classes\SystemFileAssociations\.rar\shell', 'Software\Classes\SystemFileAssociations\.rar',
                         'Software\Classes\.holo\OpenWithProgids', 'Software\Classes\.holo')) {
         $key = $registry.OpenSubKey($path)
         if (!$key) { continue }

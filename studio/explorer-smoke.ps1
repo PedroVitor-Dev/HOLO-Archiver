@@ -76,6 +76,40 @@ Invoke-ExplorerAction '--explorer-extract-to' $bundle
 Assert-Text (Join-Path $selection 'selecao\um.txt') $text
 Assert-Text (Join-Path $selection 'selecao\sub\dois.txt') $text
 
+# .rar files are extracted with the tar.exe that ships with Windows.
+$rarFixtures = Join-Path $PSScriptRoot 'fixtures'
+$tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+& $tar -tf (Join-Path $rarFixtures 'amostra.rar') *> $null
+if ($LASTEXITCODE -ne 0) {
+    Write-Warning 'This Windows tar.exe does not read RAR5; skipping the .rar checks.'
+} else {
+    $rarWork = Join-Path $Work 'rar'
+    New-Item -ItemType Directory -Path $rarWork | Out-Null
+    foreach ($name in @('amostra.rar', 'unico.rar', 'senha.rar')) { Copy-Item -LiteralPath (Join-Path $rarFixtures $name) -Destination $rarWork }
+    $rarText = 'HOLO RAR'
+    $accented = 'pasta ' + [char]0xE7 + [char]0xE3 + 'o'  # ASCII source for Windows PowerShell 5.1
+    # Several top-level items go into a folder named after the .rar.
+    Invoke-ExplorerAction '--explorer-extract-here' (Join-Path $rarWork 'amostra.rar')
+    Assert-Text (Join-Path $rarWork 'amostra\notas.txt') $rarText
+    Assert-Text (Join-Path (Join-Path $rarWork (Join-Path 'amostra' $accented)) 'sub\dois.txt') $rarText
+    Invoke-ExplorerAction '--explorer-extract-to' (Join-Path $rarWork 'amostra.rar')
+    Assert-Text (Join-Path (Join-Path $rarWork (Join-Path 'amostra (2)' $accented)) 'sub\dois.txt') $rarText
+    # A single item lands next to the .rar and is never replaced.
+    Invoke-ExplorerAction '--explorer-extract-here' (Join-Path $rarWork 'unico.rar')
+    Assert-Text (Join-Path $rarWork 'notas.txt') $rarText
+    Invoke-ExplorerAction '--explorer-extract-here' (Join-Path $rarWork 'unico.rar') ' --on-conflict cancel' 2
+    Invoke-ExplorerAction '--explorer-extract-here' (Join-Path $rarWork 'unico.rar') ' --on-conflict keep-both'
+    Assert-Text (Join-Path $rarWork 'notas (2).txt') $rarText
+    # Encrypted archives fail cleanly.
+    Invoke-ExplorerAction '--explorer-extract-to' (Join-Path $rarWork 'senha.rar') ' --quiet' 1
+    if (Test-Path -LiteralPath (Join-Path $rarWork 'senha')) { throw 'A failed .rar extraction left output behind.' }
+    # tar.exe never returns on a RAR5 file cut short, so the Studio must refuse it first.
+    $whole = [IO.File]::ReadAllBytes((Join-Path $rarFixtures 'amostra.rar'))
+    [IO.File]::WriteAllBytes((Join-Path $rarWork 'cortado.rar'), $whole[0..([int]($whole.Length / 2))])
+    Invoke-ExplorerAction '--explorer-extract-to' (Join-Path $rarWork 'cortado.rar') ' --quiet' 1
+    if (Test-Path -LiteralPath (Join-Path $rarWork 'cortado')) { throw 'A truncated .rar left output behind.' }
+}
+
 [IO.File]::WriteAllText((Join-Path $Work 'falso.holo'), 'not an archive')
 Invoke-ExplorerAction '--explorer-extract-here' (Join-Path $Work 'falso.holo') ' --quiet' 1
 if (Test-Path -LiteralPath (Join-Path $Work 'falso')) { throw 'A failed extraction left output behind.' }

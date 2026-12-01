@@ -23,11 +23,14 @@ namespace HoloStudio
             new[] { @"Software\Classes\*\shell\PedroVitor.HoloPack", "Compactar com HOLO", "--explorer-pack" },
             new[] { @"Software\Classes\Directory\shell\PedroVitor.HoloPack", "Compactar com HOLO", "--explorer-pack" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere", "Extrair aqui", "--explorer-extract-here" },
-            new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo", "Extrair para nova pasta", "--explorer-extract-to" }
+            new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo", "Extrair para nova pasta", "--explorer-extract-to" },
+            new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
+            new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" }
         };
         private static readonly string[] Legacy = { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract" };
         private static readonly string[] EmptyCandidates = {
             @"Software\Classes\SystemFileAssociations\.holo\shell", @"Software\Classes\SystemFileAssociations\.holo",
+            @"Software\Classes\SystemFileAssociations\.rar\shell", @"Software\Classes\SystemFileAssociations\.rar",
             @"Software\Classes\.holo\OpenWithProgids", @"Software\Classes\.holo"
         };
 

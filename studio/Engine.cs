@@ -25,12 +25,18 @@ namespace HoloStudio
             this.file = file;
         }
 
-        internal async Task<EngineReply> Run(params string[] args)
+        internal Task<EngineReply> Run(params string[] args)
+        {
+            return RunTool(file, args);
+        }
+
+        /// <summary>Runs another executable under the same cancellation, such as the Windows tar.exe for .rar.</summary>
+        internal async Task<EngineReply> RunTool(string executable, params string[] args)
         {
             if (running != null)
                 throw new InvalidOperationException("O motor já está executando uma operação.");
 
-            var start = new ProcessStartInfo(file) {
+            var start = new ProcessStartInfo(executable) {
                 UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,

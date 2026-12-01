@@ -123,7 +123,7 @@ namespace HoloStudio
             }
             working = false;
             if (failure != null && !quiet) {
-                bool archive = mode != Pack && File.Exists(path);
+                bool archive = mode != Pack && File.Exists(path) && !Rar.Is(path);
                 string text = failure is System.ComponentModel.Win32Exception
                     ? "Não foi possível iniciar o motor HOLO (holo.exe). " + failure.Message : Studio.Clean(failure.Message);
                 int choice = await Ask("Não foi possível concluir", text, "Fechar", archive ? "Abrir no HOLO Studio" : null, true);
@@ -167,8 +167,8 @@ namespace HoloStudio
         {
             if (!File.Exists(full))
                 throw new IOException("O arquivo não existe mais: " + full);
-            if (!string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Selecione um arquivo .holo para extrair.");
+            if (!string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase) && !Rar.Is(full))
+                throw new IOException("Selecione um arquivo .holo ou .rar para extrair.");
             return full;
         }
 
@@ -226,7 +226,57 @@ namespace HoloStudio
             window.Title = "Extrair com HOLO";
             heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
             detail.Text = "Para a pasta nova “" + Path.GetFileName(target) + "”";
-            await Files.WriteNew(engine, target, staging => Paths.Reader("unpack-dir", archive, staging), true);
+            if (Rar.Is(archive))
+                await Rar.ExtractNew(engine, archive, target);
+            else
+                await Files.WriteNew(engine, target, staging => Paths.Reader("unpack-dir", archive, staging), true);
+        }
+
+        /// <summary>Asks once whether to keep both when the name is taken; the answer can come from automation.</summary>
+        private async Task<bool> KeepBoth(string parent, string name, bool file)
+        {
+            if (!Files.Exists(Path.Combine(parent, name)))
+                return true;
+            bool keep = keepBoth.HasValue ? keepBoth.Value
+                : quiet ? false
+                : await Ask("Já existe “" + name + "” nesta pasta",
+                    "O HOLO não substitui arquivos. O item extraído pode receber um nome numerado, como “"
+                    + Path.GetFileName(Files.Unique(parent, name, file)) + "”.",
+                    "Manter os dois", "Cancelar") == 0;
+            if (!keep)
+                return false;
+            answer = null;
+            primary.ClearValue(FrameworkElement.StyleProperty);
+            primary.IsDefault = false;
+            primary.Content = "Cancelar";
+            secondary.Visibility = Visibility.Collapsed;
+            message.Visibility = Visibility.Collapsed;
+            progress.Visibility = Visibility.Visible;
+            return true;
+        }
+
+        /// <summary>
+        /// A .rar with a single top-level item puts that item next to the archive; anything else goes into a folder
+        /// named after the .rar, so the folder never fills with loose files.
+        /// </summary>
+        private async Task ExtractRarHere(string archive, string parent)
+        {
+            string staging = Files.CreateStaging(parent);
+            try {
+                string output = Path.Combine(staging, "output");
+                await Rar.Extract(engine, archive, output);
+                string[] top = Directory.GetFileSystemEntries(output);
+                bool single = top.Length == 1;
+                string produced = single ? top[0] : output;
+                bool file = single && File.Exists(produced);
+                string name = single ? Path.GetFileName(produced) : Files.FolderStem(archive);
+                if (!await KeepBoth(parent, name, file))
+                    throw new OperationCanceledException();
+                heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
+                string target = Files.Unique(parent, name, file);
+                if (file) File.Move(produced, target);
+                else Directory.Move(produced, target);
+            } finally { Files.DeleteStaging(staging); }
         }
 
         /// <summary>
@@ -240,27 +290,16 @@ namespace HoloStudio
             window.Title = "Extrair com HOLO";
             heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
             detail.Text = "Nesta pasta: " + parent;
+            if (Rar.Is(archive)) {
+                await ExtractRarHere(archive, parent);
+                return;
+            }
             ArchiveIndex index = ArchiveIndex.Parse(archive, await engine.Read(Paths.Reader("list", archive, "--long")));
             bool folder = index.FolderSource;
             string name = folder ? Files.FolderStem(archive) : index.Children[""][0].Name;
-            if (Files.Exists(Path.Combine(parent, name))) {
-                bool keep = keepBoth.HasValue ? keepBoth.Value
-                    : quiet ? false
-                    : await Ask("Já existe “" + name + "” nesta pasta",
-                        "O HOLO não substitui arquivos. O item extraído pode receber um nome numerado, como “"
-                        + Path.GetFileName(Files.Unique(parent, name, !folder)) + "”.",
-                        "Manter os dois", "Cancelar") == 0;
-                if (!keep)
-                    throw new OperationCanceledException();
-                answer = null;
-                primary.ClearValue(FrameworkElement.StyleProperty);
-                primary.IsDefault = false;
-                primary.Content = "Cancelar";
-                secondary.Visibility = Visibility.Collapsed;
-                message.Visibility = Visibility.Collapsed;
-                progress.Visibility = Visibility.Visible;
-                heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
-            }
+            if (!await KeepBoth(parent, name, !folder))
+                throw new OperationCanceledException();
+            heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
             string staging = Files.CreateStaging(parent);
             try {
                 string output = Path.Combine(staging, "output");

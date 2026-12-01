@@ -151,10 +151,33 @@ namespace HoloStudio
             if (busy)
                 return;
             var dialog = new OpenFileDialog {
-                Filter = "Arquivos HOLO (*.holo)|*.holo", CheckFileExists = true, Title = "Abrir arquivo HOLO"
+                Filter = "Arquivos compactados (*.holo;*.rar)|*.holo;*.rar|Arquivos HOLO (*.holo)|*.holo|Arquivos RAR (*.rar)|*.rar",
+                CheckFileExists = true, Title = "Abrir arquivo HOLO ou RAR"
             };
-            if (dialog.ShowDialog(Window) == true)
+            if (dialog.ShowDialog(Window) != true)
+                return;
+            if (Rar.Is(dialog.FileName))
+                await ExtractRar(dialog.FileName);
+            else
                 await OpenArchive(dialog.FileName);
+        }
+
+        /// <summary>A .rar is not opened as a folder: it is extracted into a new folder next to it.</summary>
+        internal async Task<bool> ExtractRar(string path)
+        {
+            string archive = Path.GetFullPath(path);
+            string target = null;
+            bool done = await Operate("Extraindo " + Path.GetFileName(archive) + "…", async () => {
+                string parent = Path.GetDirectoryName(archive);
+                target = Files.Unique(parent, Files.FolderStem(archive), false);
+                await Rar.ExtractNew(engine, archive, target);
+            });
+            if (!done)
+                return false;
+            SetStatus(Path.GetFileName(archive) + " extraído na pasta nova " + target + ".", Tone.Success);
+            if (!Unattended)
+                Shell.OpenFolder(target);
+            return true;
         }
 
         internal async Task Compress(string source)

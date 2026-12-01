@@ -2,6 +2,10 @@
 
 A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêineres 0.5 e 0.6 como estão especificados. As versões anteriores são marcos experimentais registrados no repositório. [Contrato de compatibilidade](docs/release-format.md)
 
+## Não lançado
+
+- Extração de `.rar`: **Extrair aqui com HOLO** e **Extrair com HOLO para nova pasta** no Explorador, e abrir ou arrastar um `.rar` no Studio. Usa o `tar.exe` do Windows. Arquivos com senha e divididos em volumes ainda não são suportados. O HOLO continua compactando só em `.holo`. [Arquivos .rar](docs/studio.md#arquivos-rar)
+
 ## 1.1.2
 
 - Explorador: **Compactar com HOLO** com vários itens selecionados cria um único arquivo com o nome da pasta, e os comandos de extração aceitam vários `.holo`. Novo `holo pack-items` para compactar vários itens; o Studio passa a exigir a versão 3 do protocolo.
