@@ -1,0 +1,290 @@
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/martian-mono';
+
+/*
+  Identidade em preto e branco. Não há cor de destaque: o estado aparece pelo preenchimento,
+  pela espessura e pelo tipo de linha. A monoespaçada fica restrita a extensões, nomes de
+  arquivo, tamanhos e estados técnicos.
+*/
+:root {
+  color-scheme: dark;
+  --void: #000;
+  --graphite: #121212;
+  --graphite-2: #1b1b1b;
+  --line: #2a2a2a;
+  --line-strong: #4a4a4a;
+  --smoke: #969696;
+  --bone: #d8d8d5;
+  --white: #fff;
+
+  --sans: 'Archivo Variable', 'Archivo', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Martian Mono Variable', 'Martian Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --gutter: clamp(16px, 4vw, 56px);
+  --max: 1440px;
+  --header-h: 64px;
+  --radius: 2px;
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.3125rem;
+  --text-xl: 1.5rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + 16px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--void);
+  color: var(--bone);
+  font-family: var(--sans);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+img,
+video,
+canvas,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: var(--white);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+::selection {
+  background: var(--white);
+  color: var(--void);
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  font-weight: 400;
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--gutter);
+  top: -100px;
+  z-index: 100;
+  padding: 10px 14px;
+  background: var(--white);
+  color: var(--void);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Títulos de seção */
+.section {
+  padding-block: clamp(72px, 10vw, 144px);
+  border-top: 1px solid var(--line);
+}
+
+.section-title {
+  color: var(--white);
+  font-size: clamp(2.25rem, 4.6vw, 4rem);
+  font-stretch: 92%;
+  font-weight: 720;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  max-width: 18ch;
+}
+
+.section-lead {
+  margin-top: 20px;
+  max-width: 58ch;
+  color: var(--bone);
+  font-size: var(--text-lg);
+  line-height: 1.45;
+}
+
+/* Botões */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 22px;
+  border: 1px solid var(--white);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--white);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 160ms var(--ease),
+    color 160ms var(--ease),
+    border-color 160ms var(--ease);
+}
+
+.btn:hover {
+  background: var(--graphite-2);
+  text-decoration: none;
+}
+
+.btn-primary {
+  background: var(--white);
+  color: var(--void);
+}
+
+.btn-primary:hover {
+  background: #dcdcdc;
+  border-color: #dcdcdc;
+}
+
+.btn-quiet {
+  border-color: var(--line-strong);
+}
+
+.btn-quiet:hover {
+  border-color: var(--white);
+}
+
+.btn:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: #5c5c5c;
+}
+
+.btn-small {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: var(--text-sm);
+}
+
+/* Indicador de maturidade: o desenho do anel diz o quanto já existe. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--bone);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.status-glyph {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--white);
+}
+
+.status-disponivel .status-glyph {
+  background: var(--white);
+}
+
+.status-parcial .status-glyph {
+  background: linear-gradient(90deg, var(--white) 50%, transparent 50%);
+}
+
+.status-em-desenvolvimento .status-glyph {
+  background: conic-gradient(var(--white) 0 25%, transparent 25% 100%);
+}
+
+.status-pesquisa .status-glyph {
+  border-style: dashed;
+  border-color: var(--smoke);
+}

@@ -1,0 +1,111 @@
+---
+// O instalador mora no próprio site (public/downloads). Versão e notas: src/data/download.ts.
+// O build confere o arquivo e calcula tamanho e SHA-256, então o link nunca aponta para o vazio.
+import { platformLabels, release } from '../data/download.ts';
+import { publishedFiles } from '../lib/downloads.ts';
+import { formatBytes, formatDate } from '../lib/platform.ts';
+import '../styles/download.css';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const available = await publishedFiles();
+const primary = available.find((item) => item.platform === 'windows') ?? available[0] ?? null;
+---
+
+<section id="download" class="section download" aria-labelledby="download-title" data-download>
+  <div class="wrap">
+    <h2 id="download-title" class="section-title">Baixar o HOLO</h2>
+
+    {
+      primary ? (
+        <div class="dl-grid">
+          <div class="dl-primary">
+            {release.test && <p class="dl-test">Versão de teste</p>}
+            <a class="btn btn-primary dl-button" href={`${base}${primary.href}`} download={primary.file} data-primary-link>
+              Baixar {primary.title} para {platformLabels[primary.platform]}
+            </a>
+            <dl class="dl-facts">
+              <div>
+                <dt>Versão</dt>
+                <dd class="mono">{release.version}</dd>
+              </div>
+              <div>
+                <dt>Sistema</dt>
+                <dd>
+                  {platformLabels[primary.platform]} <span class="mono">{primary.arch}</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Tamanho</dt>
+                <dd class="mono">{formatBytes(primary.size)}</dd>
+              </div>
+              <div>
+                <dt>Publicada em</dt>
+                <dd>{formatDate(release.date)}</dd>
+              </div>
+              <div class="dl-wide">
+                <dt>Arquivo</dt>
+                <dd class="mono">{primary.file}</dd>
+              </div>
+              <div class="dl-wide">
+                <dt>
+                  SHA-256 <a class="dl-sum" href={`${base}${primary.href}.sha256`}>baixar o .sha256</a>
+                </dt>
+                <dd class="mono dl-hash">{primary.sha256}</dd>
+              </div>
+            </dl>
+            <p class="dl-hint" data-platform-hint hidden />
+          </div>
+
+          <div class="dl-side">
+            {primary.requirements && (
+              <div class="dl-block">
+                <h3 class="dl-subtitle">Requisitos</h3>
+                <p>{primary.requirements}</p>
+              </div>
+            )}
+            <div class="dl-block">
+              <h3 class="dl-subtitle">Como instalar</h3>
+              <p>{primary.description}</p>
+              {primary.notice && <p class="dl-notice">{primary.notice}</p>}
+            </div>
+            {release.notes.length > 0 && (
+              <div class="dl-block">
+                <h3 class="dl-subtitle">
+                  Novidades da versão <span class="mono">{release.version}</span>
+                </h3>
+                <ul class="dl-notes">
+                  {release.notes.map((note) => (
+                    <li>{note}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div class="dl-block">
+              <h3 class="dl-subtitle">Conferir o arquivo</h3>
+              <p>No PowerShell, na pasta do download, o resultado deve ser igual ao SHA-256 desta página.</p>
+              <pre class="dl-command"><code>{`Get-FileHash ${primary.file}`}</code></pre>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div class="dl-empty">
+          <p class="dl-empty-title">Download ainda indisponível</p>
+          <p class="dl-empty-text">
+            O instalador do HOLO Studio ainda não foi publicado neste site. Enquanto isso, teste a demonstração no topo
+            da página.
+          </p>
+          <div class="dl-actions">
+            <a class="btn btn-primary" href="#demo">
+              Testar a demo
+            </a>
+          </div>
+        </div>
+      )
+    }
+  </div>
+</section>
+
+<script>
+  import { startDownload } from '../scripts/download.ts';
+  startDownload();
+</script>

@@ -1,0 +1,46 @@
+---
+import '../styles/global.css';
+import { meta } from '../data/site.ts';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const asset = (file: string) => `${base}${file}`;
+const absolute = (file: string) => (Astro.site ? new URL(asset(file), Astro.site).href : asset(file));
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : null;
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{meta.title}</title>
+    <meta name="description" content={meta.description} />
+    <meta name="theme-color" content={meta.themeColor} />
+    <meta name="color-scheme" content="dark" />
+    <script is:inline>document.documentElement.classList.add('js');</script>
+    {canonical && <link rel="canonical" href={canonical} />}
+
+    <link rel="icon" type="image/png" sizes="32x32" href={asset('favicon-32.png')} />
+    <link rel="icon" type="image/png" sizes="64x64" href={asset('favicon-64.png')} />
+    <link rel="apple-touch-icon" href={asset('apple-touch-icon.png')} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="HOLO Archiver" />
+    <meta property="og:title" content={meta.title} />
+    <meta property="og:description" content={meta.description} />
+    <meta property="og:image" content={absolute(meta.shareImage)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Logo do HOLO Archiver, o título Compacte. Abra. Encontre. e uma esfera de vidro fumê." />
+    {canonical && <meta property="og:url" content={canonical} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={meta.title} />
+    <meta name="twitter:description" content={meta.description} />
+    <meta name="twitter:image" content={absolute(meta.shareImage)} />
+  </head>
+  <body>
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <slot />
+  </body>
+</html>

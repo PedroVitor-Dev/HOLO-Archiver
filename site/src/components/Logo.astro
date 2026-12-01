@@ -1,0 +1,21 @@
+---
+// Logo original (assets/logo/Logo branco SF.png), recortada no build sem redesenho.
+// O recorte mede 142 por 235 pixels.
+interface Props {
+  height?: number;
+  class?: string;
+}
+
+const { height = 28, class: className } = Astro.props;
+const width = Math.round((height * 142) / 235);
+const src = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}logo-mark.png`;
+---
+
+<img src={src} alt="" width={width} height={height} class:list={['logo', className]} decoding="async" />
+
+<style>
+  .logo {
+    flex: none;
+    width: auto;
+  }
+</style>

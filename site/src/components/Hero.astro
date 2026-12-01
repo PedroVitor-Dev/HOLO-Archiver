@@ -1,0 +1,251 @@
+---
+import FileIcon from './FileIcon.astro';
+import { archiveSize, demo, demoFiles, formatMB, ratio } from '../data/demo.ts';
+import type { DemoFileId } from '../data/demo.ts';
+import { release } from '../data/download.ts';
+import { itemPose } from '../scripts/demo/shape.ts';
+import '../styles/demo.css';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+// Posição de repouso de cada item, usada quando o JavaScript não roda.
+const rest = (id: DemoFileId) => {
+  const pose = itemPose(id, 1, 0);
+  return `--bx:${pose.x.toFixed(3)};--by:${pose.y.toFixed(3)}`;
+};
+
+// Partículas do estado leve em HTML e CSS, com posições fixas.
+let seed = 7;
+const random = () => {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+};
+const particles = Array.from({ length: 46 }, () => {
+  const angle = random() * Math.PI * 2;
+  const distance = Math.sqrt(random()) * 0.86;
+  return {
+    x: (Math.cos(angle) * distance).toFixed(3),
+    y: (Math.sin(angle) * distance).toFixed(3),
+    s: (1.2 + random() * 2.4).toFixed(2),
+    o: (0.25 + random() * 0.7).toFixed(2),
+  };
+});
+---
+
+<section class="hero" id="topo" data-hero data-step="">
+  <div class="hero-copy">
+    <h1 class="hero-title">
+      <span class="hero-line" data-line="compress">Compacte.</span>
+      <span class="hero-line" data-line="open">Abra.</span>
+      <span class="hero-line" data-line="explore">Encontre.</span>
+    </h1>
+    <p class="hero-sub">Crie arquivos <span class="mono">.holo</span> e visualize o conteúdo antes de extrair.</p>
+    <div class="hero-ctas">
+      <a class="btn btn-primary" href="#download">Baixar HOLO</a>
+      <a class="btn" href="#demo" data-demo-start>Testar a demo</a>
+    </div>
+    <p class="hero-meta">
+      HOLO Studio <span class="mono">{release.version}</span> para Windows 10 e 11. Funciona sem internet.
+    </p>
+  </div>
+
+  <section
+    id="demo"
+    class="demo"
+    aria-labelledby="demo-title"
+    aria-describedby="demo-note"
+    tabindex="-1"
+    data-demo
+    data-phase="loose"
+    data-renderer="css"
+  >
+    <div class="demo-head">
+      <h2 id="demo-title" class="demo-title">{demo.label}</h2>
+      <p id="demo-note" class="demo-note">{demo.disclaimer}</p>
+    </div>
+
+    <div class="stage" data-stage>
+      <div class="orb" aria-hidden="true" data-orb>
+        <div class="orb-core">
+          <div class="orb-shell"></div>
+          <div class="orb-particles">
+            {particles.map((p) => <span style={`--x:${p.x};--y:${p.y};--s:${p.s}px;--o:${p.o}`} />)}
+          </div>
+        </div>
+        <div class="orb-item orb-item-pdf" data-item="pdf" style={rest('pdf')}>
+          <span class="thumb-page"><i></i><i></i><i></i><i></i><b>PDF</b></span>
+          <span class="mono">relatorio.pdf</span>
+        </div>
+        <div class="orb-item orb-item-image" data-item="image" style={rest('image')}>
+          <img src={`${base}demo/orla.jpg`} alt="" width="120" height="80" decoding="async" />
+          <span class="mono">orla.jpg</span>
+        </div>
+        <div class="orb-item orb-item-video" data-item="video" style={rest('video')}>
+          <span class="thumb-video">
+            <img src={`${base}demo/timelapse-poster.jpg`} alt="" width="120" height="80" decoding="async" />
+            <FileIcon kind="video" size={22} />
+          </span>
+          <span class="mono">timelapse.mp4</span>
+        </div>
+      </div>
+
+      <div class="sealed" data-sealed hidden>
+        <p class="sealed-name mono">{demo.archiveName}</p>
+        <p class="sealed-size"><span class="mono" data-archive-size>{archiveSize(demoFiles)}</span></p>
+        <p class="sealed-note">{demo.sizeNote}</p>
+      </div>
+
+      <div class="holo-panel" data-panel hidden>
+        <div class="panel-bar">
+          <span class="mono panel-name">{demo.archiveName}</span>
+          <span class="panel-meta" data-panel-meta></span>
+        </div>
+        <div class="panel-body">
+          <div class="panel-list" role="tablist" aria-label="Conteúdo de exemplo.holo" aria-orientation="vertical">
+            {
+              demoFiles.map((file, index) => (
+                <button
+                  type="button"
+                  role="tab"
+                  id={`entry-${file.id}`}
+                  class="panel-entry"
+                  aria-selected={index === 0 ? 'true' : 'false'}
+                  aria-controls="panel-preview"
+                  tabindex={index === 0 ? 0 : -1}
+                  data-entry={file.id}
+                >
+                  <FileIcon kind={file.id} size={18} />
+                  <span class="mono entry-name">{file.name}</span>
+                  <span class="mono entry-size">{formatMB(file.sizeMB)}</span>
+                </button>
+              ))
+            }
+          </div>
+          <div id="panel-preview" class="panel-preview" role="tabpanel" aria-labelledby="entry-pdf" tabindex="0" data-preview>
+            {
+              demoFiles.map((file, index) => (
+                <div class="preview" data-preview-for={file.id} hidden={index !== 0}>
+                  <div class:list={['preview-media', `preview-${file.id}`]}>
+                    {file.id === 'pdf' && (
+                      <div class="pdf-page" role="img" aria-label="Página de exemplo de um relatório em PDF">
+                        <p class="pdf-kicker">Relatório trimestral</p>
+                        <p class="pdf-title">Acervo digital 2026</p>
+                        <span class="pdf-line" />
+                        <span class="pdf-line" />
+                        <span class="pdf-line short" />
+                        <span class="pdf-chart">
+                          <i style="--h:42%" />
+                          <i style="--h:64%" />
+                          <i style="--h:55%" />
+                          <i style="--h:88%" />
+                        </span>
+                        <span class="pdf-line" />
+                        <span class="pdf-line short" />
+                      </div>
+                    )}
+                    {file.id === 'image' && (
+                      <img
+                        src={`${base}demo/orla.jpg`}
+                        alt="Foto fictícia em tons de cinza: o mar ao entardecer visto de um calçadão de ondas."
+                        width="1200"
+                        height="800"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
+                    {file.id === 'video' && (
+                      <video
+                        data-src={`${base}demo/timelapse.webm`}
+                        poster={`${base}demo/timelapse-poster.jpg`}
+                        width="480"
+                        height="320"
+                        controls
+                        muted
+                        loop
+                        playsinline
+                        preload="none"
+                        aria-label="Vídeo fictício: pôr do sol acelerado numa orla"
+                      />
+                    )}
+                    {file.preview.support === 'concept' && <span class="tag-concept">Conceito</span>}
+                  </div>
+                  <p class="preview-note">{file.preview.note}</p>
+                  <dl class="preview-details">
+                    <div>
+                      <dt>Tipo</dt>
+                      <dd>{file.type}</dd>
+                    </div>
+                    <div>
+                      <dt>Tamanho</dt>
+                      <dd class="mono">{formatMB(file.sizeMB)}</dd>
+                    </div>
+                    <div>
+                      <dt>Comprimido</dt>
+                      <dd class="mono">
+                        {formatMB(file.storedMB)} ({ratio(file)})
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>BLAKE3</dt>
+                      <dd class="mono hash" title={file.blake3}>
+                        {file.blake3.slice(0, 20)}…
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" data-controls>
+      <fieldset class="control-files" data-files>
+        <legend>{'Arquivos de exemplo'}</legend>
+        <div class="file-toggles">
+          {
+            demoFiles.map((file) => (
+              <label class="file-toggle">
+                <input type="checkbox" checked value={file.id} data-file />
+                <FileIcon kind={file.id} size={18} />
+                <span class="mono file-name">{file.name}</span>
+                <span class="mono file-size">{formatMB(file.sizeMB)}</span>
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <div class="control-pressure">
+        <label for="pressure">Pressão</label>
+        <input
+          id="pressure"
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value="0"
+          aria-valuetext="0%"
+          data-pressure
+        />
+        <output for="pressure" class="mono" data-pressure-out>0%</output>
+      </div>
+
+      <div class="control-actions">
+        <button type="button" class="btn btn-primary" data-action="compress">Compactar</button>
+        <button type="button" class="btn btn-primary" data-action="open" hidden>
+          Abrir <span class="mono">{demo.archiveName}</span>
+        </button>
+        <button type="button" class="btn btn-quiet" data-action="reset" hidden>Reiniciar</button>
+      </div>
+
+      <p class="demo-status" role="status" data-status>3 arquivos na esfera. Compacte ou aumente a pressão.</p>
+    </div>
+  </section>
+</section>
+
+<script>
+  import { startDemo } from '../scripts/demo/controller.ts';
+  startDemo();
+</script>

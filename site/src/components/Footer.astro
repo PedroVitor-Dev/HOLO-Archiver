@@ -1,0 +1,104 @@
+---
+import Logo from './Logo.astro';
+import { release } from '../data/download.ts';
+import { nav } from '../data/site.ts';
+---
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <Logo height={44} />
+      <p class="footer-name">HOLO Archiver</p>
+      <p class="footer-text">
+        Compactador para Windows com o formato <span class="mono">.holo</span>. Versão atual:
+        <span class="mono">{release.version}</span>.
+      </p>
+    </div>
+    <nav class="footer-group" aria-label="Rodapé">
+      <p class="footer-title">Nesta página</p>
+      <ul>
+        {
+          nav.map((item) => (
+            <li>
+              <a href={item.href}>{item.label}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+  <div class="wrap footer-base">
+    <p>As demonstrações usam arquivos fictícios. As capturas do HOLO Studio são reais.</p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    padding-block: 72px 40px;
+    border-top: 1px solid var(--line);
+  }
+
+  .footer-grid {
+    display: grid;
+    gap: 40px;
+  }
+
+  @media (min-width: 900px) {
+    .footer-grid {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+
+  .footer-brand {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    max-width: 44ch;
+  }
+
+  .footer-name {
+    color: var(--white);
+    font-size: 1.125rem;
+    font-stretch: 108%;
+    font-weight: 680;
+  }
+
+  .footer-text {
+    color: var(--smoke);
+    font-size: var(--text-sm);
+  }
+
+  .footer-title {
+    color: var(--white);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .footer-group ul {
+    display: grid;
+    gap: 2px;
+    margin-top: 10px;
+  }
+
+  .footer-group a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    color: var(--bone);
+    font-size: 0.9375rem;
+    text-decoration: none;
+  }
+
+  .footer-group a:hover {
+    color: var(--white);
+    text-decoration: underline;
+  }
+
+  .footer-base {
+    margin-top: 48px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    color: var(--smoke);
+    font-size: 0.8125rem;
+  }
+</style>

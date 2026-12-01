@@ -1,0 +1,15 @@
+---
+import { statuses } from '../data/roadmap.ts';
+import type { Status } from '../data/roadmap.ts';
+
+interface Props {
+  status: Status;
+}
+
+const { status } = Astro.props;
+---
+
+<span class:list={['status', `status-${status}`]}>
+  <span class="status-glyph" aria-hidden="true"></span>
+  {statuses[status].label}
+</span>

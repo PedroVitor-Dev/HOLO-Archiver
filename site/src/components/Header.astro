@@ -1,0 +1,210 @@
+---
+import Logo from './Logo.astro';
+import { nav } from '../data/site.ts';
+---
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#topo">
+      <Logo height={30} />
+      <span class="brand-name">HOLO Archiver</span>
+    </a>
+    <nav class="site-nav" aria-label="Principal">
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-list">
+        <span class="nav-toggle-icon" aria-hidden="true"></span>
+        <span>Menu</span>
+      </button>
+      <ul id="nav-list" class="nav-list">
+        {
+          nav.map((item) => (
+            <li>
+              <a href={item.href}>{item.label}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('.nav-toggle');
+  const list = document.getElementById('nav-list');
+  const desktop = window.matchMedia('(min-width: 860px)');
+
+  function setOpen(open: boolean, returnFocus = false) {
+    if (!toggle || !list) return;
+    toggle.setAttribute('aria-expanded', String(open));
+    document.documentElement.classList.toggle('nav-open', open);
+    if (!open && returnFocus) toggle.focus();
+  }
+
+  toggle?.addEventListener('click', () => {
+    setOpen(toggle.getAttribute('aria-expanded') !== 'true');
+  });
+
+  list?.addEventListener('click', (event) => {
+    if ((event.target as HTMLElement).closest('a')) setOpen(false);
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && toggle?.getAttribute('aria-expanded') === 'true') setOpen(false, true);
+  });
+
+  desktop.addEventListener('change', () => setOpen(false));
+</script>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    height: var(--header-h);
+    background: rgb(0 0 0 / 0.9);
+    border-bottom: 1px solid var(--line);
+  }
+
+  @supports (backdrop-filter: blur(1px)) {
+    .site-header {
+      background: rgb(0 0 0 / 0.72);
+      backdrop-filter: blur(14px);
+    }
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 100%;
+    gap: 24px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    color: var(--white);
+    text-decoration: none;
+  }
+
+  .brand-name {
+    font-size: 1.0625rem;
+    font-stretch: 108%;
+    font-weight: 680;
+    letter-spacing: -0.01em;
+  }
+
+  .nav-toggle {
+    display: none;
+  }
+
+  .nav-list {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .nav-list a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 14px;
+    color: var(--bone);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .nav-list a:hover {
+    color: var(--white);
+  }
+
+  @media (max-width: 859px) {
+    .nav-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 0 4px 0 12px;
+      border: 0;
+      background: none;
+      color: var(--white);
+      font-size: 0.9375rem;
+      font-weight: 600;
+    }
+
+    .nav-toggle-icon {
+      position: relative;
+      width: 18px;
+      height: 12px;
+    }
+
+    .nav-toggle-icon::before,
+    .nav-toggle-icon::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1.5px;
+      background: currentColor;
+      transition:
+        transform 200ms var(--ease),
+        top 200ms var(--ease);
+    }
+
+    .nav-toggle-icon::before {
+      top: 2px;
+    }
+
+    .nav-toggle-icon::after {
+      top: 8.5px;
+    }
+
+    .nav-toggle[aria-expanded='true'] .nav-toggle-icon::before {
+      top: 5.25px;
+      transform: rotate(45deg);
+    }
+
+    .nav-toggle[aria-expanded='true'] .nav-toggle-icon::after {
+      top: 5.25px;
+      transform: rotate(-45deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .nav-toggle-icon::before,
+      .nav-toggle-icon::after {
+        transition: none;
+      }
+    }
+
+    .nav-list {
+      position: fixed;
+      inset: var(--header-h) 0 auto 0;
+      display: none;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      padding: 8px var(--gutter) 24px;
+      background: var(--void);
+      border-bottom: 1px solid var(--line);
+    }
+
+    :global(.nav-open) .nav-list {
+      display: flex;
+    }
+
+    .nav-list li {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nav-list a {
+      width: 100%;
+      min-height: 56px;
+      padding-inline: 0;
+      color: var(--white);
+      font-size: 1.375rem;
+      font-weight: 600;
+    }
+  }
+</style>

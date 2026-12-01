@@ -1,0 +1,48 @@
+---
+// Ícones de linha para os três tipos da demonstração.
+interface Props {
+  kind: 'pdf' | 'image' | 'video';
+  size?: number;
+}
+
+const { kind, size = 20 } = Astro.props;
+---
+
+<svg
+  class="file-icon"
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  {
+    kind === 'pdf' && (
+      <>
+        <path d="M6 2.75h8.5L19 7.25v14H6z" />
+        <path d="M14.5 2.75v4.5H19" />
+        <path d="M9 12h7M9 15h7M9 18h4.5" />
+      </>
+    )
+  }
+  {
+    kind === 'image' && (
+      <>
+        <rect x="3" y="4.75" width="18" height="14.5" />
+        <circle cx="15.5" cy="9.5" r="1.75" />
+        <path d="M3 16.5l5.5-5 4.5 4 2.5-2 5.5 4.5" />
+      </>
+    )
+  }
+  {
+    kind === 'video' && (
+      <>
+        <rect x="3" y="4.75" width="18" height="14.5" />
+        <path d="M10 9v6l5-3z" fill="currentColor" />
+      </>
+    )
+  }
+</svg>

@@ -1,0 +1,355 @@
+---
+// Recursos que já existem no HOLO, mostrados com capturas reais do Studio (docs/images).
+import { Picture } from 'astro:assets';
+import studioSearch from '../../../docs/images/studio-escuro.png';
+import studioRepair from '../../../docs/images/studio-verificacao.png';
+import { rarComparison } from '../data/benchmarks.ts';
+
+const callouts = [
+  {
+    x: 70.5,
+    y: 20.4,
+    title: 'Busca dentro do arquivo',
+    text: 'Por texto exato ou por conceitos, com um índice gravado no próprio .holo.',
+  },
+  {
+    x: 19,
+    y: 33.5,
+    title: 'Resultados sem extrair',
+    text: 'A lista mostra onde cada trecho está e quão perto ele chega da busca.',
+  },
+  {
+    x: 76.5,
+    y: 61,
+    title: 'Prévia no painel',
+    text: 'Até 16 KB de texto. Fotos, vídeos e áudio também aparecem ali.',
+  },
+];
+
+const extras = [
+  {
+    title: 'No menu do Explorador',
+    text: 'Compactar com HOLO, Extrair aqui e Extrair para nova pasta, sem abrir o Studio.',
+  },
+  {
+    title: 'Do seu jeito',
+    text: 'Temas claro, escuro e de alto contraste, escala de 125% e 150% e atalho de teclado para cada comando.',
+  },
+  {
+    title: 'Sem administrador',
+    text: 'O instalador do Studio instala por usuário e desinstala pela lista de aplicativos do Windows.',
+  },
+  {
+    title: 'Sem internet',
+    text: 'Nada sai do seu computador. Compactar, abrir, buscar e reparar funcionam offline.',
+  },
+];
+---
+
+<section id="recursos" class="section features" aria-labelledby="recursos-title">
+  <div class="wrap">
+    <h2 id="recursos-title" class="section-title">O arquivo abre como uma pasta.</h2>
+    <p class="section-lead">
+      O HOLO Studio lê só os blocos de que precisa. Você navega, busca e vê o que está dentro sem extrair o arquivo
+      inteiro.
+    </p>
+
+    <figure class="capture">
+      <div class="capture-frame">
+        <Picture
+          src={studioSearch}
+          formats={['avif', 'webp']}
+          widths={[640, 960, 1266]}
+          sizes="(min-width: 1440px) 1266px, calc(100vw - 32px)"
+          alt="HOLO Studio no tema escuro: busca por conceitos por backup e restauração, três resultados e a prévia de relatorio-anual.md."
+          loading="lazy"
+        />
+        {
+          callouts.map((callout, index) => (
+            <span class="callout-pin" style={`left:${callout.x}%;top:${callout.y}%`} aria-hidden="true">
+              {index + 1}
+            </span>
+          ))
+        }
+      </div>
+      <figcaption class="capture-caption">Captura real do HOLO Studio no tema escuro.</figcaption>
+      <ol class="callouts">
+        {
+          callouts.map((callout, index) => (
+            <li>
+              <span class="callout-key" aria-hidden="true">
+                {index + 1}
+              </span>
+              <span>
+                <strong>{callout.title}</strong> {callout.text}
+              </span>
+            </li>
+          ))
+        }
+      </ol>
+    </figure>
+
+    <div class="repair">
+      <div class="repair-copy">
+        <h3 class="block-title">Se o disco falhar, o HOLO tenta reconstruir.</h3>
+        <p>
+          Cada grupo de até 2 MiB leva símbolos de reparo RaptorQ, e cada bloco tem um hash BLAKE3. O HOLO devolve os
+          bytes exatos do original ou avisa que algo está errado.
+        </p>
+        <table class="protection">
+          <caption class="visually-hidden">Níveis de proteção do formato 0.7</caption>
+          <thead>
+            <tr>
+              <th scope="col">Proteção</th>
+              <th scope="col">Feita para reconstruir</th>
+              <th scope="col">Acréscimo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Normal, o padrão</th>
+              <td>cerca de 10% de cada grupo</td>
+              <td>cerca de 12%</td>
+            </tr>
+            <tr>
+              <th scope="row">Alta</th>
+              <td>cerca de 33% de cada grupo</td>
+              <td>cerca de 36%</td>
+            </tr>
+            <tr>
+              <th scope="row">Nenhuma</th>
+              <td>só detecta o dano</td>
+              <td>nenhum</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="fine">
+          O acréscimo vale para dados que não comprimem. Reparar grava uma cópia sã, e Resgatar exporta o que ainda
+          estiver íntegro. A proteção não substitui backup.
+        </p>
+      </div>
+      <figure class="capture capture-side">
+        <div class="capture-frame">
+          <Picture
+            src={studioRepair}
+            formats={['avif', 'webp']}
+            widths={[640, 960, 1266]}
+            sizes="(min-width: 1024px) 760px, calc(100vw - 32px)"
+            alt="HOLO Studio mostrando um arquivo danificado: o aviso diz que a proteção corrigiu danos e sugere Reparar para gravar uma cópia íntegra."
+            loading="lazy"
+          />
+        </div>
+        <figcaption class="capture-caption">Captura real: a proteção corrigiu os danos e o Studio sugere Reparar.</figcaption>
+      </figure>
+    </div>
+
+    <ul class="extras">
+      {
+        extras.map((extra) => (
+          <li>
+            <h3>{extra.title}</h3>
+            <p>{extra.text}</p>
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class="benchmark">
+      <h3 class="block-title">{rarComparison.title}</h3>
+      <div class="benchmark-copy">
+        <p>{rarComparison.text}</p>
+        <p class="fine">{rarComparison.note}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .capture {
+    margin-top: clamp(40px, 6vw, 72px);
+  }
+
+  .capture-frame {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--graphite);
+  }
+
+  .capture-frame :global(img) {
+    width: 100%;
+    height: auto;
+  }
+
+  .callout-pin {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--white);
+    color: var(--void);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    box-shadow: 0 0 0 4px rgb(0 0 0 / 0.55);
+  }
+
+  .capture-caption {
+    margin-top: 12px;
+    color: var(--smoke);
+    font-size: var(--text-sm);
+  }
+
+  .callouts {
+    display: grid;
+    gap: 16px 32px;
+    margin-top: 24px;
+  }
+
+  .callouts li {
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    gap: 14px;
+    max-width: 46ch;
+  }
+
+  .callouts strong {
+    display: block;
+    color: var(--white);
+    font-weight: 600;
+  }
+
+  .callout-key {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--white);
+    border-radius: 50%;
+    color: var(--white);
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+
+  @media (min-width: 900px) {
+    .callouts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .block-title {
+    color: var(--white);
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    font-stretch: 94%;
+    font-weight: 680;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+  }
+
+  .repair,
+  .benchmark {
+    display: grid;
+    gap: 32px;
+    margin-top: clamp(72px, 9vw, 128px);
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
+  }
+
+  .repair-copy,
+  .benchmark-copy {
+    display: grid;
+    align-content: start;
+    gap: 18px;
+    max-width: 52ch;
+  }
+
+  .fine {
+    color: var(--smoke);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+
+  @media (min-width: 1024px) {
+    .repair {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 56px;
+    }
+
+    .capture-side {
+      margin-top: 0;
+    }
+
+    .benchmark {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 56px;
+    }
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+
+  th,
+  td {
+    padding: 12px 12px 12px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+    font-weight: 400;
+  }
+
+  thead th {
+    color: var(--smoke);
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+
+  tbody th {
+    color: var(--white);
+    font-weight: 600;
+  }
+
+  td {
+    color: var(--bone);
+  }
+
+  .extras {
+    display: grid;
+    gap: 28px 40px;
+    margin-top: clamp(64px, 8vw, 112px);
+  }
+
+  .extras li {
+    padding-top: 18px;
+    border-top: 1px solid var(--line-strong);
+  }
+
+  .extras h3 {
+    color: var(--white);
+    font-size: 1.0625rem;
+    font-weight: 650;
+  }
+
+  .extras p {
+    margin-top: 8px;
+    color: var(--bone);
+    font-size: 0.9375rem;
+  }
+
+  @media (min-width: 720px) {
+    .extras {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .extras {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+</style>
