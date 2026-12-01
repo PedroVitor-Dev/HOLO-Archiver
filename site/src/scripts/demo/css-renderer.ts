@@ -1,6 +1,6 @@
 // Versão em HTML e CSS da esfera: primeira pintura, aparelhos sem WebGL e movimento reduzido.
 import type { DemoFileId } from '../../data/demo.ts';
-import { aperture, convergence, density, itemPose, radiusScale, wobble } from './shape.ts';
+import { aperture, convergence, density, easeInOut, itemPose, radiusScale, smoothstep, wobble } from './shape.ts';
 import type { DemoRenderer, DemoView } from './shape.ts';
 
 export class CssRenderer implements DemoRenderer {
@@ -23,6 +23,7 @@ export class CssRenderer implements DemoRenderer {
     style.setProperty('--ap', aperture(p).toFixed(4));
     style.setProperty('--dens', density(p).toFixed(4));
     style.setProperty('--conv', convergence(p).toFixed(4));
+    style.setProperty('--sink', easeInOut(smoothstep(0.3, 1, p)).toFixed(4));
 
     // Posições em frações do raio: o CSS converte para a largura da esfera.
     for (const [id, element] of this.items) {

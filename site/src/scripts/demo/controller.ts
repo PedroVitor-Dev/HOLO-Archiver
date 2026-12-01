@@ -513,9 +513,11 @@ class DemoController {
     const panelRect = this.panel.getBoundingClientRect();
     const orbRect = this.orb.getBoundingClientRect();
     const scale = Number(this.root.style.getPropertyValue('--r')) || 0.44;
+    const sink = Number(this.root.style.getPropertyValue('--sink')) || 0;
     const size = orbRect.width * scale;
     const dx = orbRect.left + orbRect.width / 2 - (panelRect.left + panelRect.width / 2);
-    const dy = orbRect.top + orbRect.height / 2 - (panelRect.top + panelRect.height / 2);
+    // A esfera comprimida desceu dentro da caixa; o painel nasce de onde ela está.
+    const dy = orbRect.top + orbRect.height * (0.5 + 0.34 * sink) - (panelRect.top + panelRect.height / 2);
     this.panel.setAttribute('data-morphing', '');
     this.panel.animate(
       [
@@ -552,6 +554,7 @@ class DemoController {
     if (wasOpen && !this.instant) {
       this.tweens.push({ key: 'flatten', from: this.view.flatten, to: 0, start: this.now(), duration: 700 });
     } else this.view.flatten = 0;
+    this.renderer.reset?.();
     this.setPhase('loose');
     this.syncSlider();
     this.status.textContent = 'A demonstração voltou ao início, com os 3 arquivos na esfera.';

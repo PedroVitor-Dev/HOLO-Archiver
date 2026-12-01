@@ -78,6 +78,35 @@ async function demoFlow(page: Page, label: string, expectRenderer: 'gl' | 'css',
   const stage = await page.$('[data-stage]');
   await stage?.screenshot({ path: fileFor(`${label}-1-esfera`) });
 
+  if (expectRenderer === 'gl') {
+    // Girar a esfera arrastando em diagonal e depois pelas setas do teclado.
+    const box = await stage!.boundingBox();
+    if (box) {
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height * 0.42;
+      await page.mouse.move(cx - 90, cy + 40);
+      await page.mouse.down();
+      await page.mouse.move(cx + 90, cy - 50, { steps: 14 });
+      await page.mouse.up();
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      const dragged = await page.$eval('[data-stage]', (element) => Number((element as HTMLElement).dataset.rotation ?? 0));
+      check(dragged >= 20, `${label}: arrastar gira a esfera (${dragged}°)`);
+      await stage?.screenshot({ path: fileFor(`${label}-1b-girada`) });
+      const phase = await page.$eval('[data-demo]', (element) => (element as HTMLElement).dataset.phase);
+      check(phase === 'loose', `${label}: girar não comprime nem muda a fase`);
+      await page.focus('.stage-gl');
+      await page.keyboard.press('Home');
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const home = await page.$eval('[data-stage]', (element) => Number((element as HTMLElement).dataset.rotation ?? -1));
+      check(home === 0, `${label}: Home volta a esfera de frente (${home}°)`);
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      const keyed = await page.$eval('[data-stage]', (element) => Number((element as HTMLElement).dataset.rotation ?? 0));
+      check(keyed >= 15, `${label}: as setas do teclado giram a esfera (${keyed}°)`);
+    }
+  }
+
   await page.click('[data-action="compress"]');
   await new Promise((resolve) => setTimeout(resolve, 900));
   await stage?.screenshot({ path: fileFor(`${label}-2-pressao`) });

@@ -20,6 +20,8 @@ export interface DemoView {
 
 export interface DemoRenderer {
   update(view: DemoView): void;
+  /** Volta a cena de frente, quando a versão permite girar. */
+  reset?(): void;
   destroy(): void;
 }
 

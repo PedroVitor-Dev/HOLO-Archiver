@@ -13,15 +13,28 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Points,
+  Quaternion,
   SRGBColorSpace,
   Scene,
   ShaderMaterial,
   SphereGeometry,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import type { DemoFileId } from '../../data/demo.ts';
-import { aperture, apertureDir, clamp, density, itemPose, radiusScale, smoothstep, wobble } from './shape.ts';
+import { aperture, apertureDir, density, easeInOut, itemPose, radiusScale, smoothstep, wobble } from './shape.ts';
 import type { DemoRenderer, DemoView } from './shape.ts';
+
+/** Direção da luz principal, que faz a sombra no chão e o lado escuro da esfera. */
+const LIGHT = new Vector3(-0.5, 0.85, -0.2).normalize();
+const FLOOR_Y = -1.0;
+/** Altura do centro da esfera aberta; comprimida, ela desce até quase encostar no chão. */
+const OPEN_Y = 0.16;
+/** A câmera olha a esfera um pouco de cima, para o chão e a sombra aparecerem. */
+const PITCH = 0.22;
+const LOOK_Y = -0.2;
+const ROTATE_PER_PIXEL = 0.0085;
+const IDENTITY = new Quaternion();
 
 const noise = /* glsl */ `
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -126,6 +139,7 @@ const membraneFragment = /* glsl */ `
 uniform float uDensity;
 uniform float uApertureCos;
 uniform vec3 uApertureDir;
+uniform vec3 uLight;
 uniform float uSide;
 uniform float uFlatten;
 varying vec3 vWorldPos;
@@ -153,12 +167,18 @@ void main() {
   float front = uSide;
   float key = front * panelLight(R, normalize(vec3(-0.55, 0.62, 0.56)), normalize(vec3(0.71, 0.0, 0.7)), 0.34, 0.16);
   float strip = front * panelLight(R, normalize(vec3(0.9, 0.06, 0.43)), normalize(vec3(-0.43, 0.0, 0.9)), 0.06, 0.6);
-  vec3 L = normalize(vec3(-0.45, 0.75, 0.5));
-  float spec = front * pow(max(dot(N, normalize(L + V)), 0.0), 160.0);
-  float diffuse = max(dot(N, L), 0.0);
-  vec3 col = vec3(0.05, 0.051, 0.056) * (0.6 + 0.9 * diffuse);
-  col += vec3(fres * mix(0.35, 0.85, front) + key * 0.7 + strip * 0.5 + spec * 1.1 + lip * 0.9);
-  float alpha = 0.08 + 0.5 * uDensity + fres * mix(0.35, 0.7, front) + key * 0.4 + strip * 0.35 + spec + lip * 0.7;
+  vec3 Lspec = normalize(vec3(-0.45, 0.75, 0.5));
+  float spec = front * pow(max(dot(N, normalize(Lspec + V)), 0.0), 160.0);
+  // A luz principal vem do alto, à esquerda: embaixo e à direita a membrana entra na sombra,
+  // e a borda de baixo recebe um pouco da luz rebatida pelo chão.
+  float wrap = clamp(dot(N, uLight) * 0.5 + 0.5, 0.0, 1.0);
+  float lit = smoothstep(0.08, 0.95, wrap);
+  float bounce = smoothstep(0.2, 0.95, -N.y) * (1.0 - uFlatten);
+  float rim = fres * (mix(0.16, 1.0, lit) + bounce * 0.24);
+  vec3 col = vec3(0.05, 0.051, 0.056) * (0.25 + 1.25 * lit);
+  col += vec3(rim * mix(0.35, 0.85, front) + key * 0.7 + strip * 0.5 + spec * 1.1 + lip * 0.9);
+  float alpha = 0.08 + 0.5 * uDensity + rim * mix(0.35, 0.7, front) + key * 0.4 + strip * 0.35 + spec + lip * 0.7
+    + (1.0 - lit) * 0.12 * front;
   col *= mix(0.55, 1.0, front);
   alpha *= mix(0.6, 1.0, front);
   alpha = mix(alpha, 0.9, uFlatten * 0.7);
@@ -175,6 +195,7 @@ uniform float uPressure;
 uniform float uAgitation;
 uniform float uFlatten;
 uniform float uPixelRatio;
+uniform vec3 uLight;
 varying float vAlpha;
 void main() {
   vec3 p = position;
@@ -186,7 +207,9 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_PointSize = aSize * uPixelRatio * (1.0 - uPressure * 0.3) * (5.0 / -mv.z);
   gl_Position = projectionMatrix * mv;
-  vAlpha = (0.3 + 0.7 * aSeed) * (0.7 - 0.32 * uPressure) * (1.0 - uFlatten);
+  // O lado da nuvem longe da luz fica mais apagado, o que dá volume à esfera.
+  float lit = dot(normalize(mat3(modelMatrix) * p + vec3(0.0001)), uLight) * 0.5 + 0.5;
+  vAlpha = (0.3 + 0.7 * aSeed) * (0.7 - 0.32 * uPressure) * (1.0 - uFlatten) * mix(0.4, 1.0, lit);
 }
 `;
 
@@ -199,20 +222,49 @@ void main() {
 }
 `;
 
-const floorFragment = /* glsl */ `
-uniform float uStrength;
-varying vec2 vUv;
+// Chão em perspectiva: uma poça de luz de estúdio com a sombra que a esfera projeta nela.
+// Sobre o fundo preto, a sombra só aparece por contraste com a luz do chão.
+const floorVertex = /* glsl */ `
+varying vec3 vWorld;
 void main() {
-  float d = length((vUv - 0.5) * vec2(2.0, 2.0));
-  gl_FragColor = vec4(vec3(1.0), (1.0 - smoothstep(0.0, 1.0, d)) * uStrength);
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
 
-const floorVertex = /* glsl */ `
-varying vec2 vUv;
+const floorFragment = /* glsl */ `
+uniform vec3 uCenter;
+uniform float uRadius;
+uniform float uFloorY;
+uniform float uDensity;
+uniform float uFade;
+uniform vec3 uLight;
+varying vec3 vWorld;
 void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec2 p = vWorld.xz;
+  vec2 poolCenter = uCenter.xz + vec2(0.25, 0.15);
+  float pool = exp(-dot(p - poolCenter, p - poolCenter) / 3.2) * 0.2;
+  // Sombra projetada pela luz principal, mais nítida quanto mais perto do chão.
+  float height = uCenter.y - uFloorY;
+  float gap = max(height - uRadius, 0.0);
+  vec2 shadowCenter = uCenter.xz - uLight.xz * (height / uLight.y);
+  vec2 along = normalize(uLight.xz);
+  vec2 q = p - shadowCenter;
+  float stretch = 1.0 + 0.5 * (1.0 - uLight.y);
+  float d = length(vec2(dot(q, along) / stretch, dot(q, vec2(-along.y, along.x))));
+  float soft = 0.1 + gap * 0.6;
+  float core = uRadius * 0.86;
+  float shadow = (1.0 - smoothstep(core - soft * 0.6, core + soft, d)) * mix(0.55, 0.95, uDensity);
+  // Escurecimento de contato logo abaixo da esfera.
+  vec2 below = p - uCenter.xz;
+  float contact = exp(-dot(below, below) / max(0.02, uRadius * uRadius * 0.3)) * (1.0 - smoothstep(0.0, 0.45, gap)) * 0.75;
+  // Cáustica: o vidro concentra um pouco de luz dentro da sombra.
+  vec2 causticCenter = mix(shadowCenter, uCenter.xz, 0.35);
+  vec2 c = p - causticCenter;
+  float caustic = exp(-dot(c, c) / max(0.006, uRadius * uRadius * 0.07)) * (1.0 - uDensity * 0.8) * smoothstep(0.04, 0.35, gap);
+  float light = pool * (1.0 - max(shadow, contact)) + pool * caustic * 0.9;
+  gl_FragColor = vec4(vec3(1.0), clamp(light, 0.0, 1.0) * uFade);
 }
 `;
 
@@ -315,12 +367,19 @@ export class GlRenderer implements DemoRenderer {
   private time = 0;
   private distance = 5.6;
   private yaw = 0;
-  private yawTarget = 0;
-  private yawVelocity = 0;
-  private pitch = 0;
+  private pitch = PITCH;
+  private lookY = LOOK_Y;
   private hover = { x: 0, y: 0 };
-  private drag: { x: number; lastX: number; active: boolean } | null = null;
-  private idle = 0;
+  /** Orientação escolhida por quem arrasta a esfera, com inércia em `spin` (eixo × rad/s). */
+  private orientation = new Quaternion();
+  private spin = new Vector3();
+  private returning = false;
+  private drag: { id: number; x: number; y: number; lastX: number; lastY: number; lastT: number; active: boolean } | null =
+    null;
+  private axis = new Vector3();
+  private right = new Vector3();
+  private up = new Vector3();
+  private turn = new Quaternion();
   private visible = false;
   private resizeObserver: ResizeObserver;
   private intersection: IntersectionObserver;
@@ -346,6 +405,7 @@ export class GlRenderer implements DemoRenderer {
       uDensity: { value: 0 },
       uApertureCos: { value: 1 },
       uApertureDir: { value: apertureDir },
+      uLight: { value: LIGHT },
     };
     const geometry = small ? new SphereGeometry(1, 112, 80) : new SphereGeometry(1, 176, 124);
     this.inner = new ShaderMaterial({
@@ -406,6 +466,7 @@ export class GlRenderer implements DemoRenderer {
         uAgitation: { value: 0 },
         uFlatten: shared.uFlatten,
         uPixelRatio: { value: this.renderer.getPixelRatio() },
+        uLight: shared.uLight,
       },
       transparent: true,
       depthWrite: false,
@@ -418,13 +479,22 @@ export class GlRenderer implements DemoRenderer {
     this.floor = new ShaderMaterial({
       vertexShader: floorVertex,
       fragmentShader: floorFragment,
-      uniforms: { uStrength: { value: 0.16 } },
+      uniforms: {
+        uCenter: { value: new Vector3(0, OPEN_Y, 0) },
+        uRadius: { value: 1 },
+        uFloorY: { value: FLOOR_Y },
+        uDensity: { value: 0 },
+        uFade: { value: 1 },
+        uLight: shared.uLight,
+      },
       transparent: true,
       depthWrite: false,
       depthTest: false,
       blending: AdditiveBlending,
     });
-    this.floorMesh = new Mesh(new PlaneGeometry(2.4, 0.34), this.floor);
+    this.floorMesh = new Mesh(new PlaneGeometry(8, 8), this.floor);
+    this.floorMesh.rotation.x = -Math.PI / 2;
+    this.floorMesh.position.y = FLOOR_Y;
     this.floorMesh.renderOrder = 0;
 
     const plane = new PlaneGeometry(0.62, 0.62 * (288 / 256));
@@ -443,13 +513,20 @@ export class GlRenderer implements DemoRenderer {
     }
 
     this.group.add(innerMesh, points, outerMesh);
-    this.group.position.y = 0.12;
+    this.group.position.y = OPEN_Y;
     this.scene.add(this.floorMesh, this.group);
 
+    // A área 3D recebe foco para girar a esfera pelo teclado.
     this.canvas.classList.add('stage-gl');
-    this.canvas.setAttribute('aria-hidden', 'true');
+    this.canvas.tabIndex = 0;
+    this.canvas.setAttribute('role', 'img');
+    this.canvas.setAttribute(
+      'aria-label',
+      'Esfera em 3D com os arquivos de exemplo. Arraste ou use as setas para girar; Home volta à frente.',
+    );
     options.stage.prepend(this.canvas);
     this.canvas.addEventListener('webglcontextlost', this.onLost);
+    this.canvas.addEventListener('keydown', this.onKeyDown);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(options.stage);
@@ -505,9 +582,24 @@ export class GlRenderer implements DemoRenderer {
     this.options.onLost();
   };
 
+  /** Girar só vale com a esfera inteira; aberta como painel, ela fica de frente. */
+  private get canTurn(): boolean {
+    const phase = this.view?.phase;
+    return phase !== 'opening' && phase !== 'open';
+  }
+
   private onPointerDown = (event: PointerEvent) => {
-    if (!event.isPrimary || (event.target as HTMLElement).closest('[data-panel]')) return;
-    this.drag = { x: event.clientX, lastX: event.clientX, active: false };
+    if (!event.isPrimary || !this.canTurn || (event.target as HTMLElement).closest('[data-panel]')) return;
+    const now = performance.now();
+    this.drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      lastT: now,
+      active: false,
+    };
   };
 
   private onPointerMove = (event: PointerEvent) => {
@@ -518,23 +610,36 @@ export class GlRenderer implements DemoRenderer {
       if (inside) {
         this.hover.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         this.hover.y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
-        this.idle = 0;
       }
     }
-    if (!this.drag) return;
-    if (!this.drag.active && Math.abs(event.clientX - this.drag.x) > 8) this.drag.active = true;
-    if (this.drag.active) {
-      const step = (event.clientX - this.drag.lastX) * 0.006;
-      this.yawTarget = clamp(this.yawTarget + step, -0.8, 0.8);
-      this.yawVelocity = step * 60;
-      this.drag.lastX = event.clientX;
-      this.idle = 0;
-      this.updateLoop();
+    const drag = this.drag;
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!drag.active && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 6) {
+      drag.active = true;
+      this.returning = false;
+      this.options.stage.classList.add('is-turning');
     }
+    if (!drag.active) return;
+    const now = performance.now();
+    const dt = Math.max(8, now - drag.lastT) / 1000;
+    const angle = this.rotateBy(event.clientX - drag.lastX, event.clientY - drag.lastY);
+    // A velocidade do gesto vira inércia quando o dedo ou o mouse soltam a esfera.
+    if (angle > 0) this.spin.lerp(this.axis.clone().multiplyScalar(Math.min(angle / dt, 14)), 0.5);
+    drag.lastX = event.clientX;
+    drag.lastY = event.clientY;
+    drag.lastT = now;
+    this.updateLoop();
   };
 
-  private onPointerUp = () => {
+  private onPointerUp = (event: PointerEvent) => {
+    if (!this.drag || event.pointerId !== this.drag.id) return;
+    if (this.drag.active) {
+      // Um gesto parado antes de soltar não deve continuar girando.
+      if (performance.now() - this.drag.lastT > 90) this.spin.set(0, 0, 0);
+      this.recordRotation();
+    }
     this.drag = null;
+    this.options.stage.classList.remove('is-turning');
   };
 
   private onPointerLeave = () => {
@@ -542,14 +647,56 @@ export class GlRenderer implements DemoRenderer {
     this.hover.y = 0;
   };
 
+  private onKeyDown = (event: KeyboardEvent) => {
+    if (!this.canTurn) return;
+    this.right.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    this.up.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    const push = 1.4;
+    if (event.key === 'ArrowLeft') this.spin.addScaledVector(this.up, -push);
+    else if (event.key === 'ArrowRight') this.spin.addScaledVector(this.up, push);
+    else if (event.key === 'ArrowUp') this.spin.addScaledVector(this.right, -push);
+    else if (event.key === 'ArrowDown') this.spin.addScaledVector(this.right, push);
+    else if (event.key === 'Home') this.reset();
+    else return;
+    event.preventDefault();
+    this.returning = event.key === 'Home';
+    this.updateLoop();
+    window.setTimeout(() => this.recordRotation(), 600);
+  };
+
+  /** Gira a esfera em torno dos eixos da tela, como uma trackball. Devolve o ângulo aplicado. */
+  private rotateBy(dx: number, dy: number): number {
+    const angle = Math.hypot(dx, dy) * ROTATE_PER_PIXEL;
+    if (angle < 1e-6) return 0;
+    this.right.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    this.up.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    this.axis.copy(this.up).multiplyScalar(dx).addScaledVector(this.right, dy).normalize();
+    this.turn.setFromAxisAngle(this.axis, angle);
+    this.orientation.premultiply(this.turn).normalize();
+    return angle;
+  }
+
+  /** Ângulo atual em relação à frente, em graus, para leitores de tela e testes. */
+  private recordRotation() {
+    const degrees = Math.round((this.orientation.angleTo(IDENTITY) * 180) / Math.PI);
+    this.options.stage.dataset.rotation = String(degrees);
+  }
+
+  /** Volta a esfera de frente, sem saltos. Chamado por Reiniciar e pela tecla Home. */
+  reset(): void {
+    this.spin.set(0, 0, 0);
+    this.returning = true;
+    this.updateLoop();
+  }
+
   private resize() {
     const { stage } = this.options;
     const width = Math.max(1, stage.clientWidth);
     const height = Math.max(1, stage.clientHeight);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    // A esfera ocupa cerca de 64% do menor lado do palco.
-    const fit = 2 / 0.64 / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    // A esfera ocupa cerca de 60% do menor lado do palco, com espaço para o chão e a sombra.
+    const fit = 2 / 0.6 / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.distance = this.camera.aspect < 1 ? fit / this.camera.aspect : fit;
     this.camera.updateProjectionMatrix();
     this.renderOnce();
@@ -572,7 +719,6 @@ export class GlRenderer implements DemoRenderer {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.time += dt;
-    this.idle += dt;
     this.step(dt);
     this.draw();
     this.updateLoop();
@@ -593,23 +739,44 @@ export class GlRenderer implements DemoRenderer {
   private step(dt: number) {
     const view = this.view;
     const flatten = view?.flatten ?? 0;
-    if (!this.drag) {
-      this.yawTarget = clamp(this.yawTarget + this.yawVelocity * dt, -0.8, 0.8);
-      this.yawVelocity *= Math.exp(-dt * 5);
-      if (this.idle > 2.5) this.yawTarget *= Math.exp(-dt * 0.9);
+
+    // Inércia depois de soltar, sempre desacelerando.
+    if (!this.drag?.active && dt > 0) {
+      const speed = this.spin.length();
+      if (speed > 1e-4) {
+        this.axis.copy(this.spin).divideScalar(speed);
+        this.turn.setFromAxisAngle(this.axis, speed * dt);
+        this.orientation.premultiply(this.turn).normalize();
+        this.spin.multiplyScalar(Math.exp(-dt * 3.2));
+      } else this.spin.set(0, 0, 0);
     }
-    const settleFactor = 1 - Math.exp(-dt * 7);
-    const yawGoal = (this.yawTarget + this.hover.x * 0.16) * (1 - flatten);
-    const pitchGoal = -this.hover.y * 0.1 * (1 - flatten);
-    this.yaw += (yawGoal - this.yaw) * (dt ? settleFactor : 1);
-    this.pitch += (pitchGoal - this.pitch) * (dt ? settleFactor : 1);
+    if (this.returning && dt > 0) {
+      this.orientation.slerp(IDENTITY, 1 - Math.exp(-dt * 5));
+      if (this.orientation.angleTo(IDENTITY) < 0.002) {
+        this.orientation.identity();
+        this.returning = false;
+        this.recordRotation();
+      }
+    }
+    // Para virar painel, a esfera volta de frente antes da metade da transição.
+    this.group.quaternion.slerpQuaternions(this.orientation, IDENTITY, smoothstep(0, 0.5, flatten));
+    if (flatten > 0.5) {
+      this.orientation.identity();
+      this.spin.set(0, 0, 0);
+    }
+
+    const ease = dt ? 1 - Math.exp(-dt * 7) : 1;
+    const keep = 1 - flatten;
+    this.yaw += (this.hover.x * 0.07 * keep - this.yaw) * ease;
+    this.pitch += ((PITCH - this.hover.y * 0.05) * keep - this.pitch) * ease;
+    this.lookY += (LOOK_Y * keep - this.lookY) * ease;
     const d = this.distance;
     this.camera.position.set(
       d * Math.sin(this.yaw) * Math.cos(this.pitch),
-      d * Math.sin(this.pitch),
+      this.lookY + d * Math.sin(this.pitch),
       d * Math.cos(this.yaw) * Math.cos(this.pitch),
     );
-    this.camera.lookAt(0, 0, 0);
+    this.camera.lookAt(0, this.lookY, 0);
   }
 
   private draw() {
@@ -617,6 +784,10 @@ export class GlRenderer implements DemoRenderer {
     if (!view) return;
     const p = view.pressure;
     const radius = radiusScale(p, view.settle);
+    // A membrana aberta flutua; o arquivo denso desce e assenta perto do chão, com um quique leve.
+    const sink = easeInOut(smoothstep(0.3, 1, p));
+    const restY = FLOOR_Y + radius + 0.06;
+    this.group.position.y = OPEN_Y + (restY - OPEN_Y) * sink + Math.max(0, view.settle) * 1.2;
     const u = this.outer.uniforms;
     u.uTime.value = this.time;
     u.uRadius.value = radius;
@@ -630,15 +801,19 @@ export class GlRenderer implements DemoRenderer {
     this.particles.uniforms.uPressure.value = p;
     this.particles.uniforms.uAgitation.value = view.agitation;
 
-    this.floorMesh.position.set(0, this.group.position.y - 1.16 * radius - 0.05, -0.3);
-    this.floorMesh.scale.set(0.45 + radius * 0.55, 1, 1);
-    this.floor.uniforms.uStrength.value = 0.17 * (1 - view.flatten);
+    const floor = this.floor.uniforms;
+    (floor.uCenter.value as Vector3).copy(this.group.position);
+    floor.uRadius.value = radius;
+    floor.uDensity.value = density(p);
+    floor.uFade.value = 1 - view.flatten;
 
+    // Os cartões dos arquivos giram com a esfera, mas continuam virados para quem olha.
+    this.turn.copy(this.group.quaternion).invert().multiply(this.camera.quaternion);
     for (const [id, mesh] of this.itemMeshes) {
       const pose = itemPose(id, view.presence[id], p, this.time);
       mesh.position.set(pose.x, pose.y, pose.z);
       mesh.scale.setScalar(pose.scale);
-      mesh.quaternion.copy(this.camera.quaternion);
+      mesh.quaternion.copy(this.turn);
       (mesh.material as MeshBasicMaterial).opacity = pose.opacity * (1 - view.flatten);
       mesh.visible = pose.opacity > 0.001;
     }
@@ -673,6 +848,8 @@ export class GlRenderer implements DemoRenderer {
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
+    this.canvas.removeEventListener('keydown', this.onKeyDown);
+    this.options.stage.classList.remove('is-turning');
     this.scene.traverse((object) => {
       const mesh = object as Mesh;
       mesh.geometry?.dispose();
