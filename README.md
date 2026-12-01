@@ -1,57 +1,140 @@
+<div align="center">
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logo/Logo%20branco%20SF.png">
-  <img alt="Logo do HOLO Archiver" src="assets/logo/Logo%20preto%20SF.png" width="160" height="160">
+  <img alt="Logo do HOLO Archiver" src="assets/logo/Logo%20preto%20SF.png" width="140" height="140">
 </picture>
 
 # HOLO Archiver
 
-Arquivador local e offline para empacotar, explorar e recuperar arquivos `.holo`. O projeto quer combinar compactação lossless competitiva com o WinRAR, visualização sob demanda e integração com o sistema operacional.
+**Um arquivador aberto que compacta, abre como pasta e se recupera de danos. Funciona 100% offline.**
 
-A versão **1.1.2** inclui compactação, prévia sob demanda, busca textual, busca semântica offline com índice opcional, extração seletiva, verificação, reparo e resgate. Usa FastCDC, BLAKE3, grupos RaptorQ de até 2 MiB com proteção escolhível, delta entre blocos parecidos, Zstd e um codec aritmético com preditor estatístico. Aceita dicionários Zstd locais em formato .hdict. O [HOLO Studio para Windows](docs/studio.md) abre um `.holo` como uma pasta, com barra de ferramentas, lista em colunas, árvore, prévia, busca e temas claro e escuro. Também compacta, extrai, verifica, repara e resgata arquivos. No Explorador de Arquivos, oferece **Compactar com HOLO**, **Extrair aqui** e **Extrair para nova pasta**. O instalador `HOLO-Studio-Setup.exe` instala por usuário, sem pedir permissão de administrador. O `pack` grava o formato 0.7 com proteção normal, de cerca de 10%; `--format 0.5` grava o formato da 1.0. A série 1.x lê e recupera os arquivos 0.5 e 0.6, e a 1.1 também os 0.7. [Contrato de compatibilidade](docs/release-format.md) · [Roadmap](docs/roadmap.md)
+[![Versão](https://img.shields.io/github/v/release/PedroVitor-Dev/HOLO-Archiver?label=vers%C3%A3o&color=2f6feb)](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest)
+[![Licença GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
+[![Qualidade e compatibilidade](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/workflows/stage5-compatibility.yml/badge.svg)](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/workflows/stage5-compatibility.yml)
+[![HOLO Studio Windows](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/workflows/studio-windows.yml/badge.svg)](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/workflows/studio-windows.yml)
+![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20macOS-555)
+![Feito em Rust](https://img.shields.io/badge/motor-Rust-b7410e)
 
-![HOLO Studio no tema claro, com a lista de arquivos e a prévia de um documento](docs/images/studio-claro.png)
+[Baixar](#baixar) · [Recursos](#por-que-o-holo) · [Como funciona](#como-funciona) · [Documentação](#documentação) · [Como ajudar](#como-ajudar) · [English](README.en.md)
 
-## Primeiros passos
+<img src="docs/images/studio-claro.png" alt="HOLO Studio no tema claro, com a lista de arquivos e a prévia de um documento" width="860">
 
-Com Rust e Cargo instalados, execute os comandos na raiz do repositório. A primeira compilação baixa as dependências. O binário opera offline.
+</div>
+
+## Por que o HOLO
+
+Um `.holo` não é só uma caixa fechada. Você navega pelo conteúdo, pesquisa e vê arquivos sem extrair tudo. Quando o disco, o pendrive ou o download estragam parte dos bytes, o HOLO tenta reconstruir o que se perdeu.
+
+| | |
+| --- | --- |
+| 🛡️ **Recuperação de danos** | Cada grupo de até 2 MiB leva símbolos de reparo RaptorQ. A proteção normal reconstrói cerca de 10% de cada grupo; a alta, cerca de 33%. O índice fica gravado em duas cópias. **Reparar** grava uma cópia sã, e **Resgatar** exporta tudo o que ainda estiver íntegro. |
+| ✅ **Integridade verificada** | Cada bloco e cada arquivo têm hash BLAKE3. O HOLO devolve os bytes exatos do original ou avisa que algo está errado. Nunca entrega um arquivo corrompido como se estivesse certo. |
+| 📂 **Abre como uma pasta** | O HOLO Studio mostra o `.holo` com árvore, colunas e prévia de texto, fotos, vídeo e áudio. Ele lê só os blocos de que precisa, sem extrair o arquivo inteiro. |
+| 🔎 **Busca dentro do arquivo** | Busca por texto exato e busca semântica offline, por conceitos, com um índice opcional gravado no próprio `.holo`. |
+| 🧩 **Compactação adaptativa** | FastCDC e deduplicação, delta entre blocos parecidos, Zstd com dicionários e um codec aritmético com preditor estatístico. O motor escolhe o melhor caminho para cada bloco. |
+| 🪟 **Integrado ao Windows** | **Compactar com HOLO**, **Extrair aqui** e **Extrair para nova pasta** no menu do Explorador. Extrai também arquivos `.rar` recebidos de outras pessoas. O instalador não pede administrador. |
+| 🔒 **Seu, offline e aberto** | Nada sai do seu computador. Código aberto sob GPL-3.0, formato especificado e testes reproduzíveis. |
+
+> [!NOTE]
+> **Transparência sobre o tamanho.** Hoje o RAR ainda gera arquivos menores na maioria das famílias que medimos. A meta é ficar pelo menos 25% abaixo dele em texto, código e logs, sem desligar a proteção. Os números, o protocolo e os casos em que perdemos ficam públicos em [Desempenho contra o RAR](docs/desempenho-contra-rar.md). Quer ajudar a virar esse jogo? Veja [Como ajudar](#como-ajudar).
+
+## Baixar
+
+Na [página da versão mais recente](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest):
+
+| Você quer | Baixe |
+| --- | --- |
+| O aplicativo no Windows | `HOLO-Studio-Setup.exe`. É só abrir e avançar, sem permissão de administrador. [Guia do Studio](docs/studio.md) |
+| Instalar sem assistente | `HOLO-Studio-Windows-x64-offline.zip`, com o script `setup.ps1`. |
+| A linha de comando | O pacote `holo` para Windows x64, Linux x64 ou macOS com Apple Silicon. [Manual da CLI](docs/cli.md) |
+
+Cada arquivo publicado tem um `.sha256` ao lado para conferir o download. O Studio requer Windows 10 ou 11 x64 com .NET Framework 4.8, que já vem com o sistema.
+
+## Uso rápido
+
+**No Windows:** clique com o botão direito numa pasta e escolha **Compactar com HOLO**. Para abrir, dê dois cliques no `.holo`. No Windows 11, os comandos ficam em **Mostrar mais opções**.
+
+**Na linha de comando:**
+
+```powershell
+holo pack Documentos documentos.holo          # compacta com proteção normal
+holo list documentos.holo --long              # lista sem extrair
+holo search documentos.holo "nota fiscal"     # busca dentro do arquivo
+holo extract documentos.holo relatorio.pdf relatorio.pdf   # extrai um arquivo só
+holo verify documentos.holo                   # confere a integridade
+holo heal documentos.holo reparado.holo       # grava uma cópia reparada
+```
+
+A proteção pode ser escolhida com `--protection normal | high | none`. O [manual da CLI](docs/cli.md) explica todos os comandos, os códigos de saída e o fluxo de recuperação.
+
+<details>
+<summary><b>Compilar a partir do código</b></summary>
+
+Com [Rust](https://rustup.rs) instalado, na raiz do repositório:
 
 ```powershell
 cargo build --locked --release
 cargo run --locked --release -- pack Documentos exemplo.holo
-cargo run --locked --release -- list exemplo.holo
-cargo run --locked --release -- verify exemplo.holo
 ```
 
-Use uma pasta existente como entrada e um caminho novo para a saída. O [manual da CLI](docs/cli.md) cobre todos os comandos, códigos de saída e o fluxo de recuperação.
+O HOLO Studio é compilado no Windows com `./studio/build.ps1`, usando o compilador C# que acompanha o .NET Framework. Os detalhes estão em [Compilar, testar e empacotar](docs/studio.md#compilar-testar-e-empacotar).
 
-## Estado da proteção
+</details>
 
-A recuperação depende dos símbolos válidos disponíveis em cada grupo. A v0.5 foi 14,8% menor que a v0.4 na amostra sintética com oito grupos compartilhados. Na amostra sintética da v0.3, apagar 20% das cápsulas de dados permitiu recuperar 10 de 12 tentativas com perdas sorteadas e 1 de 12 com dano contíguo. O tamanho final nessa amostra foi 190.652 bytes para 92.000 bytes de dados de alta entropia. As especificações incluem cenários, sobrecarga e comandos para reproduzir os resultados. [Matriz v0.5](docs/format-v0.5.md) · [Matriz v0.3](docs/format-v0.3.md)
+## Como funciona
+
+```mermaid
+flowchart LR
+    A["Arquivos e pastas"] --> B["FastCDC: blocos pelo conteúdo"]
+    B --> C["BLAKE3: blocos repetidos viram um só"]
+    C --> D["Roteador: delta, Zstd ou codec aritmético"]
+    D --> E["RaptorQ: símbolos de reparo por grupo"]
+    E --> F[".holo: dados, paridade e metadados em regiões separadas"]
+```
+
+O arquivo é gravado num temporário, sincronizado com o disco e só então renomeado. Uma queda de energia no meio da gravação não deixa um `.holo` pela metade com o nome final. A [arquitetura](docs/architecture.md) e a [especificação do formato 0.7](docs/format-v0.7.md) descrevem cada byte. O [contrato de compatibilidade](docs/release-format.md) garante que toda a série 1.x continua lendo os formatos 0.5, 0.6 e 0.7.
+
+> [!IMPORTANT]
+> A proteção reduz muito o risco de perder dados por dano parcial, mas não substitui backup. Se o arquivo inteiro sumir, o disco morrer ou o dano passar do limite de um grupo, só uma segunda cópia em outro lugar salva os dados.
 
 ## Documentação
 
-| Documento | Conteúdo |
-| --- | --- |
-| [Manual da CLI](docs/cli.md) | Compilar, compactar, extrair, verificar e recuperar. |
-| [HOLO Studio](docs/studio.md) | Janela, temas, atalhos, comandos do Explorador, instalação e testes. |
-| [Arquitetura](docs/architecture.md) | Como o formato funciona, estrutura do código e custo da proteção. |
-| [Compactação estruturada](docs/structured-compression.md) | Opção de pack, codec colunar e comparativos com Zstd. [Esquemas irregulares e modo sólido](docs/schema-drift-and-solid.md) |
-| [Especificação v0.7](docs/format-v0.7.md) | Regiões separadas, proteção escolhível, delta e recuperação. |
-| [Especificação v0.6](docs/format-v0.6.md) | Índice opcional, modelo local e validação de relevância. |
-| [Especificação v0.5](docs/format-v0.5.md) | Grupos compartilhados, leitura seletiva e reparo. |
-| [Especificação v0.4](docs/format-v0.4.md) | Codecs, roteamento e formato .hdict. |
-| [Especificação v0.3](docs/format-v0.3.md) | Layout de recuperação e matriz de danos. |
-| [Viabilidade do modelo próprio](docs/model-evaluation.md) | Treino INT8, comparação de tamanho e velocidade e testes contra RAR. |
-| [Experimentos da Etapa 5](docs/stage-5-experiments.md) | Proteção compartilhada, perfis Zstd, paralelismo e ajuste de viés. |
-| [Corpus e resultados da Etapa 5](docs/stage-5-corpus-results.md) | Corpus congelado, comparação com RAR e 7-Zip e validação cruzada. |
-| [Desempenho contra o RAR](docs/desempenho-contra-rar.md) | Diagnóstico, linha de base pela CLI, extração mais rápida e próximos alvos. |
-| [Qualidade e desempenho](docs/stage-8-quality.md) | Matriz, benchmarks e limites medidos. |
-| [Componentes e licenças](docs/components.md) | Inventário, hashes e proveniência. |
-| [Candidata à versão estável](docs/release-candidate.md) | Pacotes, verificação e critérios de bloqueio. |
-| [Contrato de compatibilidade](docs/release-format.md) | Formato estável da 1.0, migração e arquivos de referência. |
-| [Roadmap até a 1.0.0](docs/roadmap.md) | Marcos, dependências, critérios de aceite e meta de compactação. |
-| [Registro de decisões](docs/decisions.md) | Alternativas, motivos e condições para rever decisões. |
-| [Histórico](CHANGELOG.md) | Evolução do formato, da CLI e do Studio por versão. |
-| [Contribuição](CONTRIBUTING.md) | Fluxo de trabalho, validação e registro de mudanças. |
+**Para usar**
+- [HOLO Studio](docs/studio.md): janela, atalhos, comandos do Explorador, arquivos `.rar` e instalação.
+- [Manual da CLI](docs/cli.md): todos os comandos, opções e códigos de saída.
+- [Histórico de mudanças](CHANGELOG.md): o que mudou em cada versão.
 
-Licença [GPL-3.0-only](LICENSE).
+**Para entender o formato**
+- [Arquitetura](docs/architecture.md) e [registro de decisões](docs/decisions.md).
+- Especificações: [0.7](docs/format-v0.7.md) (atual), [0.6](docs/format-v0.6.md), [0.5](docs/format-v0.5.md), [0.4](docs/format-v0.4.md) e [0.3](docs/format-v0.3.md).
+- [Contrato de compatibilidade](docs/release-format.md) e [componentes e licenças](docs/components.md).
+
+**Medições e pesquisa**
+- [Desempenho contra o RAR](docs/desempenho-contra-rar.md) e [qualidade e desempenho](docs/stage-8-quality.md).
+- [Compactação estruturada](docs/structured-compression.md) e [esquemas irregulares e modo sólido](docs/schema-drift-and-solid.md).
+- [Viabilidade do modelo próprio](docs/model-evaluation.md), [experimentos](docs/stage-5-experiments.md) e [corpus](docs/stage-5-corpus-results.md) da Etapa 5.
+
+**Para o projeto**
+- [Roadmap](docs/roadmap.md) e [candidata à versão estável](docs/release-candidate.md).
+
+## Como ajudar
+
+O HOLO é feito em público, e há espaço para quem programa e para quem não programa.
+
+| Se você gosta de… | Pode ajudar com… |
+| --- | --- |
+| **Testar** | Compacte suas pastas reais e [conte o resultado](https://github.com/PedroVitor-Dev/HOLO-Archiver/issues/new?template=resultado-compactacao.yml): tamanho, tempo e comparação com RAR, 7-Zip ou ZIP. Cada caso real orienta o motor. |
+| **Achar defeitos** | [Relate um problema](https://github.com/PedroVitor-Dev/HOLO-Archiver/issues/new?template=defeito.yml) com os passos para reproduzir. Um `.holo` que não abre é ouro. |
+| **Rust** | Codecs, roteamento, desempenho de pack e unpack, recuperação e portabilidade. |
+| **C# e WPF** | HOLO Studio, acessibilidade, prévia de mais formatos e integração com o Explorador. |
+| **Escrever** | Documentação, tutoriais, tradução para o inglês e revisão de textos. |
+| **Design** | Ícones, telas, temas e a experiência de primeiro uso. |
+
+Leia o [guia de contribuição](CONTRIBUTING.md) para preparar o ambiente e abrir o primeiro pull request. Procure as issues marcadas como [`good first issue`](https://github.com/PedroVitor-Dev/HOLO-Archiver/labels/good%20first%20issue). Antes de participar, leia o [código de conduta](CODE_OF_CONDUCT.md). Para falhas de segurança, siga a [política de segurança](SECURITY.md) e não abra uma issue pública.
+
+Gostou do projeto? Uma ⭐ no repositório ajuda outras pessoas a encontrá-lo.
+
+## Licença
+
+O HOLO Archiver é software livre sob a [GNU General Public License v3.0 only](LICENSE). Você pode usar, estudar, modificar e redistribuir o programa. Versões modificadas que forem distribuídas devem manter a mesma licença e o código aberto. Os componentes de terceiros e as respectivas licenças estão em [componentes e licenças](docs/components.md).

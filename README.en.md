@@ -1,0 +1,53 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/Logo%20branco%20SF.png">
+  <img alt="HOLO Archiver logo" src="assets/logo/Logo%20preto%20SF.png" width="140" height="140">
+</picture>
+
+# HOLO Archiver
+
+**An open archiver that compresses, opens like a folder and repairs itself from damage. Fully offline.**
+
+[![Release](https://img.shields.io/github/v/release/PedroVitor-Dev/HOLO-Archiver?color=2f6feb)](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest)
+[![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-555)
+
+[Português](README.md) · [Download](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest) · [Contributing](CONTRIBUTING.md)
+
+</div>
+
+> The project is developed in Brazilian Portuguese: the documentation, the Studio and the issue templates are in Portuguese. Code, commit messages and pull requests in English are welcome, and issues in English are answered.
+
+## What it does
+
+- **Damage recovery.** Every group of up to 2 MiB carries RaptorQ repair symbols. The default *normal* protection rebuilds about 10% of each group, and *high* about 33%. Metadata is stored twice. `heal` writes a repaired copy, and `salvage` exports every file that is still intact.
+- **Verified integrity.** BLAKE3 hashes cover every chunk and file. HOLO returns the original bytes or reports a problem. It never hands back corrupted data as if it were valid.
+- **Browse without extracting.** The HOLO Studio for Windows shows an archive as a folder, with a tree, columns and previews of text, photos, video and audio. It reads only the chunks it needs.
+- **Search inside archives.** Exact text search, plus offline semantic search with an optional index stored in the archive.
+- **Adaptive compression.** Content-defined chunking (FastCDC), deduplication, deltas between similar chunks, Zstd with dictionaries and an arithmetic coder with a statistical predictor. The best route is chosen for each chunk.
+- **Windows integration.** Compress and extract from the Explorer context menu. HOLO also extracts `.rar` files, and its installer needs no administrator rights.
+
+**About size:** RAR still produces smaller archives in most of our benchmark families today. The goal is to be at least 25% smaller on text, code and logs with protection included. All measurements, including the losses, are public in [Desempenho contra o RAR](docs/desempenho-contra-rar.md).
+
+## Quick start
+
+Download `HOLO-Studio-Setup.exe` (Windows) or the `holo` command-line package for Windows x64, Linux x64 or Apple Silicon from the [latest release](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest).
+
+```sh
+holo pack Documents documents.holo        # compress with normal protection
+holo list documents.holo --long           # list without extracting
+holo search documents.holo "invoice"      # search inside the archive
+holo verify documents.holo                # check integrity
+holo heal documents.holo repaired.holo    # write a repaired copy
+```
+
+To build from source, install [Rust](https://rustup.rs) and run `cargo build --locked --release`.
+
+## Contributing
+
+Testing with your own folders and reporting size and speed is as valuable as code. Rust (engine), C#/WPF (Studio), documentation, translation and design are all welcome. Start with the [contribution guide](CONTRIBUTING.md) and the [`good first issue`](https://github.com/PedroVitor-Dev/HOLO-Archiver/labels/good%20first%20issue) label, and follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in the [security policy](SECURITY.md).
+
+## License
+
+[GNU General Public License v3.0 only](LICENSE).
