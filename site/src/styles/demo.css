@@ -116,7 +116,6 @@
 
 .stage {
   position: relative;
-  container-type: size;
   aspect-ratio: 1 / 1;
   min-height: 300px;
   margin-block: 8px;
@@ -180,11 +179,21 @@
   position: absolute;
   left: 50%;
   top: 46%;
-  width: min(64cqmin, 460px);
+  /* 64% do menor lado do palco, como a esfera em WebGL. No celular o palco é quadrado. */
+  width: 64%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   pointer-events: none;
   transition: opacity 700ms var(--ease);
+}
+
+@media (min-width: 1024px) {
+  /* No desktop o palco é mais largo que alto: a altura manda. */
+  .orb {
+    width: auto;
+    height: min(64%, 460px);
+    max-width: 64%;
+  }
 }
 
 .orb-core {
