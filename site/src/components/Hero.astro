@@ -68,6 +68,7 @@ const particles = Array.from({ length: 46 }, () => {
       <div class="orb" aria-hidden="true" data-orb>
         <div class="orb-core">
           <div class="orb-shell"></div>
+          <div class="orb-lip"><span></span></div>
           <div class="orb-particles">
             {particles.map((p) => <span style={`--x:${p.x};--y:${p.y};--s:${p.s}px;--o:${p.o}`} />)}
           </div>

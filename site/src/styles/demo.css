@@ -220,6 +220,28 @@
   mask-image: radial-gradient(circle at 27% 9%, transparent calc(var(--ap) * 24%), #000 calc(var(--ap) * 24% + 1.5%));
 }
 
+/* Borda da abertura: o mesmo círculo da máscara, recortado pelo contorno da esfera. */
+.orb-lip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  opacity: var(--ap);
+}
+
+.orb-lip span {
+  position: absolute;
+  left: 27%;
+  top: 9%;
+  width: calc(var(--ap) * 56%);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5px rgb(255 255 255 / 0.75),
+    0 0 14px 2px rgb(255 255 255 / 0.18);
+}
+
 .orb-particles span {
   position: absolute;
   left: calc(50% + var(--x) * 50% * (1 - var(--conv) * 0.35));
