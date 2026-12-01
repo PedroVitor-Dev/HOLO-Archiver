@@ -1,4 +1,5 @@
 pub mod archive;
+pub mod mount;
 pub mod profile;
 
 use std::collections::HashSet;

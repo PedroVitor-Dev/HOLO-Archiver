@@ -27,6 +27,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo verify ARQUIVO.holo` | Verifica cabeçalho, grupos e arquivos. Imprime as contagens de símbolos e o estado final. |
 | `holo heal ARQUIVO.holo SAÍDA.holo` | Reconstrói um contêiner em outro caminho e verifica todos os arquivos antes de publicar a cópia. |
 | `holo salvage ARQUIVO.holo PASTA` | Exporta os arquivos completos com hash verificado e imprime as entradas omitidas. Sempre recebe uma pasta de saída. |
+| `holo mount ARQUIVO.holo [UNIDADE:]` | Somente Windows, com o WinFsp instalado. Monta o arquivo como unidade somente leitura, na letra pedida ou em uma livre, começando por `H:`. Imprime `mounted` e a unidade, separados por tabulação, quando ela fica pronta, e desmonta ao receber uma linha ou o fim da entrada padrão, ou com Ctrl+C. [Montar como unidade](#montar-como-unidade) |
 
 Todos os comandos de gravação exigem um destino novo e um diretório pai existente. Arquivos de origem e contêineres passados para reparo são preservados. O `pack` informa bytes originais, bytes únicos após deduplicação, bytes armazenados antes da proteção e tamanho final do contêiner. Use este último para comparar com outros arquivadores. A segunda linha informa os codecs escolhidos e os atalhos do roteador. Se houver um pacote externo, inclua seu tamanho quando o destinatário precisar recebê-lo.
 
@@ -97,6 +98,21 @@ holo salvage arquivo-danificado.holo Arquivos.resgatados
 ```
 
 O resgate pode devolver código 0 mesmo com arquivos omitidos. Confira a contagem final e as linhas que começam com `missing`. Para automações, trate a saída textual como experimental.
+
+## Montar como unidade
+
+No Windows, com o [WinFsp](https://winfsp.dev/rel/) instalado, o `holo mount` mostra um `.holo` como uma unidade, sem extrair nada:
+
+```powershell
+holo mount Fotos.holo
+```
+
+A unidade aparece em `H:`, ou na próxima letra livre, com o nome do arquivo como rótulo. Vídeos, documentos e bancos SQLite abrem direto dela. O HOLO lê só os blocos pedidos e confere cada um pelo hash antes de entregar os bytes. Para desmontar, pressione Enter ou Ctrl+C no terminal. A unidade também some quando o processo termina.
+
+- **Somente leitura.** O Windows recusa criar, alterar, renomear ou apagar itens com "acesso negado", e o `.holo` nunca é modificado.
+- **Danos.** Um bloco danificado é reconstruído pela proteção durante a leitura. Se o dano passar do limite, a leitura desse trecho falha com erro de E/S, e os outros arquivos continuam acessíveis. A unidade nunca entrega bytes diferentes dos originais.
+- **Nomes.** Maiúsculas e minúsculas são indiferentes ao abrir um arquivo, como no Windows. Se o arquivo tiver dois nomes que só diferem nisso, os dois aparecem na listagem.
+- **Requisitos.** O WinFsp é gratuito, de código aberto, e é instalado uma vez com permissão de administrador. O HOLO não depende dele para compilar nem para os outros comandos. Em Linux e macOS, o `mount` ainda não está disponível.
 
 ## Compactação estruturada
 

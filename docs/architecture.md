@@ -37,6 +37,8 @@ Os hashes verificam a integridade entre regiões do formato. O conteúdo do arqu
 | [Leitura e extração](../src/archive/mod.rs) | Leitura seletiva, verificação dos conteúdos e publicação da saída. |
 | [Gravação das saídas](../src/archive/output.rs) | Threads que criam, gravam e sincronizam os arquivos restaurados, com fila limitada. |
 | [Tempos por fase](../src/profile.rs) | Medição opcional das fases do motor com `HOLO_PROFILE`. |
+| [Acesso aleatório](../src/archive/random.rs) | Leitura de qualquer posição de um arquivo, com busca binária pelo bloco e caches entre chamadas, para a unidade montada. |
+| [Montagem](../src/mount/mod.rs) | Árvore de pastas da unidade e a ligação somente leitura com a camada FUSE do WinFsp, carregada só quando `holo mount` roda. |
 | [Proteção](../src/archive/protection.rs) | Posicionamento, entrelaçamento legado e busca por cápsulas válidas. |
 | [Proteção compartilhada](../src/archive/shared.rs) | Mapeamento de grupos e leitura direta na v0.5. |
 | [Diagnóstico e recuperação](../src/archive/recovery.rs) | Verificação, reparo e resgate de entradas. |
