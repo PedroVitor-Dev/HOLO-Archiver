@@ -40,6 +40,29 @@ export async function logoTile(size: number, options: { radius?: number; scale?:
 }
 
 type Font = ReturnType<typeof opentype.parse>;
+
+interface Command {
+  type: string;
+  x?: number;
+  y?: number;
+  x1?: number;
+  y1?: number;
+  x2?: number;
+  y2?: number;
+}
+
+/** O toPathData do opentype.js 2.0 escreve NaN em algumas coordenadas válidas; esta versão não. */
+function pathData(commands: Command[]): string {
+  const n = (value = 0) => String(Math.round(value * 100) / 100);
+  return commands
+    .map((c) => {
+      if (c.type === 'M' || c.type === 'L') return `${c.type}${n(c.x)} ${n(c.y)}`;
+      if (c.type === 'Q') return `Q${n(c.x1)} ${n(c.y1)} ${n(c.x)} ${n(c.y)}`;
+      if (c.type === 'C') return `C${n(c.x1)} ${n(c.y1)} ${n(c.x2)} ${n(c.y2)} ${n(c.x)} ${n(c.y)}`;
+      return c.type === 'Z' ? 'Z' : '';
+    })
+    .join('');
+}
 const fonts = new Map<number, Promise<Font>>();
 
 function archivo(weight: 500 | 700 | 800): Promise<Font> {
@@ -54,7 +77,10 @@ function archivo(weight: 500 | 700 | 800): Promise<Font> {
   return font;
 }
 
-/** Texto em Archivo convertido em contorno SVG, letra a letra, com kerning. */
+/**
+ * Texto em Archivo convertido em contornos SVG, letra a letra, com kerning.
+ * Cada letra vira um <path> próprio: o rasterizador corta atributos d muito longos.
+ */
 export async function textPath(
   text: string,
   x: number,
@@ -67,15 +93,19 @@ export async function textPath(
   const scale = size / font.unitsPerEm;
   let cursor = x;
   let previous: ReturnType<Font['charToGlyph']> | null = null;
-  let data = '';
+  const paths: string[] = [];
   for (const char of text) {
     const glyph = font.charToGlyph(char);
-    if (previous) cursor += font.getKerningValue(previous, glyph) * scale;
-    data += glyph.getPath(cursor, y, size).toPathData(2);
-    cursor += (glyph.advanceWidth ?? 0) * scale + tracking * size;
+    // Alguns pares não têm kerning e devolvem NaN, o que quebraria o resto do contorno.
+    const kerning = previous ? Number(font.getKerningValue(previous, glyph)) : 0;
+    if (Number.isFinite(kerning)) cursor += kerning * scale;
+    const data = pathData(glyph.getPath(cursor, y, size).commands as Command[]);
+    if (data) paths.push(`<path d="${data}"/>`);
+    const advance = Number(glyph.advanceWidth);
+    cursor += (Number.isFinite(advance) ? advance : font.unitsPerEm * 0.5) * scale + tracking * size;
     previous = glyph;
   }
-  return data;
+  return paths.join('');
 }
 
 function random(seed: number): () => number {
@@ -138,9 +168,8 @@ export async function shareImage(): Promise<Buffer> {
       <rect x="${cx - r * 0.72}" y="${cy - r * 0.86}" width="${r * 0.62}" height="${r * 0.34}" rx="${r * 0.12}" fill="url(#softbox)" transform="rotate(-24 ${cx - r * 0.4} ${cy - r * 0.7})" filter="url(#blur)"/>
     </g>
     <circle cx="${cx}" cy="${cy}" r="${r - 0.75}" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="1.5"/>
-    <path d="${title1}${title2}${title3}" fill="#fff"/>
-    <path d="${sub1}${sub2}" fill="#9a9a9a"/>
-    <path d="${word}" fill="#fff"/>
+    <g fill="#fff">${title1}${title2}${title3}${word}</g>
+    <g fill="#9a9a9a">${sub1}${sub2}</g>
   </svg>`;
   const logo = await sharp(await trimmedLogo()).resize({ height: 58 }).toBuffer();
   return sharp(Buffer.from(svg))
