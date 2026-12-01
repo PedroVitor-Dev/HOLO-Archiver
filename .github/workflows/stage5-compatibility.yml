@@ -106,10 +106,11 @@ jobs:
               & $binary verify $fixture.FullName
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
-            $restored = Join-Path $env:RUNNER_TEMP "restored-$producer"
+            # The indexed fixture holds one file, so unpack writes it to the output path itself.
+            $restored = Join-Path $env:RUNNER_TEMP "restored-$producer.txt"
             & $binary unpack $archive $restored
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            $bytes = [IO.File]::ReadAllText((Join-Path $restored 'backup.txt'))
+            $bytes = [IO.File]::ReadAllText($restored)
             if ($bytes -cne 'Cópias de segurança com restauração.') {
               throw "Release CLI did not restore the reference text from $producer."
             }
