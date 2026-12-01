@@ -91,6 +91,10 @@ jobs:
             & (Join-Path (Split-Path -Parent $exe) 'setup.ps1') -Uninstall
           }
           if ((Get-Content -LiteralPath $marker -Raw) -cne 'preserve this') { throw 'Uninstall lost user data.' }
+          # Remove the test file so the folder does not block the next installation.
+          Remove-Item -LiteralPath $marker
+          $root = Split-Path -Parent $exe
+          if (!(Get-ChildItem -LiteralPath $root -Force)) { Remove-Item -LiteralPath $root }
           if ((Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath $class) -or (Test-Path -LiteralPath $uninstall)) {
             throw 'Uninstall left the application, its registration or the file association.'
           }
@@ -110,8 +114,7 @@ jobs:
           if ((Get-Content Cargo.toml -Raw) -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw 'Cargo version missing.' }
           $version = $Matches[1]
           $root = Join-Path $env:LOCALAPPDATA 'Programs\HOLO Studio'
-          # The script test above keeps a user file in the folder on purpose.
-          if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
+          if (Test-Path -LiteralPath $root) { throw 'A previous step left the installation folder behind.' }
           $log = Join-Path $env:TEMP 'HOLO-Studio-Setup.log'
           $process = Start-Process -FilePath $setup -ArgumentList '--quiet' -PassThru
           if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'Installer timed out.' }
