@@ -31,6 +31,7 @@ Um `.holo` não é só uma caixa fechada. Você navega pelo conteúdo, pesquisa 
 | 🛡️ **Recuperação de danos** | Cada grupo de até 2 MiB leva símbolos de reparo RaptorQ. A proteção normal reconstrói cerca de 10% de cada grupo; a alta, cerca de 33%. O índice fica gravado em duas cópias. **Reparar** grava uma cópia sã, e **Resgatar** exporta tudo o que ainda estiver íntegro. |
 | ✅ **Integridade verificada** | Cada bloco e cada arquivo têm hash BLAKE3. O HOLO devolve os bytes exatos do original ou avisa que algo está errado. Nunca entrega um arquivo corrompido como se estivesse certo. |
 | 📂 **Abre como uma pasta** | O HOLO Studio mostra o `.holo` com árvore, colunas e prévia de texto, fotos, vídeo e áudio. Ele lê só os blocos de que precisa, sem extrair o arquivo inteiro. |
+| 💽 **Monta como unidade** | No Windows, um `.holo` vira uma unidade somente leitura, como `H:`. Vídeos, documentos e bancos SQLite abrem direto dela, sem extrair nada. Requer o [WinFsp](https://winfsp.dev/rel/), gratuito. |
 | 🔎 **Busca dentro do arquivo** | Busca por texto exato e busca semântica offline, por conceitos, com um índice opcional gravado no próprio `.holo`. |
 | 🧩 **Compactação adaptativa** | FastCDC e deduplicação, delta entre blocos parecidos, Zstd com dicionários e um codec aritmético com preditor estatístico. O motor escolhe o melhor caminho para cada bloco. |
 | 🪟 **Integrado ao Windows** | **Compactar com HOLO**, **Extrair aqui** e **Extrair para nova pasta** no menu do Explorador. Extrai também arquivos `.rar` recebidos de outras pessoas. O instalador não pede administrador. |
@@ -64,6 +65,7 @@ holo search documentos.holo "nota fiscal"     # busca dentro do arquivo
 holo extract documentos.holo relatorio.pdf relatorio.pdf   # extrai um arquivo só
 holo verify documentos.holo                   # confere a integridade
 holo heal documentos.holo reparado.holo       # grava uma cópia reparada
+holo mount documentos.holo                    # Windows: monta como unidade H:
 ```
 
 A proteção pode ser escolhida com `--protection normal | high | none`. O [manual da CLI](docs/cli.md) explica todos os comandos, os códigos de saída e o fluxo de recuperação.

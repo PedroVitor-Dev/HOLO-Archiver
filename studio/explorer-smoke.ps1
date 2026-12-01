@@ -110,6 +110,15 @@ if ($LASTEXITCODE -ne 0) {
     if (Test-Path -LiteralPath (Join-Path $rarWork 'cortado')) { throw 'A truncated .rar left output behind.' }
 }
 
+# Mounting needs WinFsp; --quiet mounts, checks the drive and unmounts at once.
+$winfsp = Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\WinFsp' -Name InstallDir -ErrorAction SilentlyContinue
+if ($winfsp) {
+    Invoke-ExplorerAction '--explorer-mount' $folderArchive ' --quiet'
+} else {
+    Write-Warning 'WinFsp is not installed; skipping the mount check.'
+    Invoke-ExplorerAction '--explorer-mount' $folderArchive ' --quiet' 1
+}
+
 [IO.File]::WriteAllText((Join-Path $Work 'falso.holo'), 'not an archive')
 Invoke-ExplorerAction '--explorer-extract-here' (Join-Path $Work 'falso.holo') ' --quiet' 1
 if (Test-Path -LiteralPath (Join-Path $Work 'falso')) { throw 'A failed extraction left output behind.' }

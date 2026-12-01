@@ -19,6 +19,7 @@ namespace HoloStudio
         internal const string Pack = "--explorer-pack";
         internal const string ExtractHere = "--explorer-extract-here";
         internal const string ExtractTo = "--explorer-extract-to";
+        internal const string Mount = "--explorer-mount";
         private const string LegacyExtract = "--explorer-extract";
 
         private readonly Application application;
@@ -37,7 +38,8 @@ namespace HoloStudio
 
         internal static bool Handles(string argument)
         {
-            return argument == Pack || argument == ExtractHere || argument == ExtractTo || argument == LegacyExtract;
+            return argument == Pack || argument == ExtractHere || argument == ExtractTo || argument == Mount
+                || argument == LegacyExtract;
         }
 
         internal static int Run(Application application, Engine engine, string[] args, List<string> items)
@@ -113,6 +115,7 @@ namespace HoloStudio
                     throw new IOException("A versão do motor HOLO é incompatível com o Studio. Reinstale o HOLO Studio.");
                 if (mode == Pack && items != null && items.Count > 1) await CompressMany(items);
                 else if (mode == Pack) await Compress(full);
+                else if (mode == Mount) await MountDrive(full);
                 else if (mode == ExtractTo) await ExtractToFolder(full);
                 else await ExtractHereAsync(full);
             } catch (OperationCanceledException) {
@@ -123,7 +126,7 @@ namespace HoloStudio
             }
             working = false;
             if (failure != null && !quiet) {
-                bool archive = mode != Pack && File.Exists(path) && !Rar.Is(path);
+                bool archive = mode != Pack && mode != Mount && File.Exists(path) && !Rar.Is(path);
                 string text = failure is System.ComponentModel.Win32Exception
                     ? "Não foi possível iniciar o motor HOLO (holo.exe). " + failure.Message : Studio.Clean(failure.Message);
                 int choice = await Ask("Não foi possível concluir", text, "Fechar", archive ? "Abrir no HOLO Studio" : null, true);
@@ -216,6 +219,58 @@ namespace HoloStudio
                 args.AddRange(sources);
                 return args.ToArray();
             }, false);
+        }
+
+        /// <summary>
+        /// Keeps the archive mounted while a small window shows the drive. Closing the window or choosing
+        /// Desmontar unmounts it. With --quiet the drive is checked and unmounted at once, for automation.
+        /// </summary>
+        private async Task MountDrive(string full)
+        {
+            if (!File.Exists(full))
+                throw new IOException("O arquivo não existe mais: " + full);
+            if (!string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Selecione um arquivo .holo para montar.");
+            string name = Path.GetFileName(full);
+            window.Title = "Montar com HOLO";
+            heading.Text = "Montando “" + name + "”";
+            detail.Text = "Como unidade somente leitura";
+            if (!MountSession.WinFspInstalled) {
+                if (quiet)
+                    throw new IOException("O WinFsp não está instalado.");
+                int choice = await Ask("Instale o WinFsp para montar arquivos",
+                    "O HOLO usa o WinFsp, gratuito e de código aberto, para mostrar um .holo como uma unidade do Windows. "
+                    + "A instalação é feita uma vez e pede permissão de administrador.",
+                    "Baixar o WinFsp", "Cancelar");
+                if (choice == 0)
+                    Shell.OpenDocument(MountSession.WinFspPage);
+                throw new OperationCanceledException();
+            }
+            string holo = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "holo.exe");
+            using (MountSession session = await MountSession.Start(holo, full)) {
+                if (quiet) {
+                    if (!Directory.Exists(session.Root))
+                        throw new IOException("A unidade " + session.Drive + " não respondeu.");
+                    return;
+                }
+                session.Ended += () => window.Dispatcher.BeginInvoke(new Action(() => {
+                    if (answer != null)
+                        answer.TrySetResult(-2);
+                }));
+                Shell.OpenFolder(session.Root);
+                detail.Text = "Somente leitura. Ao terminar, desmonte para liberar a letra " + session.Drive + ".";
+                while (true) {
+                    int choice = await Ask("“" + name + "” está montado como " + session.Drive,
+                        "Abra, assista e copie os arquivos direto da unidade, sem extrair. O .holo não é alterado.",
+                        "Abrir " + session.Drive, "Desmontar");
+                    answer = null;
+                    if (choice == -2)
+                        throw new IOException("A unidade " + session.Drive + " foi desmontada porque o motor HOLO parou.");
+                    if (choice != 0)
+                        break;
+                    Shell.OpenFolder(session.Root);
+                }
+            }
         }
 
         private async Task ExtractToFolder(string full)

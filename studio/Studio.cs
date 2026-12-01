@@ -51,6 +51,7 @@ namespace HoloStudio
         private string hitsQuery;
         private string sortKey = "Name";
         private bool sortAscending = true;
+        private MountSession mounted;
         private bool busy, writes, closeRequested, protocolChecked, syncingTree, pendingPreview;
         private Health health;
         private string report, reportTitle;
@@ -257,6 +258,7 @@ namespace HoloStudio
                     SetStatus("Aguardando a operação terminar para fechar a janela.", Tone.Busy);
                     return;
                 }
+                Unmount(false);
                 SaveWindowState();
             };
         }
@@ -288,6 +290,9 @@ namespace HoloStudio
             } else if (control && key == Key.R) {
                 args.Handled = true;
                 await Heal();
+            } else if (control && key == Key.M) {
+                args.Handled = true;
+                await ToggleMount();
             } else if (control && key == Key.W) {
                 args.Handled = true;
                 CloseArchive();
@@ -320,6 +325,8 @@ namespace HoloStudio
                 string output = await engine.Read(Paths.Reader("list", full, "--long"));
                 ArchiveIndex index = ArchiveIndex.Parse(full, output);
                 index.Root.Icon = Theme.Logo;
+                if (mounted != null && !string.Equals(mounted.Archive, index.File, StringComparison.OrdinalIgnoreCase))
+                    Unmount(false);
                 Archive = index;
                 health = null;
                 report = null;
@@ -357,6 +364,7 @@ namespace HoloStudio
         {
             if (busy || Archive == null)
                 return;
+            Unmount(false);
             Archive = null;
             hits = null;
             health = null;
@@ -1039,6 +1047,7 @@ namespace HoloStudio
             Enable("Heal", idle && open);
             Enable("Salvage", idle && open);
             Enable("View", idle && open && single != null);
+            Enable("Mount", idle && (open || mounted != null));
             Enable("Index", idle && open);
             Enable("Dictionaries", idle);
             Enable("Open", idle);

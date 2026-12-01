@@ -26,6 +26,7 @@ namespace HoloStudio
             Tool("Heal", "ToolHeal", Heal);
             Tool("Salvage", "ToolSalvage", Salvage);
             Tool("View", "ToolView", View);
+            Tool("Mount", "ToolMount", ToggleMount);
             Tool("Index", "ToolIndex", Index);
             Tool("Dictionaries", "ToolDictionaries", Dictionaries);
             Find<Button>("WelcomeOpen").Click += async (sender, args) => await PickArchive();
@@ -58,6 +59,7 @@ namespace HoloStudio
             Command("Heal", "MenuHeal", "G.Bandage", null, Heal);
             Command("Salvage", "MenuSalvage", "G.Buoy", "G.BuoyBands", Salvage);
             Command("View", "MenuView", "G.Eye", "G.Pupil", View);
+            Command("Mount", "MenuMount", "G.Drive", "G.DriveLed", ToggleMount);
             Command("Search", "MenuSearch", "G.Search", "G.SearchHandle", () => {
                 query.Focus();
                 query.SelectAll();
@@ -145,6 +147,78 @@ namespace HoloStudio
         }
 
         // ---------------------------------------------------------------- commands
+
+        /// <summary>Mounts the open archive as a read-only drive, or unmounts the drive in use.</summary>
+        internal async Task ToggleMount()
+        {
+            if (mounted != null) {
+                Unmount(true);
+                return;
+            }
+            if (busy || Archive == null)
+                return;
+            if (!MountSession.WinFspInstalled) {
+                if (Unattended) {
+                    SetStatus("O WinFsp não está instalado.", Tone.Warning);
+                    return;
+                }
+                int choice = Prompt.Show(Window, PromptKind.Info, "Instale o WinFsp para montar arquivos",
+                    "O HOLO usa o WinFsp, gratuito e de código aberto, para mostrar um .holo como uma unidade do Windows. "
+                    + "A instalação é feita uma vez e pede permissão de administrador.", null,
+                    "Baixar o WinFsp", "Agora não");
+                if (choice == 0)
+                    Shell.OpenDocument(MountSession.WinFspPage);
+                return;
+            }
+            string archive = Archive.File, name = Path.GetFileName(archive);
+            MountSession session = null;
+            if (!await Operate("Montando " + name + " como unidade…", async () => {
+                session = await MountSession.Start(engine.Executable, archive);
+            }))
+                return;
+            mounted = session;
+            session.Ended += () => Window.Dispatcher.BeginInvoke(new Action(() => {
+                if (mounted != session)
+                    return;
+                mounted = null;
+                UpdateMount();
+                SetStatus("A unidade " + session.Drive + " foi desmontada.", Tone.Warning);
+            }));
+            UpdateMount();
+            SetStatus(name + " está montado como " + session.Drive + ", somente leitura. Clique em Desmontar ao terminar.",
+                Tone.Success);
+            if (!Unattended)
+                Shell.OpenFolder(session.Root);
+        }
+
+        internal void Unmount(bool report)
+        {
+            MountSession session = mounted;
+            if (session == null)
+                return;
+            mounted = null;
+            session.Dispose();
+            UpdateMount();
+            if (report)
+                SetStatus("Unidade " + session.Drive + " desmontada.", Tone.Neutral);
+        }
+
+        internal string MountedDrive { get { return mounted == null ? null : mounted.Drive; } }
+
+        private void UpdateMount()
+        {
+            Button button;
+            if (tools.TryGetValue("Mount", out button)) {
+                button.Content = mounted == null ? "Montar" : "Desmontar";
+                AutomationProperties.SetName(button, (string)button.Content);
+                button.ToolTip = mounted == null ? "Abrir o .holo como uma unidade do Windows, somente leitura (Ctrl+M)"
+                    : "Desmontar a unidade " + mounted.Drive + " (Ctrl+M)";
+            }
+            MenuItem item;
+            if (menu.TryGetValue("Mount", out item))
+                item.Header = mounted == null ? "_Montar como unidade" : "Des_montar " + mounted.Drive;
+            SetActionState();
+        }
 
         private async Task PickArchive()
         {

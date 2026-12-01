@@ -138,6 +138,16 @@ namespace HoloStudio
                 || File.ReadAllText(Path.Combine(whole, "Equipe", "notas.txt")) != text)
                 throw Failure(studio, "manter os dois");
 
+            if (MountSession.WinFspInstalled) {
+                await studio.ToggleMount();
+                string drive = studio.MountedDrive;
+                if (drive == null || File.ReadAllText(Path.Combine(drive + "\\", "Equipe", "notas.txt")) != text)
+                    throw Failure(studio, "montar como unidade");
+                studio.Unmount(true);
+                if (studio.MountedDrive != null || Directory.Exists(drive + "\\"))
+                    throw Failure(studio, "desmontar");
+            }
+
             string indexed = Path.Combine(root, "indexado.holo");
             if (!await studio.MakeCopy("index", indexed) || !await studio.OpenArchive(indexed))
                 throw Failure(studio, "indexar");

@@ -17,6 +17,9 @@ namespace HoloStudio
     internal sealed class Engine : IDisposable
     {
         private readonly string file;
+
+        /// <summary>Path of holo.exe, for commands that keep their own process such as mount.</summary>
+        internal string Executable { get { return file; } }
         private Process running;
         private bool cancelled;
 

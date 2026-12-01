@@ -43,6 +43,8 @@
   <Geometry x:Key="G.FolderLine">M3.5 10 H20.5</Geometry>
   <Geometry x:Key="G.Archive">M4.5 8.5 H19.5 V18.5 C19.5 19.3 18.8 20 18 20 H6 C5.2 20 4.5 19.3 4.5 18.5 Z M3.5 4.5 H20.5 V8.5 H3.5 Z</Geometry>
   <Geometry x:Key="G.ArchiveSlot">M10 12.5 H14</Geometry>
+      <Geometry x:Key="G.Drive">M3.5 13.5 H20.5 V18 C20.5 18.8 19.8 19.5 19 19.5 H5 C4.2 19.5 3.5 18.8 3.5 18 Z M3.5 13.5 L6.1 6.2 C6.3 5.5 6.9 5 7.6 5 H16.4 C17.1 5 17.7 5.5 17.9 6.2 L20.5 13.5</Geometry>
+      <Geometry x:Key="G.DriveLed">M15.5 16.5 H17.5</Geometry>
   <Geometry x:Key="G.Moon">M19.5 14.6 C18.5 15.1 17.4 15.3 16.2 15.3 C12 15.3 8.7 12 8.7 7.8 C8.7 6.6 8.9 5.5 9.4 4.5 C6.2 5.7 4 8.8 4 12.3 C4 16.9 7.7 20.5 12.2 20.5 C15.7 20.5 18.6 18.1 19.5 14.6 Z</Geometry>
   <EllipseGeometry x:Key="G.SunCore" Center="12,12" RadiusX="4" RadiusY="4"/>
   <Geometry x:Key="G.SunRays">M12 2.5 V4.5 M12 19.5 V21.5 M2.5 12 H4.5 M19.5 12 H21.5 M5.3 5.3 L6.7 6.7 M17.3 17.3 L18.7 18.7 M5.3 18.7 L6.7 17.3 M17.3 6.7 L18.7 5.3</Geometry>

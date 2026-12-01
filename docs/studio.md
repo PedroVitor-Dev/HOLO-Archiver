@@ -6,7 +6,7 @@ O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e 
 
 ## A janela
 
-- **Barra de ferramentas.** Compactar, Extrair para, Verificar, Reparar, Resgatar e Ver ficam à esquerda. Indexar e Dicionários ficam depois do divisor. O botão de lua ou sol alterna entre os temas claro e escuro.
+- **Barra de ferramentas.** Compactar, Extrair para, Verificar, Reparar, Resgatar, Ver e Montar ficam à esquerda. Indexar e Dicionários ficam depois do divisor. O botão de lua ou sol alterna entre os temas claro e escuro.
 - **Barra de caminho.** Mostra o arquivo aberto e a pasta atual. Clique em um nível para voltar a ele. A seta sobe um nível. A caixa à direita busca texto exato ou, com **Semântica** ligada, conceitos no índice do arquivo.
 - **Lista.** Tem as colunas Nome, Tamanho, Comprimido, Tipo e Modificado. Clique em um título para ordenar. Pastas mostram o total do que contêm. **Comprimido** conta os bytes guardados antes da proteção. Um bloco repetido conta só na primeira entrada que o usa, então uma cópia aparece com 0 bytes. O formato atual não guarda datas de modificação, por isso a coluna **Modificado** mostra "—".
 - **Árvore de pastas e painel de detalhes.** Ligue e desligue os dois em **Exibir**. O painel mostra tamanho, taxa, BLAKE3 e até 16 KB de prévia do arquivo selecionado. Sem seleção, mostra o resumo do `.holo` e o resultado da última verificação.
@@ -26,6 +26,7 @@ O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e 
 | Ctrl+T | Verificar |
 | Ctrl+R | Reparar em uma cópia |
 | Ctrl+F | Buscar no conteúdo |
+| Ctrl+M | Montar como unidade ou desmontar |
 | Enter ou clique duplo | Abrir a pasta ou ver a prévia do arquivo |
 | Backspace ou Alt+Seta para cima | Subir um nível |
 | F5 | Atualizar |
@@ -38,6 +39,16 @@ O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e 
 - **Extrair para.** O diálogo sugere uma pasta com o nome do arquivo, ao lado do `.holo`, e extrai tudo ou só a seleção. Se a pasta já existir, os itens entram nela. Um nome já usado nunca é substituído: o Studio oferece manter os dois, com um nome numerado, ou cancelar. Cada arquivo é conferido pelo BLAKE3 antes de ser gravado. Se a operação falhar ou for cancelada, nada parcial fica no destino.
 - **Ver.** Mostra a prévia do arquivo selecionado no painel de detalhes: texto, fotos ou vídeo e áudio, que tocam no painel. Outros binários mostram um aviso. Um resultado de busca abre a prévia na posição encontrada. Na busca exata, o trecho aparece destacado.
 - **Menu de contexto da lista.** Abre a pasta, extrai a seleção e copia caminhos ou o BLAKE3.
+
+## Montar como unidade
+
+**Montar** mostra o `.holo` aberto como uma unidade do Windows, como `H:`, e abre essa unidade no Explorador. Os arquivos ficam disponíveis sem extrair nada. Um vídeo toca, um documento abre e um banco SQLite responde consultas direto do `.holo`, e o HOLO lê só os blocos que cada programa pede. O botão vira **Desmontar** enquanto a unidade existe. Fechar o arquivo, abrir outro ou fechar o Studio também desmonta.
+
+- **Somente leitura.** Criar, alterar, renomear ou apagar itens na unidade é recusado com "acesso negado". O `.holo` nunca é alterado.
+- **Danos.** A proteção corrige blocos danificados durante a leitura. Se o dano passar do limite, só a leitura do trecho afetado falha, com erro de E/S. A unidade nunca entrega bytes diferentes dos originais.
+- **WinFsp.** A montagem usa o [WinFsp](https://winfsp.dev/rel/), gratuito e de código aberto. Ele é instalado uma vez e pede permissão de administrador. Sem ele, o Studio explica como instalar e o resto do HOLO funciona normalmente.
+
+No Explorador, o comando **Montar como unidade** faz o mesmo sem abrir o Studio. Uma janela pequena mostra a letra, abre a unidade de novo e desmonta. Fechar a janela também desmonta.
 
 ## Verificar, reparar e resgatar
 
@@ -68,6 +79,7 @@ O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de
 | **Compactar com HOLO** | Arquivos e pastas, um ou vários | Um item vira `relatorio.holo` ao lado dele, sem a extensão original no nome. Vários itens selecionados viram um único arquivo com o nome da pasta, como `Fotos.holo` dentro de `Fotos`. Se o nome já existir, cria `relatorio (2).holo`. |
 | **Extrair aqui** | Arquivos `.holo` | Um `.holo` feito de uma pasta volta como uma pasta com o nome do arquivo. Um `.holo` de um único arquivo coloca esse arquivo ao lado dele. |
 | **Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
+| **Montar como unidade** | Arquivos `.holo` | Mostra o arquivo como uma unidade somente leitura, como `H:`, enquanto a janela do HOLO estiver aberta. Requer o WinFsp. [Montar como unidade](#montar-como-unidade) |
 | **Extrair aqui com HOLO** | Arquivos `.rar` | Um `.rar` com um único item coloca esse item ao lado dele. Com vários itens, cria uma pasta com o nome do arquivo. |
 | **Extrair com HOLO para nova pasta** | Arquivos `.rar` | Sempre cria uma pasta nova com o nome do arquivo. |
 
@@ -99,4 +111,4 @@ O `build.ps1` também gera o `HOLO-Studio-Setup.exe`, com o Studio, o motor, a l
 
 O Studio usa WPF, compilado pelo .NET Framework 4.8 que acompanha o Windows. O `build.ps1` compila o motor Rust, lê a versão do `Cargo.toml` e gera o ícone a partir da logo branca. O Studio exige a versão `3` do protocolo exibida por `holo studio-protocol`, usa `holo list --long` para preencher a lista e `holo pack-items` para compactar uma seleção. O motor roda como subprocesso assíncrono, e a integração transporta código de saída, stdout e stderr.
 
-O teste integrado (`HoloStudio.exe --smoke-workflow PASTA`) exercita criação, navegação, busca exata e semântica, prévia, extração completa e seletiva com conflitos, índice, diagnóstico, reparo, resgate, troca de tema e cancelamento com limpeza. O `studio\explorer-smoke.ps1` executa os comandos do Explorador como o registro os chama. O workflow Windows instala o pacote, confere os comandos, a associação e a versão registrada, roda os dois testes, desinstala e publica o ZIP e as capturas como artefatos. Para refazer as capturas desta página, execute `.\studio\screenshots.ps1`.
+O teste integrado (`HoloStudio.exe --smoke-workflow PASTA`) exercita criação, navegação, busca exata e semântica, prévia, extração completa e seletiva com conflitos, índice, diagnóstico, reparo, resgate, troca de tema e cancelamento com limpeza. O `studio\explorer-smoke.ps1` executa os comandos do Explorador como o registro os chama. Com o WinFsp instalado, os dois testes também montam e desmontam um arquivo, e o `studio\mount-smoke.ps1 -Holo target\release\holo.exe -Work PASTA` confere a unidade a fundo: bytes idênticos aos originais, leituras aleatórias em paralelo, SQLite, nomes em outra caixa, escrita recusada, dano reparado na leitura, dano além da proteção como erro e a unidade removida quando o processo termina. O workflow Windows instala o WinFsp e roda esse teste, instala o pacote, confere os comandos, a associação e a versão registrada, roda os dois testes, desinstala e publica o ZIP e as capturas como artefatos. Para refazer as capturas desta página, execute `.\studio\screenshots.ps1`.

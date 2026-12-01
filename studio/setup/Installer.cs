@@ -24,6 +24,7 @@ namespace HoloStudio
             new[] { @"Software\Classes\Directory\shell\PedroVitor.HoloPack", "Compactar com HOLO", "--explorer-pack" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere", "Extrair aqui", "--explorer-extract-here" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo", "Extrair para nova pasta", "--explorer-extract-to" },
+            new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount", "Montar como unidade", "--explorer-mount" },
             new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
             new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" }
         };

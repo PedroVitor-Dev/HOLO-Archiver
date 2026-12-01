@@ -4,6 +4,7 @@ A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêine
 
 ## Não lançado
 
+- Montar como unidade: um `.holo` aparece como unidade somente leitura do Windows, como `H:`, pelo botão **Montar** do Studio, pelo comando **Montar como unidade** do Explorador ou por `holo mount`. Vídeos, documentos e bancos SQLite abrem direto do arquivo, sem extrair. Cada bloco é conferido pelo hash antes de ser entregue, e um dano além da proteção vira erro de leitura, nunca bytes errados. Requer o WinFsp, instalado uma vez. [Montar como unidade](docs/studio.md#montar-como-unidade)
 - Extração de `.rar`: **Extrair aqui com HOLO** e **Extrair com HOLO para nova pasta** no Explorador, e abrir ou arrastar um `.rar` no Studio. Usa o `tar.exe` do Windows. Arquivos com senha e divididos em volumes ainda não são suportados. O HOLO continua compactando só em `.holo`. [Arquivos .rar](docs/studio.md#arquivos-rar)
 
 ## 1.1.2
