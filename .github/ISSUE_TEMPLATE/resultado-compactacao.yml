@@ -1,0 +1,52 @@
+name: Compartilhar um resultado de compactação
+description: Tamanho e tempo do HOLO com os seus dados, comparados com outro arquivador.
+title: "Resultado: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cada medição real ajuda a ajustar o motor. Descreva o **tipo** de conteúdo, nunca o conteúdo em si nem nomes de arquivos pessoais.
+        O protocolo completo usado nas medições do projeto está em [Desempenho contra o RAR](https://github.com/PedroVitor-Dev/HOLO-Archiver/blob/main/docs/desempenho-contra-rar.md).
+  - type: input
+    id: content
+    attributes:
+      label: Tipo de conteúdo
+      placeholder: Projeto em TypeScript com node_modules, 1.200 fotos JPEG, logs JSON de servidor...
+    validations:
+      required: true
+  - type: input
+    id: original
+    attributes:
+      label: Tamanho original e quantidade de arquivos
+      placeholder: 412 MB em 8.300 arquivos
+    validations:
+      required: true
+  - type: textarea
+    id: holo
+    attributes:
+      label: Resultado do HOLO
+      description: Versão, comando ou opções usadas, tamanho final e tempo de compactação. A extração também ajuda, se você medir.
+      placeholder: |
+        holo 1.1.2, holo pack pasta saida.holo (proteção normal)
+        Tamanho final: 121 MB. Compactação: 38 s. Extração: 9 s.
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Comparação com outro arquivador
+      description: Programa, versão, preset e tamanho final. Informe se o registro de recuperação estava ligado.
+      placeholder: |
+        WinRAR 7.23, -m5 -rr10%: 109 MB, 52 s
+        7-Zip 24.09, ultra: 104 MB, 71 s
+  - type: input
+    id: system
+    attributes:
+      label: Máquina
+      placeholder: Ryzen 5 5600, 16 GB, SSD NVMe, Windows 11
+  - type: checkboxes
+    id: verified
+    attributes:
+      label: Conferência
+      options:
+        - label: Extraí o .holo e os arquivos ficaram idênticos aos originais (ou `holo verify` passou).

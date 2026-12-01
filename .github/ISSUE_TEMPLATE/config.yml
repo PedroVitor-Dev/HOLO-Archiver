@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Dúvidas e conversas
+    url: https://github.com/PedroVitor-Dev/HOLO-Archiver/discussions
+    about: Perguntas de uso, ideias ainda vagas e projetos feitos com o HOLO.
+  - name: Relatar uma falha de segurança
+    url: https://github.com/PedroVitor-Dev/HOLO-Archiver/security/advisories/new
+    about: Relato privado. Não abra uma issue pública para vulnerabilidades.
+  - name: Documentação
+    url: https://github.com/PedroVitor-Dev/HOLO-Archiver/tree/main/docs
+    about: Manuais do Studio e da CLI, especificações do formato e medições.

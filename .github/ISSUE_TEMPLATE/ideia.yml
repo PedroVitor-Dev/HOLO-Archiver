@@ -1,0 +1,39 @@
+name: Sugerir uma melhoria
+description: Um recurso novo ou uma forma melhor de fazer algo.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Boas ideias começam pelo problema. Antes de abrir, veja o [roadmap](https://github.com/PedroVitor-Dev/HOLO-Archiver/blob/main/docs/roadmap.md) e as [issues abertas](https://github.com/PedroVitor-Dev/HOLO-Archiver/issues).
+        Para conversar sobre uma ideia ainda vaga, as [Discussões](https://github.com/PedroVitor-Dev/HOLO-Archiver/discussions) são o melhor lugar.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual é o problema
+      description: O que você tenta fazer hoje e onde o HOLO atrapalha ou não ajuda?
+      placeholder: Recebo vários .rar divididos em partes e preciso de outro programa para abri-los.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: O que você propõe
+      description: Como imagina a solução, do ponto de vista de quem usa?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas
+      description: Outras soluções que você considerou, ou como outros programas resolvem isso.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Você gostaria de implementar?
+      options:
+        - Não, só estou sugerindo
+        - Sim, com orientação
+        - Sim, já sei como fazer
+    validations:
+      required: true

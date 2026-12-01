@@ -1,0 +1,76 @@
+name: Relatar um defeito
+description: Algo não funciona como a documentação descreve.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar! Procure antes se já existe uma [issue parecida](https://github.com/PedroVitor-Dev/HOLO-Archiver/issues?q=is%3Aissue).
+        **Falhas de segurança não devem ser relatadas aqui.** Siga a [política de segurança](https://github.com/PedroVitor-Dev/HOLO-Archiver/security/policy).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Onde aconteceu
+      options:
+        - HOLO Studio (janela)
+        - Menu do Explorador de Arquivos
+        - Instalador
+        - Linha de comando (holo)
+        - Formato ou recuperação de arquivos danificados
+        - Documentação
+        - Outro
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu
+      description: Descreva o problema e, se houver, a mensagem de erro exata.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: O que você esperava
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. Compactei uma pasta com 300 arquivos de texto pelo menu do Explorador.
+        2. Abri o .holo no Studio.
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versão do HOLO
+      description: A saída de `holo --version`, ou a versão do HOLO Studio em Configurações > Aplicativos do Windows.
+      placeholder: holo 1.1.2
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Sistema
+      placeholder: Windows 11 24H2 x64, Ubuntu 24.04, macOS 15...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Saída do comando ou registro de erros
+      description: |
+        A saída de `holo verify`, se o problema for com um arquivo. O Studio grava erros inesperados em `%LOCALAPPDATA%\HOLO Studio\studio-errors.log`.
+        Apague caminhos e nomes que revelem dados pessoais.
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacidade
+      options:
+        - label: Confirmo que não anexei arquivos nem informações pessoais.
+          required: true
