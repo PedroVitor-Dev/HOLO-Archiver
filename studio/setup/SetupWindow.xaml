@@ -37,7 +37,7 @@
         </CheckBox>
         <DockPanel Margin="0,0,0,8">
           <Button Name="ShowLicense" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Ler a licença"/>
-          <TextBlock Text="O HOLO Studio é software livre, distribuído sob a licença GPL-3.0." Style="{StaticResource Muted}"
+          <TextBlock Text="O HOLO Studio é software livre, distribuído sob a licença AGPL-3.0." Style="{StaticResource Muted}"
                      TextWrapping="Wrap" VerticalAlignment="Center"/>
         </DockPanel>
         <TextBox Name="License" Visibility="Collapsed" IsReadOnly="True" Height="190" TextWrapping="Wrap"

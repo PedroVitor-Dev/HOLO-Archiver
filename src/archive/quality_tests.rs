@@ -55,7 +55,7 @@ fn stage8_manifest_paths_dictionary_and_codec_mutations() -> io::Result<()> {
         &raw,
         &package,
         Domain::parse("text")?,
-        "GPL-3.0-only",
+        "AGPL-3.0-only",
         "test fixture",
     )?;
     for bytes in mutations(&fs::read(package)?, 64) {

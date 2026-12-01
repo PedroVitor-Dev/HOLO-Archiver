@@ -10,10 +10,10 @@
 **An open archiver that compresses, opens like a folder and repairs itself from damage. Fully offline.**
 
 [![Release](https://img.shields.io/github/v/release/PedroVitor-Dev/HOLO-Archiver?color=2f6feb)](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest)
-[![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
+[![License AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-555)
 
-[Português](README.md) · [Download](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest) · [Contributing](CONTRIBUTING.md)
+[Português](README.md) · [Website](https://pedrovitor-dev.github.io/HOLO-Archiver/) · [Download](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -32,7 +32,7 @@
 
 ## Quick start
 
-Download `HOLO-Studio-Setup.exe` (Windows) or the `holo` command-line package for Windows x64, Linux x64 or Apple Silicon from the [latest release](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest).
+Download `HOLO-Studio-Setup.exe` (Windows) or the `holo` command-line package for Windows x64, Linux x64 or Apple Silicon from the [website](https://pedrovitor-dev.github.io/HOLO-Archiver/#download) or the [latest release](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest).
 
 ```sh
 holo pack Documents documents.holo        # compress with normal protection
@@ -50,4 +50,4 @@ Testing with your own folders and reporting size and speed is as valuable as cod
 
 ## License
 
-[GNU General Public License v3.0 only](LICENSE).
+[GNU Affero General Public License v3.0 only](LICENSE). Modified versions that are distributed or offered to others over a network must keep the same license and publish their source. Versions up to 1.1.2 were released under GPL-3.0-only.

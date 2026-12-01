@@ -73,6 +73,7 @@ O código C# deve compilar em C# 5: sem interpolação `$""`, sem `?.` e sem `aw
 | `studio/` | HOLO Studio, instalador gráfico (`studio/setup/`) e scripts de build e teste. |
 | `benchmarks/` | Corpus congelados, fixtures de compatibilidade e resultados. |
 | `release/` | Scripts que empacotam e verificam a CLI de cada plataforma. |
+| `site/` | Site de apresentação e download, publicado no GitHub Pages. [Site](site/README.md) |
 | `docs/` | Manuais, especificações, decisões e medições. |
 
 ## Fluxo de um pull request
@@ -107,6 +108,17 @@ O workflow [HOLO Studio Windows](.github/workflows/studio-windows.yml) também i
 
 **Mudanças em recuperação:** rode também a matriz de danos da [especificação v0.3](docs/format-v0.3.md) e confira o resultado com `holo verify`, `holo heal` e `holo salvage`.
 
+**Mudanças no site**, dentro de `site/` e com Node.js 22.18 ou mais novo:
+
+```powershell
+npm ci
+npm run build
+npm run preview -- --port 4322
+npm run qa -- http://localhost:4322/
+```
+
+O `npm run qa` usa o Edge ou o Chrome instalado para percorrer a demonstração, o roadmap, o menu do celular e o download em 1440, 768 e 360 px. [Validação do site](site/README.md#validação)
+
 ## Padrões do projeto
 
 - **Commits em inglês, no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/)**: `feat:`, `fix:`, `docs:`, `perf:`, `test:`, `ci:` e `chore:`. Exemplo: `fix: keep both files when extract-here finds a name`.
@@ -114,7 +126,7 @@ O workflow [HOLO Studio Windows](.github/workflows/studio-windows.yml) também i
 - **Textos diretos e verificáveis.** Não prometa no produto nem na documentação vantagens que as medições não confirmam.
 - **Nunca substitua dados do usuário.** Saídas novas passam por uma pasta temporária e só são publicadas quando completas e verificadas.
 - **Sem rede.** O HOLO não faz conexões. Uma funcionalidade online exige discussão e uma decisão registrada antes.
-- **Dependências novas** precisam de licença compatível com a GPL-3.0 e de registro em [componentes e licenças](docs/components.md).
+- **Dependências novas** precisam de licença compatível com a AGPL-3.0 e de registro em [componentes e licenças](docs/components.md).
 
 ## Mudanças no formato
 
@@ -149,4 +161,4 @@ A linha de base e as metas estão em [Desempenho contra o RAR](docs/desempenho-c
 
 ## Licença das contribuições
 
-O HOLO Archiver é distribuído sob a [GPL-3.0-only](LICENSE). Ao enviar uma contribuição, você concorda que ela seja distribuída sob a mesma licença e declara que tem o direito de enviá-la. Não copie código de projetos com licença incompatível. Um exemplo é o código-fonte do UnRAR, cuja licença proíbe recriar o algoritmo de compactação do RAR.
+O HOLO Archiver é distribuído sob a [AGPL-3.0-only](LICENSE). Ao enviar uma contribuição, você concorda que ela seja distribuída sob a mesma licença e declara que tem o direito de enviá-la. Não copie código de projetos com licença incompatível. Um exemplo é o código-fonte do UnRAR, cuja licença proíbe recriar o algoritmo de compactação do RAR.

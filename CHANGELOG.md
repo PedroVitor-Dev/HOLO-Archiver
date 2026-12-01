@@ -4,6 +4,8 @@ A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêine
 
 ## Não lançado
 
+- Licença: o HOLO passa da GPL-3.0-only para a [AGPL-3.0-only](LICENSE), que o instalador e a janela Sobre do Studio também mostram. A 1.1.2 e as versões anteriores continuam sob a GPL-3.0-only.
+- Site de apresentação e download, com uma demonstração interativa e os arquivos das releases, publicado no [GitHub Pages](https://pedrovitor-dev.github.io/HOLO-Archiver/). [Site](site/README.md)
 - Extração de `.rar`: **Extrair aqui com HOLO** e **Extrair com HOLO para nova pasta** no Explorador, e abrir ou arrastar um `.rar` no Studio. Usa o `tar.exe` do Windows. Arquivos com senha e divididos em volumes ainda não são suportados. O HOLO continua compactando só em `.holo`. [Arquivos .rar](docs/studio.md#arquivos-rar)
 
 ## 1.1.2

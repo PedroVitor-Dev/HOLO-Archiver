@@ -10,13 +10,13 @@
 **Um arquivador aberto que compacta, abre como pasta e se recupera de danos. Funciona 100% offline.**
 
 [![Versão](https://img.shields.io/github/v/release/PedroVitor-Dev/HOLO-Archiver?label=vers%C3%A3o&color=2f6feb)](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest)
-[![Licença GPL-3.0](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
+[![Licença AGPL-3.0](https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-blue)](LICENSE)
 [![Qualidade e compatibilidade](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/workflows/stage5-compatibility.yml/badge.svg)](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/workflows/stage5-compatibility.yml)
 [![HOLO Studio Windows](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/workflows/studio-windows.yml/badge.svg)](https://github.com/PedroVitor-Dev/HOLO-Archiver/actions/workflows/studio-windows.yml)
 ![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20macOS-555)
 ![Feito em Rust](https://img.shields.io/badge/motor-Rust-b7410e)
 
-[Baixar](#baixar) · [Recursos](#por-que-o-holo) · [Como funciona](#como-funciona) · [Documentação](#documentação) · [Como ajudar](#como-ajudar) · [English](README.en.md)
+[Site](https://pedrovitor-dev.github.io/HOLO-Archiver/) · [Baixar](#baixar) · [Recursos](#por-que-o-holo) · [Como funciona](#como-funciona) · [Documentação](#documentação) · [Como ajudar](#como-ajudar) · [English](README.en.md)
 
 <img src="docs/images/studio-claro.png" alt="HOLO Studio no tema claro, com a lista de arquivos e a prévia de um documento" width="860">
 
@@ -34,14 +34,14 @@ Um `.holo` não é só uma caixa fechada. Você navega pelo conteúdo, pesquisa 
 | 🔎 **Busca dentro do arquivo** | Busca por texto exato e busca semântica offline, por conceitos, com um índice opcional gravado no próprio `.holo`. |
 | 🧩 **Compactação adaptativa** | FastCDC e deduplicação, delta entre blocos parecidos, Zstd com dicionários e um codec aritmético com preditor estatístico. O motor escolhe o melhor caminho para cada bloco. |
 | 🪟 **Integrado ao Windows** | **Compactar com HOLO**, **Extrair aqui** e **Extrair para nova pasta** no menu do Explorador. Extrai também arquivos `.rar` recebidos de outras pessoas. O instalador não pede administrador. |
-| 🔒 **Seu, offline e aberto** | Nada sai do seu computador. Código aberto sob GPL-3.0, formato especificado e testes reproduzíveis. |
+| 🔒 **Seu, offline e aberto** | Nada sai do seu computador. Código aberto sob AGPL-3.0, formato especificado e testes reproduzíveis. |
 
 > [!NOTE]
 > **Transparência sobre o tamanho.** Hoje o RAR ainda gera arquivos menores na maioria das famílias que medimos. A meta é ficar pelo menos 25% abaixo dele em texto, código e logs, sem desligar a proteção. Os números, o protocolo e os casos em que perdemos ficam públicos em [Desempenho contra o RAR](docs/desempenho-contra-rar.md). Quer ajudar a virar esse jogo? Veja [Como ajudar](#como-ajudar).
 
 ## Baixar
 
-Na [página da versão mais recente](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest):
+No [site do HOLO](https://pedrovitor-dev.github.io/HOLO-Archiver/#download), que destaca o arquivo do seu sistema, ou na [página da versão mais recente](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest):
 
 | Você quer | Baixe |
 | --- | --- |
@@ -117,6 +117,7 @@ O arquivo é gravado num temporário, sincronizado com o disco e só então reno
 
 **Para o projeto**
 - [Roadmap](docs/roadmap.md) e [candidata à versão estável](docs/release-candidate.md).
+- [Site](site/README.md): como rodar, publicar no GitHub Pages e validar a página.
 
 ## Como ajudar
 
@@ -129,7 +130,7 @@ O HOLO é feito em público, e há espaço para quem programa e para quem não p
 | **Rust** | Codecs, roteamento, desempenho de pack e unpack, recuperação e portabilidade. |
 | **C# e WPF** | HOLO Studio, acessibilidade, prévia de mais formatos e integração com o Explorador. |
 | **Escrever** | Documentação, tutoriais, tradução para o inglês e revisão de textos. |
-| **Design** | Ícones, telas, temas e a experiência de primeiro uso. |
+| **Design** | Ícones, telas, temas, o [site](site/README.md) e a experiência de primeiro uso. |
 
 Leia o [guia de contribuição](CONTRIBUTING.md) para preparar o ambiente e abrir o primeiro pull request. Procure as issues marcadas como [`good first issue`](https://github.com/PedroVitor-Dev/HOLO-Archiver/labels/good%20first%20issue). Antes de participar, leia o [código de conduta](CODE_OF_CONDUCT.md). Para falhas de segurança, siga a [política de segurança](SECURITY.md) e não abra uma issue pública.
 
@@ -137,4 +138,4 @@ Gostou do projeto? Uma ⭐ no repositório ajuda outras pessoas a encontrá-lo.
 
 ## Licença
 
-O HOLO Archiver é software livre sob a [GNU General Public License v3.0 only](LICENSE). Você pode usar, estudar, modificar e redistribuir o programa. Versões modificadas que forem distribuídas devem manter a mesma licença e o código aberto. Os componentes de terceiros e as respectivas licenças estão em [componentes e licenças](docs/components.md).
+O HOLO Archiver é software livre sob a [GNU Affero General Public License v3.0 only](LICENSE). Você pode usar, estudar, modificar e redistribuir o programa. Versões modificadas que forem distribuídas, ou oferecidas a outras pessoas por uma rede, devem manter a mesma licença e o código aberto. As versões até a 1.1.2 foram publicadas sob a GPL-3.0-only. Os componentes de terceiros e as respectivas licenças estão em [componentes e licenças](docs/components.md).

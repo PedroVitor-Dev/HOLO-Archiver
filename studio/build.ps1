@@ -20,7 +20,7 @@ try {
         '[assembly: System.Reflection.AssemblyTitle("HOLO Studio")]',
         '[assembly: System.Reflection.AssemblyProduct("HOLO Studio")]',
         '[assembly: System.Reflection.AssemblyDescription("HOLO Studio")]',
-        '[assembly: System.Reflection.AssemblyCopyright("GPL-3.0-only")]',
+        '[assembly: System.Reflection.AssemblyCopyright("AGPL-3.0-only")]',
         "[assembly: System.Reflection.AssemblyVersion(""$version.0"")]",
         "[assembly: System.Reflection.AssemblyFileVersion(""$version.0"")]",
         "[assembly: System.Reflection.AssemblyInformationalVersion(""$version"")]"))
