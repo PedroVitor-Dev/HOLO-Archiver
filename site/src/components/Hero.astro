@@ -2,7 +2,7 @@
 import FileIcon from './FileIcon.astro';
 import { archiveSize, demo, demoFiles, formatMB, ratio } from '../data/demo.ts';
 import type { DemoFileId } from '../data/demo.ts';
-import { release } from '../data/download.ts';
+import { license } from '../data/site.ts';
 import { itemPose } from '../scripts/demo/shape.ts';
 import '../styles/demo.css';
 
@@ -45,7 +45,7 @@ const particles = Array.from({ length: 46 }, () => {
       <a class="btn" href="#demo" data-demo-start>Testar a demo</a>
     </div>
     <p class="hero-meta">
-      HOLO Studio <span class="mono">{release.version}</span> para Windows 10 e 11. Funciona sem internet.
+      Código aberto sob a {license.short}. Funciona sem internet.
     </p>
   </div>
 

@@ -3,13 +3,16 @@
   "private": true,
   "type": "module",
   "description": "Site de apresentação e download do HOLO Archiver",
+  "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
     "dev": "astro dev",
+    "releases": "node scripts/sync-releases.ts",
     "check": "astro check",
-    "build": "astro check && astro build",
+    "build": "node scripts/sync-releases.ts && astro check && astro build",
+    "build:offline": "astro check && astro build",
     "preview": "astro preview",
     "demo-assets": "node scripts/make-demo-assets.ts",
     "qa": "node scripts/qa.ts"

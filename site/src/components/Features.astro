@@ -4,6 +4,7 @@ import { Picture } from 'astro:assets';
 import studioSearch from '../../../docs/images/studio-escuro.png';
 import studioRepair from '../../../docs/images/studio-verificacao.png';
 import { rarComparison } from '../data/benchmarks.ts';
+import { links } from '../data/site.ts';
 
 const callouts = [
   {
@@ -32,16 +33,16 @@ const extras = [
     text: 'Compactar com HOLO, Extrair aqui e Extrair para nova pasta, sem abrir o Studio.',
   },
   {
-    title: 'Do seu jeito',
-    text: 'Temas claro, escuro e de alto contraste, escala de 125% e 150% e atalho de teclado para cada comando.',
+    title: 'Na linha de comando',
+    text: 'pack, list, extract, verify, heal, salvage, index e search, no Windows, no Linux e no macOS.',
   },
   {
     title: 'Sem administrador',
     text: 'O instalador do Studio instala por usuário e desinstala pela lista de aplicativos do Windows.',
   },
   {
-    title: 'Sem internet',
-    text: 'Nada sai do seu computador. Compactar, abrir, buscar e reparar funcionam offline.',
+    title: 'Aberto e offline',
+    text: 'Nada sai do seu computador. O código é aberto, sob a AGPL-3.0, e o formato é documentado byte a byte.',
   },
 ];
 ---
@@ -155,10 +156,35 @@ const extras = [
     </ul>
 
     <div class="benchmark">
-      <h3 class="block-title">{rarComparison.title}</h3>
       <div class="benchmark-copy">
-        <p>{rarComparison.text}</p>
-        <p class="fine">{rarComparison.note}</p>
+        <h3 class="block-title">{rarComparison.title}</h3>
+        <p>{rarComparison.summary}</p>
+        <p class="fine">{rarComparison.context}</p>
+        <p class="fine">
+          <a href={links.performance}>Protocolo e números completos no GitHub</a>
+        </p>
+      </div>
+      <div class="benchmark-table">
+        <table>
+          <caption class="visually-hidden">Tamanho final do HOLO 0.7 e do RAR sólido com 10% de recuperação</caption>
+          <thead>
+            <tr>
+              {rarComparison.columns.map((column) => <th scope="col">{column}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {
+              rarComparison.rows.map((row) => (
+                <tr>
+                  <th scope="row">{row.family}</th>
+                  <td class="mono">{row.holo}</td>
+                  <td class="mono">{row.rar}</td>
+                  <td class="mono">{row.ratio}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -316,6 +342,20 @@ const extras = [
 
   td {
     color: var(--bone);
+  }
+
+  .benchmark-table {
+    overflow-x: auto;
+  }
+
+  .benchmark-table td.mono {
+    font-size: 0.8125rem;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .benchmark-table thead th:not(:first-child) {
+    text-align: right;
   }
 
   .extras {

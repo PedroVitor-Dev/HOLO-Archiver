@@ -1,47 +1,81 @@
-// Versão oferecida no site. Para publicar uma versão nova:
-//   1. Copie o HOLO-Studio-Setup.exe novo para site/public/downloads/, no lugar do anterior.
-//   2. Atualize version, date e notes abaixo.
-//   3. Rode npm run build. O build confere se o arquivo existe e calcula o tamanho e o SHA-256.
-// Sem o arquivo em public/downloads, a seção mostra "Download ainda indisponível".
+// Regras para reconhecer os arquivos publicados nas releases do GitHub.
+// O script scripts/sync-releases.ts aplica estas regras no build. Os ZIPs automáticos
+// de código-fonte não aparecem nos assets e nunca são exibidos.
 
 export type Platform = 'windows' | 'linux' | 'macos';
+export type AssetKind = 'installer' | 'portable' | 'cli';
 
-export const release = {
-  version: '1.1.2',
-  /** Data da versão, no formato AAAA-MM-DD. */
-  date: '2026-11-30',
-  /** Marque true para uma versão de teste: o site avisa ao lado do botão. */
-  test: false,
-  notes: [
-    'Compactar com HOLO com vários itens selecionados no Explorador cria um único arquivo com o nome da pasta.',
-    'Os comandos de extração do Explorador aceitam vários arquivos .holo de uma vez.',
-  ],
-};
-
-export interface DownloadFile {
-  /** Nome do arquivo dentro de public/downloads. */
-  file: string;
+export interface AssetRule {
+  id: string;
+  /** Comparada com o nome do arquivo publicado. */
+  match: RegExp;
   platform: Platform;
   arch: string;
+  kind: AssetKind;
   title: string;
   description: string;
-  /** Requisitos publicados na documentação do projeto. */
-  requirements?: string;
+  /** Menor número = opção principal do sistema. */
+  priority: number;
+  /** Aviso publicado na documentação do projeto. */
   notice?: string;
 }
 
-export const files: DownloadFile[] = [
+export const assetRules: AssetRule[] = [
   {
-    file: 'HOLO-Studio-Setup.exe',
+    id: 'studio-setup',
+    match: /^HOLO-Studio-Setup\.exe$/i,
     platform: 'windows',
     arch: 'x64',
+    kind: 'installer',
     title: 'HOLO Studio',
-    description: 'Instalador com assistente. Instala por usuário, sem pedir administrador, e desinstala pela lista de aplicativos do Windows.',
-    requirements: 'Windows 10 ou 11 x64. O Studio usa o .NET Framework 4.8, que já vem com o sistema.',
+    description: 'Instalador com assistente. Instala por usuário, sem pedir administrador.',
+    priority: 0,
     notice:
       'O instalador ainda não tem assinatura digital, então o SmartScreen pode mostrar “O Windows protegeu o computador”. Confira o SHA-256 e escolha Mais informações e depois Executar assim mesmo.',
   },
+  {
+    id: 'studio-zip',
+    match: /^HOLO-Studio-Windows-x64-offline\.zip$/i,
+    platform: 'windows',
+    arch: 'x64',
+    kind: 'portable',
+    title: 'HOLO Studio em ZIP',
+    description: 'Instalação sem assistente, pelo script setup.ps1.',
+    priority: 1,
+  },
+  {
+    id: 'cli-windows',
+    match: /^holo-windows-.+\.zip$/i,
+    platform: 'windows',
+    arch: 'x64',
+    kind: 'cli',
+    title: 'Linha de comando',
+    description: 'O executável holo, para usar no terminal.',
+    priority: 2,
+  },
+  {
+    id: 'cli-linux',
+    match: /^holo-linux-.+\.tar\.gz$/i,
+    platform: 'linux',
+    arch: 'x64',
+    kind: 'cli',
+    title: 'Linha de comando',
+    description: 'O executável holo, para usar no terminal.',
+    priority: 0,
+  },
+  {
+    id: 'cli-macos-arm',
+    match: /^holo-macos-arm-.+\.tar\.gz$/i,
+    platform: 'macos',
+    arch: 'Apple Silicon',
+    kind: 'cli',
+    title: 'Linha de comando',
+    description: 'O executável holo, para usar no terminal.',
+    priority: 0,
+  },
 ];
+
+export const checksumSuffix = '.sha256';
 
 export const platformLabels: Record<Platform, string> = {
   windows: 'Windows',
@@ -49,9 +83,14 @@ export const platformLabels: Record<Platform, string> = {
   macos: 'macOS',
 };
 
+// Requisitos publicados no README e em docs/studio.md. Só aparecem quando há download.
+export const requirements: Partial<Record<Platform, string>> = {
+  windows: 'Windows 10 ou 11 x64. O Studio usa o .NET Framework 4.8, que já vem com o sistema.',
+};
+
 export const platformHints: Record<Platform | 'mobile', string> = {
-  windows: 'Este é o instalador para o seu sistema.',
-  macos: 'O HOLO Studio é feito para Windows 10 e 11. Ainda não há versão para macOS neste site.',
-  linux: 'O HOLO Studio é feito para Windows 10 e 11. Ainda não há versão para Linux neste site.',
-  mobile: 'O HOLO Studio roda no Windows. Abra esta página no computador para baixar.',
+  windows: 'O botão principal é o instalador do HOLO Studio, feito para o seu sistema.',
+  macos: 'O HOLO Studio existe só para Windows. No macOS, use a linha de comando.',
+  linux: 'O HOLO Studio existe só para Windows. No Linux, use a linha de comando.',
+  mobile: 'O HOLO roda no computador. Abra esta página no Windows, no Linux ou no macOS para baixar.',
 };

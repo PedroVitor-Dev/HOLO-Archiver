@@ -1,5 +1,4 @@
 benchmarks/stage5/v1/snapshots/** -text -whitespace
 benchmarks/stage9/v1/*.holo binary
 studio/fixtures/*.rar binary
-site/public/downloads/** binary
 site/public/demo/** binary

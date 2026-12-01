@@ -1,6 +1,6 @@
 ---
 import Logo from './Logo.astro';
-import { nav } from '../data/site.ts';
+import { links, nav } from '../data/site.ts';
 ---
 
 <header class="site-header">
@@ -22,6 +22,9 @@ import { nav } from '../data/site.ts';
             </li>
           ))
         }
+        <li class="nav-github">
+          <a href={links.github}>GitHub</a>
+        </li>
       </ul>
     </nav>
   </div>
@@ -120,6 +123,17 @@ import { nav } from '../data/site.ts';
     color: var(--white);
   }
 
+  .nav-github {
+    margin-left: 12px;
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+  }
+
+  .nav-github a {
+    color: var(--smoke);
+    font-size: var(--text-sm);
+  }
+
   @media (max-width: 859px) {
     .nav-toggle {
       display: inline-flex;
@@ -205,6 +219,16 @@ import { nav } from '../data/site.ts';
       color: var(--white);
       font-size: 1.375rem;
       font-weight: 600;
+    }
+
+    .nav-github {
+      margin: 0;
+      padding: 0;
+      border-left: 0;
+    }
+
+    .nav-github a {
+      font-size: 1rem;
     }
   }
 </style>

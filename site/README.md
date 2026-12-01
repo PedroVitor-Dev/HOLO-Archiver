@@ -1,6 +1,6 @@
 # Site do HOLO Archiver
 
-Página de apresentação e download do HOLO Archiver, feita com [Astro](https://astro.build) e TypeScript. O JavaScript só carrega nas áreas interativas: a esfera da primeira dobra, as abas do roadmap e a dica de sistema no download. O Three.js baixa sob demanda, quando a esfera chega perto da tela.
+Página de apresentação e download do HOLO Archiver, feita com [Astro](https://astro.build) e TypeScript e publicada no GitHub Pages em <https://pedrovitor-dev.github.io/HOLO-Archiver/>. O JavaScript só carrega nas áreas interativas: a esfera da primeira dobra, as abas do roadmap e a dica de sistema no download. O Three.js baixa sob demanda, quando a esfera chega perto da tela.
 
 ## Rodar
 
@@ -9,30 +9,40 @@ Requer Node.js 22.18 ou mais novo. Os comandos rodam dentro de `site/`.
 ```powershell
 npm install
 npm run dev        # http://localhost:4321
-npm run build      # confere os tipos e gera dist/
+npm run build      # atualiza as releases, confere os tipos e gera dist/
 npm run preview    # serve o dist/ gerado
 npm run qa         # valida o site num navegador real (veja abaixo)
 ```
 
-`SITE_URL` (como `https://holo.exemplo.com`) gera URLs absolutas para os metadados de compartilhamento. `SITE_BASE` muda o caminho base quando o site não fica na raiz do domínio, como `/holo/`.
+`SITE_URL` (como `https://pedrovitor-dev.github.io`) gera URLs absolutas para os metadados de compartilhamento. `SITE_BASE` muda o caminho base quando o site não fica na raiz do domínio, como `/HOLO-Archiver/` no GitHub Pages. Sem rede, `npm run build:offline` pula a consulta às releases.
 
-## Publicar uma versão nova do instalador
+## Publicação no GitHub Pages
 
-1. Copie o `HOLO-Studio-Setup.exe` novo para `site/public/downloads/`, no lugar do anterior.
-2. Em `src/data/download.ts`, atualize `version`, `date` e `notes`. Marque `test: true` para uma versão de teste.
-3. Rode `npm run build`.
+O workflow [Site](../.github/workflows/site.yml) compila e publica o site quando algo muda em `site/`, na logo ou nas capturas do `main`, quando uma release é publicada, depois de cada execução bem-sucedida do workflow de release e quando é disparado à mão. Ele define `SITE_URL` e `SITE_BASE` a partir da configuração do Pages.
 
-O build confere se o arquivo existe e calcula o tamanho e o SHA-256 mostrados na página. Também publica `downloads/HOLO-Studio-Setup.exe.sha256` no formato do `sha256sum`. Sem o arquivo, a seção mostra "Download ainda indisponível" e o botão leva à demonstração. O instalador da 1.1.2 que está aqui foi compilado da tag `v1.1.2` com `studio/build.ps1`.
+Na primeira vez, ative o Pages em **Settings > Pages > Build and deployment > Source: GitHub Actions**.
+
+## Download
+
+Os links saem das releases públicas de `PedroVitor-Dev/HOLO-Archiver`. No build, `scripts/sync-releases.ts`:
+
+- reconhece os arquivos pelas regras de `src/data/download.ts` e ignora os ZIPs automáticos de código-fonte;
+- só aceita um arquivo depois de baixar o primeiro byte dele sem autenticação, como faria um visitante;
+- lê o SHA-256 do `.sha256` publicado ao lado de cada arquivo;
+- marca como versão de teste uma pré-release ou uma tag com `-rc`, `-beta` e afins;
+- grava o resultado em `src/data/releases.json`, que fica no Git como reserva. Se a consulta falhar, o build usa a última lista conferida.
+
+Sem release pública, a seção mostra "Download ainda indisponível" e um link para acompanhar o projeto. Se a consulta falhar sem nenhuma lista anterior, mostra "Consultar releases no GitHub". Para testar outros cenários, `node scripts/sync-releases.ts --fixture lista.json` usa uma lista salva da API; a página avisa que são dados de teste.
 
 ## Onde mudar cada coisa
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `src/data/site.ts` | Título, descrição e navegação. |
+| `src/data/site.ts` | Título, descrição, navegação, licença e links do repositório. |
 | `src/data/demo.ts` | Arquivos fictícios da demonstração, tamanhos ilustrativos e textos da prévia. |
 | `src/data/roadmap.ts` | Os sete recursos: status, frase de benefício, frase de funcionamento, situação real e dados de cada cena. |
-| `src/data/download.ts` | Versão publicada, notas, requisitos e avisos do instalador. |
-| `src/data/benchmarks.ts` | O texto sobre o RAR. O site não publica números de bancada que o visitante não possa conferir. |
+| `src/data/download.ts` | Regras que reconhecem cada arquivo da release, requisitos e avisos. |
+| `src/data/benchmarks.ts` | A comparação com o RAR, com o contexto do teste. Atualize junto com `docs/desempenho-contra-rar.md`. |
 
 As animações ficam em `src/scripts/` e leem esses dados, então mudar status, textos e exemplos não exige mexer nelas.
 
@@ -55,7 +65,11 @@ As duas compartilham o estado em `src/scripts/demo/controller.ts`: escolher arqu
 
 `npm run qa` abre o site no Edge ou no Chrome instalado, sem baixar navegador (`HOLO_QA_BROWSER` aponta outro executável). Com o servidor de desenvolvimento ou o `npm run preview` no ar, passe a URL: `npm run qa -- http://localhost:4322/`.
 
-O script percorre, em 1440, 768 e 360 px, a demonstração do início ao fim, as sete abas do roadmap, o menu do celular, o download e o `.sha256`, e confere que não há rolagem horizontal nem erros no console. Depois repete a demonstração com `?render=css`, com movimento reduzido e com o WebGL desligado. As capturas ficam em `qa-output/`, fora do Git.
+O script percorre, em 1440, 768 e 360 px, a demonstração do início ao fim, as sete abas do roadmap, o menu do celular e o download, e confere que não há rolagem horizontal nem erros no console. Também baixa o primeiro byte do arquivo do botão principal e compara o SHA-256 da página com o `.sha256` publicado. Depois repete a demonstração com `?render=css`, com movimento reduzido e com o WebGL desligado. As capturas ficam em `qa-output/`, fora do Git.
+
+## Licença
+
+O site faz parte do HOLO Archiver e segue a mesma licença, a [GNU AGPL v3.0 only](../LICENSE). As fontes Archivo e Martian Mono são distribuídas sob a SIL Open Font License 1.1.
 
 ## Direção visual
 

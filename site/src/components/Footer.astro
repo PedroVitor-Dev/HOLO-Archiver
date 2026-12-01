@@ -1,7 +1,34 @@
 ---
 import Logo from './Logo.astro';
-import { release } from '../data/download.ts';
-import { nav } from '../data/site.ts';
+import { license, links } from '../data/site.ts';
+
+const groups = [
+  {
+    title: 'Projeto',
+    items: [
+      { label: 'Código no GitHub', href: links.github },
+      { label: 'Versões e releases', href: links.releases },
+      { label: 'Histórico de mudanças', href: links.changelog },
+      { label: 'Como contribuir', href: links.contributing },
+    ],
+  },
+  {
+    title: 'Documentação',
+    items: [
+      { label: 'Guia do HOLO Studio', href: links.studioGuide },
+      { label: 'Manual da linha de comando', href: links.cliManual },
+      { label: 'Formato 0.7', href: links.format },
+      { label: 'Desempenho contra o RAR', href: links.performance },
+    ],
+  },
+  {
+    title: 'Licença e segurança',
+    items: [
+      { label: `Licença ${license.short}`, href: links.license },
+      { label: 'Política de segurança', href: links.security },
+    ],
+  },
+];
 ---
 
 <footer class="site-footer">
@@ -10,25 +37,28 @@ import { nav } from '../data/site.ts';
       <Logo height={44} />
       <p class="footer-name">HOLO Archiver</p>
       <p class="footer-text">
-        Compactador para Windows com o formato <span class="mono">.holo</span>. Versão atual:
-        <span class="mono">{release.version}</span>.
+        Software livre sob a {license.full}. Você pode usar, estudar, modificar e redistribuir o programa, e quem
+        oferecer uma versão modificada também precisa abrir o código dela.
       </p>
     </div>
-    <nav class="footer-group" aria-label="Rodapé">
-      <p class="footer-title">Nesta página</p>
-      <ul>
-        {
-          nav.map((item) => (
-            <li>
-              <a href={item.href}>{item.label}</a>
-            </li>
-          ))
-        }
-      </ul>
-    </nav>
+    {
+      groups.map((group) => (
+        <nav class="footer-group" aria-label={group.title}>
+          <p class="footer-title">{group.title}</p>
+          <ul>
+            {group.items.map((item) => (
+              <li>
+                <a href={item.href}>{item.label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))
+    }
   </div>
   <div class="wrap footer-base">
     <p>As demonstrações usam arquivos fictícios. As capturas do HOLO Studio são reais.</p>
+    <p>Tipografia: Archivo e Martian Mono, sob a SIL Open Font License 1.1.</p>
   </div>
 </footer>
 
@@ -45,7 +75,7 @@ import { nav } from '../data/site.ts';
 
   @media (min-width: 900px) {
     .footer-grid {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
     }
   }
 
@@ -53,7 +83,7 @@ import { nav } from '../data/site.ts';
     display: grid;
     justify-items: start;
     gap: 12px;
-    max-width: 44ch;
+    max-width: 40ch;
   }
 
   .footer-name {
@@ -95,6 +125,8 @@ import { nav } from '../data/site.ts';
   }
 
   .footer-base {
+    display: grid;
+    gap: 4px;
     margin-top: 48px;
     padding-top: 20px;
     border-top: 1px solid var(--line);

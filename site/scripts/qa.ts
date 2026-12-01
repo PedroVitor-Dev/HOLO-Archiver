@@ -215,23 +215,26 @@ async function run() {
     await page.evaluate(() => document.getElementById('download')?.scrollIntoView());
     await new Promise((resolve) => setTimeout(resolve, 500));
     await (await page.$('#download'))?.screenshot({ path: fileFor(`${size.label}-download`) });
-    const download = await page.evaluate(async () => {
-      const link = document.querySelector<HTMLAnchorElement>('[data-primary-link]');
-      if (!link) return { found: false };
-      const file = await fetch(link.href, { method: 'HEAD' });
-      const sum = await fetch(`${link.href}.sha256`).then((response) => response.text());
-      const shown = document.querySelector('.dl-hash')?.textContent?.trim();
-      return {
-        found: true,
-        status: file.status,
-        size: Number(file.headers.get('content-length')),
-        sumMatches: !!shown && sum.startsWith(shown),
-        hero: document.querySelector('.hero-ctas a')?.getAttribute('href'),
-      };
-    });
-    check(download.found && download.status === 200, `${size.label}: o botão de download aponta para um arquivo que existe`);
-    check(download.sumMatches, `${size.label}: o .sha256 publicado confere com o mostrado na página`);
-    check(download.hero === '#download', `${size.label}: Baixar HOLO leva à seção de download`);
+    const shown = await page.evaluate(() => ({
+      href: document.querySelector<HTMLAnchorElement>('[data-primary-link]')?.href ?? null,
+      sha: document.querySelector('[data-fact="sha"]')?.textContent?.trim() ?? '',
+      sumHref: document.querySelector<HTMLAnchorElement>('[data-fact="sha-link"]')?.href ?? null,
+      hero: document.querySelector('.hero-ctas a')?.getAttribute('href'),
+    }));
+    check(shown.hero === '#download', `${size.label}: Baixar HOLO leva à seção de download`);
+    if (shown.href) {
+      // Os links apontam para o GitHub; a conferência sai do Node, como faria um visitante.
+      const file = await fetch(shown.href, { headers: { Range: 'bytes=0-0' }, redirect: 'follow' });
+      await file.body?.cancel();
+      check(file.status === 200 || file.status === 206, `${size.label}: o botão principal baixa ${shown.href.split('/').pop()}`);
+      if (shown.sumHref && shown.sha) {
+        const sum = await fetch(shown.sumHref, { redirect: 'follow' }).then((response) => response.text());
+        check(sum.trim().toLowerCase().startsWith(shown.sha), `${size.label}: o SHA-256 da página confere com o .sha256 publicado`);
+      }
+    } else {
+      const empty = await page.$eval('#download', (element) => element.textContent ?? '');
+      check(/Download ainda indisponível|Consultar releases no GitHub/.test(empty), `${size.label}: sem release, a seção explica o que fazer`);
+    }
     if (size.mobile) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.click('.nav-toggle');
@@ -241,7 +244,7 @@ async function run() {
         expanded: document.querySelector('.nav-toggle')?.getAttribute('aria-expanded'),
         links: [...document.querySelectorAll<HTMLElement>('#nav-list a')].filter((a) => a.offsetParent).length,
       }));
-      check(menu.expanded === 'true' && menu.links === 4, `${size.label}: o menu abre com os quatro links`);
+      check(menu.expanded === 'true' && menu.links === 5, `${size.label}: o menu abre com os cinco links`);
       await page.keyboard.press('Escape');
       const closed = await page.$eval('.nav-toggle', (element) => element.getAttribute('aria-expanded'));
       check(closed === 'false', `${size.label}: Esc fecha o menu`);

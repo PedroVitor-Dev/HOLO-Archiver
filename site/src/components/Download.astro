@@ -1,107 +1,216 @@
 ---
-// O instalador mora no próprio site (public/downloads). Versão e notas: src/data/download.ts.
-// O build confere o arquivo e calcula tamanho e SHA-256, então o link nunca aponta para o vazio.
-import { platformLabels, release } from '../data/download.ts';
-import { publishedFiles } from '../lib/downloads.ts';
-import { formatBytes, formatDate } from '../lib/platform.ts';
+// Download a partir de src/data/releases.json, gerado por scripts/sync-releases.ts no build.
+// Os links ficam no HTML, então o botão funciona sem consultar nenhuma API no navegador.
+import manifestJson from '../data/releases.json';
+import { assetRules, platformLabels, requirements } from '../data/download.ts';
+import { links } from '../data/site.ts';
+import { formatBytes, formatDate } from '../lib/releases.ts';
+import type { ReleaseAsset, ReleaseInfo, ReleaseManifest } from '../lib/releases.ts';
 import '../styles/download.css';
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const available = await publishedFiles();
-const primary = available.find((item) => item.platform === 'windows') ?? available[0] ?? null;
+const manifest = manifestJson as ReleaseManifest;
+const featured: ReleaseInfo | null = manifest.stable ?? manifest.test;
+const extraTest = manifest.stable && manifest.test ? manifest.test : null;
+const rule = (asset: ReleaseAsset) => assetRules.find((item) => item.id === asset.ruleId);
+const primary = featured ? (featured.assets.find((asset) => asset.platform === 'windows') ?? featured.assets[0]) : null;
+const primaryLabel = (asset: ReleaseAsset) => `Baixar ${rule(asset)?.title ?? asset.name} para ${platformLabels[asset.platform]}`;
+const checked = formatDate(manifest.checkedAt);
+const assetsData = featured
+  ? featured.assets.map((asset) => ({
+      url: asset.url,
+      platform: asset.platform,
+      label: primaryLabel(asset),
+      platformLabel: platformLabels[asset.platform],
+      arch: asset.arch,
+      size: formatBytes(asset.size),
+      name: asset.name,
+      sha256: asset.sha256,
+      checksumUrl: asset.checksumUrl,
+      notice: rule(asset)?.notice ?? null,
+      requirements: requirements[asset.platform] ?? null,
+    }))
+  : [];
 ---
 
-<section id="download" class="section download" aria-labelledby="download-title" data-download>
+<section id="download" class="section download" aria-labelledby="download-title" data-download data-state={manifest.state}>
   <div class="wrap">
     <h2 id="download-title" class="section-title">Baixar o HOLO</h2>
+    {manifest.source === 'fixture' && <p class="fixture-warning">Dados de teste. Este build não deve ser publicado.</p>}
 
     {
-      primary ? (
+      manifest.state === 'available' && featured && primary && (
         <div class="dl-grid">
           <div class="dl-primary">
-            {release.test && <p class="dl-test">Versão de teste</p>}
-            <a class="btn btn-primary dl-button" href={`${base}${primary.href}`} download={primary.file} data-primary-link>
-              Baixar {primary.title} para {platformLabels[primary.platform]}
+            {featured.test && <p class="dl-test">Versão de teste</p>}
+            <a class="btn btn-primary dl-button" href={primary.url} data-primary-link>
+              {primaryLabel(primary)}
             </a>
             <dl class="dl-facts">
               <div>
                 <dt>Versão</dt>
-                <dd class="mono">{release.version}</dd>
+                <dd class="mono">{featured.version}</dd>
               </div>
               <div>
                 <dt>Sistema</dt>
                 <dd>
-                  {platformLabels[primary.platform]} <span class="mono">{primary.arch}</span>
+                  <span data-fact="platform">{platformLabels[primary.platform]}</span>{' '}
+                  <span class="mono" data-fact="arch">
+                    {primary.arch}
+                  </span>
                 </dd>
               </div>
               <div>
                 <dt>Tamanho</dt>
-                <dd class="mono">{formatBytes(primary.size)}</dd>
+                <dd class="mono" data-fact="size">
+                  {formatBytes(primary.size)}
+                </dd>
               </div>
               <div>
                 <dt>Publicada em</dt>
-                <dd>{formatDate(release.date)}</dd>
+                <dd>{formatDate(featured.publishedAt)}</dd>
               </div>
               <div class="dl-wide">
                 <dt>Arquivo</dt>
-                <dd class="mono">{primary.file}</dd>
+                <dd class="mono" data-fact="name">
+                  {primary.name}
+                </dd>
               </div>
-              <div class="dl-wide">
+              <div class="dl-wide" data-fact-row="sha" hidden={!primary.sha256}>
                 <dt>
-                  SHA-256 <a class="dl-sum" href={`${base}${primary.href}.sha256`}>baixar o .sha256</a>
+                  SHA-256{' '}
+                  <a class="dl-sum" href={primary.checksumUrl ?? undefined} data-fact="sha-link">
+                    baixar o .sha256
+                  </a>
                 </dt>
-                <dd class="mono dl-hash">{primary.sha256}</dd>
+                <dd class="mono dl-hash" data-fact="sha">
+                  {primary.sha256}
+                </dd>
               </div>
             </dl>
+            <p class="dl-notice" data-fact="notice" hidden={!rule(primary)?.notice}>
+              {rule(primary)?.notice}
+            </p>
+            <p class="dl-req" data-fact="req" hidden={!requirements[primary.platform]}>
+              {requirements[primary.platform]}
+            </p>
             <p class="dl-hint" data-platform-hint hidden />
           </div>
 
-          <div class="dl-side">
-            {primary.requirements && (
-              <div class="dl-block">
-                <h3 class="dl-subtitle">Requisitos</h3>
-                <p>{primary.requirements}</p>
-              </div>
-            )}
-            <div class="dl-block">
-              <h3 class="dl-subtitle">Como instalar</h3>
-              <p>{primary.description}</p>
-              {primary.notice && <p class="dl-notice">{primary.notice}</p>}
-            </div>
-            {release.notes.length > 0 && (
-              <div class="dl-block">
-                <h3 class="dl-subtitle">
-                  Novidades da versão <span class="mono">{release.version}</span>
-                </h3>
-                <ul class="dl-notes">
-                  {release.notes.map((note) => (
-                    <li>{note}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div class="dl-block">
-              <h3 class="dl-subtitle">Conferir o arquivo</h3>
-              <p>No PowerShell, na pasta do download, o resultado deve ser igual ao SHA-256 desta página.</p>
-              <pre class="dl-command"><code>{`Get-FileHash ${primary.file}`}</code></pre>
-            </div>
+          <div class="dl-all">
+            <h3 class="dl-subtitle">
+              Todos os arquivos da versão <span class="mono">{featured.version}</span>
+            </h3>
+            <ul class="dl-list">
+              {
+                featured.assets.map((asset) => (
+                  <li class="dl-item" data-platform={asset.platform} data-asset={asset.ruleId}>
+                    <div class="dl-item-main">
+                      <p class="dl-item-title">
+                        {platformLabels[asset.platform]} <span class="mono">{asset.arch}</span>
+                        <span class="dl-yours" hidden>
+                          Seu sistema
+                        </span>
+                      </p>
+                      <p class="dl-item-kind">
+                        {rule(asset)?.title}. {rule(asset)?.description}
+                      </p>
+                      <p class="dl-item-file">
+                        <span class="mono">{asset.name}</span>
+                        <span class="mono">{formatBytes(asset.size)}</span>
+                      </p>
+                    </div>
+                    <div class="dl-item-links">
+                      <a class="btn btn-quiet btn-small" href={asset.url} aria-label={`Baixar ${asset.name}`}>
+                        Baixar
+                      </a>
+                      {asset.checksumUrl && (
+                        <a class="dl-sum" href={asset.checksumUrl} aria-label={`SHA-256 de ${asset.name}`}>
+                          SHA-256
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                ))
+              }
+            </ul>
+            <p class="dl-verify">
+              Para conferir no PowerShell, rode <code class="mono">Get-FileHash</code> no arquivo baixado e compare com o
+              SHA-256 publicado.
+            </p>
+            {
+              extraTest && (
+                <div class="dl-testblock">
+                  <p class="dl-test">Versão de teste</p>
+                  <p>
+                    A versão <span class="mono">{extraTest.version}</span> está publicada para testes. Use-a para
+                    experimentar e relatar problemas.
+                  </p>
+                  <ul class="dl-test-list">
+                    {extraTest.assets.map((asset) => (
+                      <li>
+                        <a href={asset.url}>
+                          <span class="mono">{asset.name}</span>
+                        </a>
+                        <span class="mono">{formatBytes(asset.size)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            }
           </div>
         </div>
-      ) : (
+      )
+    }
+
+    {
+      manifest.state === 'unavailable' && (
         <div class="dl-empty">
           <p class="dl-empty-title">Download ainda indisponível</p>
           <p class="dl-empty-text">
-            O instalador do HOLO Studio ainda não foi publicado neste site. Enquanto isso, teste a demonstração no topo
-            da página.
+            Ainda não há uma versão pública do HOLO para baixar. Acompanhe o projeto no GitHub para saber quando o
+            instalador sair.
           </p>
           <div class="dl-actions">
-            <a class="btn btn-primary" href="#demo">
-              Testar a demo
+            <a class="btn btn-primary" href={links.github}>
+              Acompanhar no GitHub
+            </a>
+            <a class="btn btn-quiet" href={links.releases}>
+              Ver versões no GitHub
+            </a>
+          </div>
+          {checked && <p class="dl-checked">Situação conferida em {checked}.</p>}
+        </div>
+      )
+    }
+
+    {
+      manifest.state === 'unknown' && (
+        <div class="dl-empty">
+          <p class="dl-empty-title">Não foi possível conferir os arquivos agora</p>
+          <p class="dl-empty-text">
+            A lista de instaladores vem das releases do projeto no GitHub. Abra a página para ver o que já foi
+            publicado.
+          </p>
+          <div class="dl-actions">
+            <a class="btn btn-primary" href={links.releases}>
+              Consultar releases no GitHub
             </a>
           </div>
         </div>
       )
     }
+
+    {
+      manifest.state === 'available' && (
+        <p class="dl-links">
+          <a href={links.releases}>Ver versões no GitHub</a>
+          <a href={links.license}>Licença AGPL-3.0</a>
+        </p>
+      )
+    }
+
+    <script type="application/json" data-assets set:html={JSON.stringify(assetsData).replace(/</g, '\\u003c')} />
   </div>
 </section>
 

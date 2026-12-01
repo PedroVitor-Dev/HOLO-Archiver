@@ -192,6 +192,12 @@
   margin-bottom: 12px;
 }
 
+.roadmap-more {
+  margin-top: 40px;
+  color: var(--smoke);
+  font-size: var(--text-sm);
+}
+
 /* Sem JavaScript, os sete textos aparecem em sequência e o palco some. */
 :root:not(.js) .roadmap-tabs,
 :root:not(.js) .roadmap-picker,

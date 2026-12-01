@@ -1,10 +1,33 @@
-// Textos gerais do site: metadados de compartilhamento e navegação.
-// O repositório do HOLO é privado, então o site não aponta para o GitHub.
+// Endereços e textos gerais do site. Mude aqui links, licença e navegação.
+
+export const repoSlug = 'PedroVitor-Dev/HOLO-Archiver';
+const repoUrl = `https://github.com/${repoSlug}`;
+const blob = `${repoUrl}/blob/main`;
+
+export const links = {
+  github: repoUrl,
+  releases: `${repoUrl}/releases`,
+  license: `${blob}/LICENSE`,
+  studioGuide: `${blob}/docs/studio.md`,
+  cliManual: `${blob}/docs/cli.md`,
+  roadmapDoc: `${blob}/docs/roadmap.md`,
+  performance: `${blob}/docs/desempenho-contra-rar.md#entrega-4--contêiner-07-na-cli`,
+  format: `${blob}/docs/format-v0.7.md`,
+  security: `${blob}/SECURITY.md`,
+  contributing: `${blob}/CONTRIBUTING.md`,
+  changelog: `${blob}/CHANGELOG.md`,
+};
+
+// Confirmada em LICENSE e em Cargo.toml (license = "AGPL-3.0-only").
+export const license = {
+  short: 'AGPL-3.0',
+  full: 'GNU Affero General Public License v3.0 only',
+};
 
 export const meta = {
   title: 'HOLO Archiver: compacte, abra e encontre',
   description:
-    'Compactador para Windows com formato .holo. Veja o conteúdo antes de extrair, busque dentro do arquivo e recupere dados danificados, tudo sem internet.',
+    'Compactador de código aberto com formato .holo. Visualize o conteúdo antes de extrair, busque dentro do arquivo e recupere dados danificados, tudo offline.',
   shareImage: 'og.png',
   themeColor: '#000000',
 };

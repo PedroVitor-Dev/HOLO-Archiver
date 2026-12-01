@@ -3,6 +3,7 @@
 import StatusBadge from './StatusBadge.astro';
 import { roadmap, statuses } from '../data/roadmap.ts';
 import type { Status } from '../data/roadmap.ts';
+import { links } from '../data/site.ts';
 import '../styles/roadmap.css';
 
 const used = [...new Set(roadmap.map((item) => item.status))] as Status[];
@@ -87,6 +88,9 @@ const legend = order.filter((status) => used.includes(status));
       </div>
     </div>
 
+    <p class="roadmap-more">
+      O roadmap técnico completo, com as etapas já entregues, está em <a href={links.roadmapDoc}>docs/roadmap.md</a>.
+    </p>
   </div>
 </section>
 
