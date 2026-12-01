@@ -3,6 +3,7 @@ mod delta;
 mod manifest;
 mod output;
 mod protection;
+mod random;
 mod recovery;
 mod search;
 mod semantic;
@@ -24,6 +25,7 @@ use crate::{MAX_INPUT, protected_len};
 
 pub use codec::{Dictionary, Domain, RoutingStats};
 pub use protection::{GroupHealth, GroupState};
+pub use random::RandomReader;
 pub use recovery::{FileHealth, NamedGroup, SalvageReport, Verification};
 pub use search::{TextHit, TextSearch};
 pub use semantic::SemanticHit;
