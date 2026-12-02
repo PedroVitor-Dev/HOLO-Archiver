@@ -4,14 +4,35 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::ROOT;
 use crate::archive::{MOUNT_FILE_LIMIT, MountEdit, MountedEntry, RandomReader, mounted_path};
 
 const BLOCK: u64 = 64 * 1024;
-type Reader = Mutex<RandomReader<File>>;
+type Reader = Arc<Mutex<RandomReader<File>>>;
+
+#[derive(Clone, Copy)]
+pub(super) struct OpenFile(u64);
+
+impl OpenFile {
+    pub fn from_raw(raw: u64) -> Option<Self> {
+        (raw >= 2).then_some(Self(raw))
+    }
+
+    pub fn raw(self) -> u64 {
+        self.0
+    }
+
+    pub fn id(self) -> usize {
+        ((self.0 >> 1) - 1) as usize
+    }
+
+    fn writable(self) -> bool {
+        self.0 & 1 != 0
+    }
+}
 
 pub(super) struct Attributes {
     pub size: Option<u64>,
@@ -37,11 +58,12 @@ enum Kind {
 
 pub(super) struct Writable {
     transaction: MountEdit,
-    reader: Reader,
     nodes: Vec<Option<Node>>,
     folder: bool,
     insensitive: bool,
     dirty: bool,
+    needs_sync: bool,
+    writers: usize,
 }
 
 impl Writable {
@@ -52,10 +74,11 @@ impl Writable {
             .entries()
             .map(|entry| (entry.path.to_owned(), entry.size))
             .collect();
+        let folder = reader.is_folder();
+        let reader = Arc::new(Mutex::new(reader));
         let mut volume = Self {
             transaction,
-            folder: reader.is_folder(),
-            reader: Mutex::new(reader),
+            folder,
             nodes: vec![Some(Node {
                 parent: ROOT,
                 name: String::new(),
@@ -67,6 +90,8 @@ impl Writable {
             })],
             insensitive,
             dirty: false,
+            needs_sync: false,
+            writers: 0,
         };
         for (index, (path, size)) in entries.into_iter().enumerate() {
             let mut parent = ROOT;
@@ -82,7 +107,7 @@ impl Writable {
                     None => volume.insert(
                         parent,
                         name,
-                        file.map(|size| Data::new(Some(index), size)),
+                        file.map(|size| Data::new(Some((index, reader.clone())), size)),
                         modified,
                     )?,
                 };
@@ -264,7 +289,7 @@ impl Writable {
         Ok(id)
     }
 
-    pub fn open_file(&mut self, id: usize, truncate: bool) -> io::Result<()> {
+    pub fn open_file(&mut self, id: usize, write: bool, truncate: bool) -> io::Result<OpenFile> {
         if self.attributes(id)?.size.is_none() {
             return Err(ErrorKind::IsADirectory.into());
         }
@@ -272,14 +297,31 @@ impl Writable {
             self.resize(id, 0)?;
         }
         self.node_mut(id)?.opens += 1;
+        let writable = write || truncate;
+        self.writers += usize::from(writable);
+        Ok(OpenFile(((id as u64 + 1) << 1) | u64::from(writable)))
+    }
+
+    pub fn flush_on_close(&mut self, handle: OpenFile) -> io::Result<()> {
+        if handle.writable() && self.writers == 1 {
+            self.flush()?;
+        }
         Ok(())
     }
 
-    pub fn close_file(&mut self, id: usize) {
-        if let Ok(node) = self.node_mut(id) {
-            node.opens = node.opens.saturating_sub(1);
-            self.reclaim(id);
+    pub fn close_file(&mut self, handle: OpenFile) -> io::Result<()> {
+        let id = handle.id();
+        self.node_mut(id)?.opens -= 1;
+        self.reclaim(id);
+        if handle.writable() {
+            self.writers -= 1;
+            // Two flush callbacks may both see more than one open file. The final release
+            // still publishes the batch after both handles have been dropped.
+            if self.writers == 0 {
+                self.flush()?;
+            }
         }
+        Ok(())
     }
 
     fn reclaim(&mut self, id: usize) {
@@ -295,7 +337,7 @@ impl Writable {
         let Kind::File(file) = &self.node(id)?.kind else {
             return Err(ErrorKind::IsADirectory.into());
         };
-        file.read(&self.reader, offset, bytes)
+        file.read(offset, bytes)
     }
 
     pub fn write(&mut self, id: usize, offset: u64, bytes: &[u8]) -> io::Result<usize> {
@@ -307,7 +349,7 @@ impl Writable {
         let Kind::File(file) = &mut node.kind else {
             return Err(ErrorKind::IsADirectory.into());
         };
-        let count = file.write(&self.reader, self.transaction.scratch_path(), offset, bytes)?;
+        let count = file.write(self.transaction.scratch_path(), offset, bytes)?;
         if count != 0 {
             self.dirty |= node.linked;
             node.modified = SystemTime::now();
@@ -446,42 +488,59 @@ impl Writable {
     }
 
     pub fn flush(&mut self) -> io::Result<()> {
+        self.sync_publication()?;
         if !self.dirty {
             return Ok(());
         }
         let mut entries = Vec::new();
         Self::collect_nodes(&self.nodes, ROOT, "", &mut entries)?;
-        let folder = self.folder || !matches!(entries.as_slice(), [(_, Some(_))]);
-        // The original random reader is independent from the transaction's compressed source.
+        let folder = self.folder || !matches!(entries.as_slice(), [(_, _, Some(_))]);
+        let ids: Vec<_> = entries.iter().map(|&(_, id, _)| id).collect();
         let mut changed: Vec<_> = entries
             .iter()
-            .map(|(_, file)| {
-                file.filter(|file| file.changed()).map(|file| Content {
-                    file,
-                    reader: &self.reader,
-                    offset: 0,
-                })
+            .map(|(_, _, file)| {
+                file.filter(|file| file.changed())
+                    .map(|file| Content { file, offset: 0 })
             })
             .collect();
-        self.transaction.commit(
+        let reader = self.transaction.commit(
             entries
                 .into_iter()
                 .zip(&mut changed)
-                .map(|((path, file), changed)| {
+                .map(|((path, _, file), changed)| {
                     let entry = match (file, changed) {
                         (Some(file), Some(read)) => MountedEntry::Changed {
                             read,
                             size: file.size,
                         },
-                        (Some(file), None) => MountedEntry::Original(file.original.unwrap()),
+                        (Some(file), None) => {
+                            MountedEntry::Original(file.original.as_ref().unwrap().0)
+                        }
                         (None, _) => MountedEntry::Directory,
                     };
                     (path, entry)
                 }),
             folder,
         )?;
+        let reader = Arc::new(Mutex::new(reader));
+        for (entry, id) in ids.into_iter().enumerate() {
+            let node = self.nodes[id].as_mut().expect("published node");
+            if let Kind::File(file) = &mut node.kind {
+                // Detached handles retain their previous snapshot and scratch extents.
+                **file = Data::new(Some((entry, reader.clone())), file.size);
+            }
+        }
         self.folder = folder;
         self.dirty = false;
+        self.needs_sync = true;
+        self.sync_publication()
+    }
+
+    fn sync_publication(&mut self) -> io::Result<()> {
+        if self.needs_sync {
+            self.transaction.sync_directory()?;
+            self.needs_sync = false;
+        }
         Ok(())
     }
 
@@ -489,13 +548,13 @@ impl Writable {
         nodes: &'a [Option<Node>],
         id: usize,
         path: &str,
-        entries: &mut Vec<(String, Option<&'a Data>)>,
+        entries: &mut Vec<(String, usize, Option<&'a Data>)>,
     ) -> io::Result<()> {
         let node = nodes[id].as_ref().ok_or(ErrorKind::NotFound)?;
         match &node.kind {
             Kind::Directory(children) => {
                 if id != ROOT {
-                    entries.push((path.to_owned(), None));
+                    entries.push((path.to_owned(), id, None));
                 }
                 for &child in children.values() {
                     let name = &nodes[child].as_ref().ok_or(ErrorKind::NotFound)?.name;
@@ -507,7 +566,7 @@ impl Writable {
                     Self::collect_nodes(nodes, child, &child_path, entries)?;
                 }
             }
-            Kind::File(file) => entries.push((path.to_owned(), Some(file))),
+            Kind::File(file) => entries.push((path.to_owned(), id, Some(file))),
         }
         Ok(())
     }
@@ -515,20 +574,19 @@ impl Writable {
 
 struct Content<'a> {
     file: &'a Data,
-    reader: &'a Reader,
     offset: u64,
 }
 
 impl Read for Content<'_> {
     fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
-        let count = self.file.read(self.reader, self.offset, bytes)?;
+        let count = self.file.read(self.offset, bytes)?;
         self.offset += count as u64;
         Ok(count)
     }
 }
 
 struct Data {
-    original: Option<usize>,
+    original: Option<(usize, Reader)>,
     original_size: u64,
     base_limit: u64,
     size: u64,
@@ -536,7 +594,7 @@ struct Data {
 }
 
 impl Data {
-    fn new(original: Option<usize>, size: u64) -> Self {
+    fn new(original: Option<(usize, Reader)>, size: u64) -> Self {
         Self {
             original,
             original_size: size,
@@ -564,7 +622,7 @@ impl Data {
         self.size = size;
     }
 
-    fn read(&self, reader: &Reader, offset: u64, bytes: &mut [u8]) -> io::Result<usize> {
+    fn read(&self, offset: u64, bytes: &mut [u8]) -> io::Result<usize> {
         let length = (bytes.len() as u64).min(self.size.saturating_sub(offset)) as usize;
         let mut done = 0;
         while done < length {
@@ -585,11 +643,11 @@ impl Data {
                 output[available..].fill(0);
             } else {
                 let limit = self.base_limit.saturating_sub(start).min(count as u64) as usize;
-                if let Some(entry) = self.original.filter(|_| limit != 0) {
+                if let Some((entry, reader)) = self.original.as_ref().filter(|_| limit != 0) {
                     let read = reader
                         .lock()
                         .map_err(|_| io::Error::other("archive reader failed"))?
-                        .read(entry, start, &mut output[..limit])?;
+                        .read(*entry, start, &mut output[..limit])?;
                     if read != limit {
                         return Err(ErrorKind::UnexpectedEof.into());
                     }
@@ -601,13 +659,7 @@ impl Data {
         Ok(length)
     }
 
-    fn write(
-        &mut self,
-        reader: &Reader,
-        directory: &Path,
-        offset: u64,
-        bytes: &[u8],
-    ) -> io::Result<usize> {
+    fn write(&mut self, directory: &Path, offset: u64, bytes: &[u8]) -> io::Result<usize> {
         if bytes.is_empty() {
             return Ok(0);
         }
@@ -631,7 +683,7 @@ impl Data {
             let count = (block.len() - within).min(bytes.len() - written);
             let result = (|| {
                 if count != block.len() {
-                    let read = self.read(reader, start - within as u64, &mut block)?;
+                    let read = self.read(start - within as u64, &mut block)?;
                     block[read..].fill(0);
                 }
                 block[within..within + count].copy_from_slice(&bytes[written..written + count]);
@@ -731,7 +783,7 @@ mod tests {
         let mut volume = Writable::open(&archive, None, false)?;
         assert!(Writable::open(&archive, None, false).is_err());
         let old = volume.child(ROOT, "original.txt")?.unwrap();
-        volume.open_file(old, false)?;
+        let old_handle = volume.open_file(old, true, false)?;
         assert_eq!(volume.write(old, 3, b"HOLO")?, 4);
         let far = 5 * (1_u64 << 30);
         assert_eq!(volume.write(old, far, b"end")?, 3);
@@ -746,7 +798,7 @@ mod tests {
 
         let dir = volume.create(ROOT, "editing", true)?;
         let temp = volume.create(dir, "tmp", false)?;
-        volume.open_file(temp, false)?;
+        let temp_handle = volume.open_file(temp, true, false)?;
         assert_eq!(volume.write(temp, 0, b"saved")?, 5);
         assert_eq!(
             volume
@@ -762,9 +814,9 @@ mod tests {
         assert_eq!(&bytes, b"HOLO7");
         assert_eq!(volume.read(temp, 0, &mut bytes)?, 5);
         assert_eq!(&bytes, b"saved");
-        volume.close_file(old);
+        volume.close_file(old_handle)?;
         assert!(volume.attributes(old).is_err());
-        volume.close_file(temp);
+        volume.close_file(temp_handle)?;
         drop(volume);
 
         let mut stored = Archive::open(File::open(archive)?)?;
@@ -799,6 +851,60 @@ mod tests {
         assert_eq!(volume.child(ROOT, "original.txt")?, Some(old));
         assert_eq!(volume.child(ROOT, "tmp")?, Some(temp));
         assert_eq!(fs::read(&archive)?, b"changed outside HOLO");
+        Ok(())
+    }
+
+    #[test]
+    fn overlapping_writers_publish_a_single_batch_and_rebase_open_files() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let archive = sample(work.path())?;
+        let previous = fs::read(&archive)?;
+        let mut volume = Writable::open(&archive, None, false)?;
+        let first = volume.child(ROOT, "original.txt")?.unwrap();
+        let second = volume.create(ROOT, "second.txt", false)?;
+        let writer = volume.open_file(first, true, false)?;
+        let other = volume.open_file(second, true, false)?;
+        let read_only = volume.open_file(second, false, false)?;
+        volume.write(first, 0, b"ONE")?;
+        volume.write(second, 0, b"TWO")?;
+        let mut bytes = [0; 3];
+        assert_eq!(volume.read(read_only.id(), 0, &mut bytes)?, 3);
+        assert_eq!(&bytes, b"TWO");
+
+        volume.flush_on_close(read_only)?;
+        volume.close_file(read_only)?;
+        // Both close callbacks can arrive before either handle is released.
+        volume.flush_on_close(writer)?;
+        volume.flush_on_close(other)?;
+        volume.close_file(writer)?;
+        assert_eq!(fs::read(&archive)?, previous);
+        volume.close_file(other)?;
+        assert_eq!(volume.transaction.revision(), 1);
+
+        let mut published = Archive::open(File::open(&archive)?)?;
+        assert_eq!(published.read_range("original.txt", 0, &mut bytes)?, 3);
+        assert_eq!(&bytes, b"ONE");
+        assert_eq!(published.read_range("second.txt", 0, &mut bytes)?, 3);
+        assert_eq!(&bytes, b"TWO");
+        let Kind::File(data) = &volume.node(second)?.kind else {
+            panic!("expected a rebased file");
+        };
+        assert!(!data.changed());
+        assert!(data.overlay.is_none());
+
+        let writer = volume.open_file(first, true, false)?;
+        let other = volume.open_file(second, true, false)?;
+        volume.write(first, 0, b"NEW")?;
+        volume.write(second, 0, b"YES")?;
+        volume.flush()?;
+        volume.close_file(writer)?;
+        volume.close_file(other)?;
+        assert_eq!(volume.transaction.revision(), 2);
+        let mut published = Archive::open(File::open(archive)?)?;
+        assert_eq!(published.read_range("original.txt", 0, &mut bytes)?, 3);
+        assert_eq!(&bytes, b"NEW");
+        assert_eq!(published.read_range("second.txt", 0, &mut bytes)?, 3);
+        assert_eq!(&bytes, b"YES");
         Ok(())
     }
 }

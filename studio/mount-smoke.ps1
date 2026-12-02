@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][string]$Holo,
     [Parameter(Mandatory)][string]$Work,
     # Size of the large file in MiB; CI uses a smaller one.
-    [int]$LargeMiB = 64
+    [int]$LargeMiB = 64,
+    [string]$PythonPath
 )
 
 # Mounts archives with `holo mount` through WinFsp and checks that the drive is byte-identical to the
@@ -77,10 +78,16 @@ for ($i = 0; $i -lt 1500; $i++) {
     [IO.File]::WriteAllText((Join-Path $folder "nota-$i.txt"), "nota $i " * ($i % 50 + 1))
 }
 New-Item -ItemType Directory -Path (Join-Path $source 'vazia') | Out-Null
-$python = Get-Command python -All -CommandType Application -ErrorAction SilentlyContinue |
-    Where-Object { $_.Source -notmatch '[\\/]Microsoft[\\/]WindowsApps[\\/]' } | Select-Object -First 1
+if ($PythonPath) {
+    $python = (Resolve-Path -LiteralPath $PythonPath).Path
+} else {
+    $python = Get-Command python -All -CommandType Application -ErrorAction SilentlyContinue |
+        Where-Object { $_.Source -notmatch '[\\/]Microsoft[\\/]WindowsApps[\\/]' } |
+        Select-Object -First 1 -ExpandProperty Source
+}
 if ($python) {
-    & $python.Source -I -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('create table t(id integer primary key, v text)'); c.executemany('insert into t(v) values(?)', [('linha %d' % i,) for i in range(20000)]); c.commit(); c.close()" (Join-Path $source 'dados.sqlite')
+    & $python -I -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('create table t(id integer primary key, v text)'); c.executemany('insert into t(v) values(?)', [('linha %d' % i,) for i in range(20000)]); c.commit(); c.close()" (Join-Path $source 'dados.sqlite')
+    if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the read-only SQLite fixture.' }
 }
 $archive = Join-Path $Work 'teste.holo'
 & $Holo pack $source $archive | Out-Null
@@ -149,7 +156,7 @@ public static class HoloMountCheck {
     # SQLite reads the database straight from the drive.
     Write-Output 'Checking SQLite, case and writes.'
     if ($python) {
-        $count = & $python.Source -I -c "import sqlite3,sys; c=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro', uri=True); print(c.execute('select count(*), sum(length(v)) from t').fetchone()[0])" "$drive/dados.sqlite"
+        $count = & $python -I -c "import sqlite3,sys; c=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro', uri=True); print(c.execute('select count(*), sum(length(v)) from t').fetchone()[0])" "$drive/dados.sqlite"
         if ($LASTEXITCODE -ne 0 -or "$count".Trim() -ne '20000') { throw "SQLite could not read the mounted database: $count" }
     }
 
@@ -266,4 +273,29 @@ try {
     }
 } finally { Stop-Mount $mount }
 
+if ($python) {
+    Write-Output 'Checking SQLite journals, competing processes, multi-file commit and rollback.'
+    $sqliteTest = Join-Path (Split-Path $PSScriptRoot -Parent) 'tests/mount-sqlite.py'
+    $sqliteSource = Join-Path $Work 'sqlite'
+    $sqliteArchive = Join-Path $Work 'sqlite.holo'
+    [void][IO.Directory]::CreateDirectory($sqliteSource)
+    & $python -I $sqliteTest prepare $sqliteSource
+    if ($LASTEXITCODE -ne 0) { throw 'Could not prepare writable SQLite fixtures.' }
+    & $Holo pack $sqliteSource $sqliteArchive | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not pack the SQLite archive.' }
+    $mount = Start-Mount $sqliteArchive -Writable
+    try {
+        & $python -I $sqliteTest exercise "$($mount.Drive)\" $Holo $sqliteArchive (Join-Path $Work 'sqlite-published')
+        if ($LASTEXITCODE -ne 0) { throw 'Writable SQLite test failed.' }
+    } finally { Stop-Mount $mount }
+    & $Holo verify $sqliteArchive | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The SQLite archive failed verification.' }
+    $mount = Start-Mount $sqliteArchive
+    try {
+        & $python -I $sqliteTest verify "$($mount.Drive)\"
+        if ($LASTEXITCODE -ne 0) { throw 'SQLite remount test failed.' }
+    } finally { Stop-Mount $mount }
+} else {
+    Write-Warning 'Python 3 was not found. Pass -PythonPath to run the SQLite tests.'
+}
 Write-Output 'Mount checks passed.'

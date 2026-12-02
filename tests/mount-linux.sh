@@ -2,6 +2,7 @@
 set -euo pipefail
 
 holo=$(realpath "${1:?pass the compiled HOLO executable}")
+tests=$(cd -- "$(dirname -- "$0")" && pwd)
 work=$(mktemp -d)
 mounted="$work/mounted"
 pid=''
@@ -109,6 +110,27 @@ pid=$!
 await_mount "$work/remount.log"
 test "$(cat "$mounted/original.txt")" = 'saved through rename'
 test "$(cat "$mounted/new/other.txt")" = 'new entry'
+exec 3>&-
+wait "$pid"
+pid=''
+
+mkdir "$work/sqlite"
+python3 -I "$tests/mount-sqlite.py" prepare "$work/sqlite"
+"$holo" pack "$work/sqlite" "$work/sqlite.holo"
+exec 3<>"$work/control"
+"$holo" mount "$work/sqlite.holo" "$mounted" --write <"$work/control" 3>&- >"$work/sqlite.log" 2>&1 &
+pid=$!
+await_mount "$work/sqlite.log"
+python3 -I "$tests/mount-sqlite.py" exercise "$mounted" "$holo" "$work/sqlite.holo" "$work/sqlite-published"
+exec 3>&-
+wait "$pid"
+pid=''
+"$holo" verify "$work/sqlite.holo"
+exec 3<>"$work/control"
+"$holo" mount "$work/sqlite.holo" "$mounted" <"$work/control" 3>&- >"$work/sqlite-remount.log" 2>&1 &
+pid=$!
+await_mount "$work/sqlite-remount.log"
+python3 -I "$tests/mount-sqlite.py" verify "$mounted"
 exec 3>&-
 wait "$pid"
 pid=''

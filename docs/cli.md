@@ -147,9 +147,15 @@ holo mount dados.holo holo-edicao --write
 
 O modo gravável aceita contêineres 0.7 sem índice semântico. Se o arquivo exigir um dicionário externo, passe `--dict-dir CACHE`. Uma sessão de escrita por contêiner pode ficar aberta enquanto outros processos leem a última geração publicada.
 
-A unidade aceita criação e remoção de arquivos e pastas, escrita em offsets, aumento e truncamento e renomeação sobre um arquivo existente. Um salvamento pode ser confirmado com `FlushFileBuffers` no Windows ou `fsync` no Unix. O HOLO também tenta publicar alterações no fechamento e finaliza as alterações pendentes na desmontagem ordenada. Renomeações e remoções são publicadas durante a operação.
+A unidade aceita criação e remoção de arquivos e pastas, escrita em offsets, aumento e truncamento e renomeação sobre um arquivo existente. Os leitores da mesma unidade veem as alterações pendentes imediatamente. Quem abre o `.holo` diretamente continua lendo a última geração publicada.
 
-As alterações ficam em blocos temporários e o HOLO verifica o novo contêiner antes de publicar. A publicação ainda grava uma nova cópia física e precisa de espaço livre ao lado do original. O horário de modificação e, no Unix, as permissões ajustadas na unidade valem durante a sessão. [Edição transacional](#substituir-uma-entrada-com-publicação-transacional)
+O HOLO publica o conjunto pendente em uma única geração quando o aplicativo chama `FlushFileBuffers` no Windows ou `fsync` no Unix, mesmo com outros arquivos abertos. O fechamento para leitura deixa o lote pendente. A publicação automática por fechamento ocorre ao encerrar a última abertura gravável. Renomeações e remoções também confirmam o conjunto durante a operação. Na desmontagem ordenada, o HOLO confirma o que ainda estiver pendente.
+
+O SQLite foi validado no WinFsp com `journal_mode=DELETE` e `synchronous=EXTRA`, incluindo uma transação com dois bancos ligados por `ATTACH`. O teste cobre bloqueio entre processos, rollback e recuperação a partir do journal publicado no `.holo` após o encerramento abrupto do processo SQLite. Cada sincronização solicitada pelo SQLite é respeitada, de modo que um journal possa permanecer disponível enquanto a transação está em curso. [Commit atômico no SQLite](https://www.sqlite.org/atomiccommit.html)
+
+O WinFsp pode descartar erros de publicação ocorridos ao remover um arquivo no fechamento. O HOLO mantém a última geração publicada e registra a falha. A validação de falta de espaço nessa janela continua pendente. [Implementação do fechamento no WinFsp](https://github.com/winfsp/winfsp/blob/master/src/dll/fuse/fuse_intf.c#L1244-L1291)
+
+As alterações ficam em blocos temporários e o HOLO verifica o novo contêiner antes de publicar. Depois da publicação, arquivos ativos passam a usar a geração recém-gravada como base. Isso libera os blocos temporários já confirmados e permite reaproveitar novamente o conteúdo comprimido. A publicação ainda grava uma nova cópia física e precisa de espaço livre ao lado do original. O horário de modificação e, no Unix, as permissões ajustadas na unidade valem durante a sessão. [Edição transacional](#substituir-uma-entrada-com-publicação-transacional)
 
 Os testes nativos da unidade cobrem o modo somente leitura e o salvamento gravável, incluindo verificação do contêiner após o fechamento. O teste somente leitura no Linux também cobre um offset acima de 4 GiB e compara o hash do contêiner antes e depois da montagem.
 
@@ -176,7 +182,7 @@ A publicação grava uma nova cópia física do contêiner. Grupos de proteção
 | Parte | Entrega atual e próximo critério de aceite |
 | --- | --- |
 | Operações do sistema de arquivos | O modo gravável da CLI conecta WinFsp e FUSE à criação, escrita posicionada, truncamento, renomeação e confirmação da gravação. O teste nativo WinFsp exercita a substituição de arquivo temporário e a remontagem. |
-| Cópia na escrita | A unidade mantém blocos modificados em disco temporário e agrupa as alterações pendentes na publicação. A edição pela unidade ainda recomprime os arquivos modificados ao confirmar a transação. |
+| Alterações agrupadas | Arquivos abertos compartilham as alterações pendentes. A unidade publica o lote nas barreiras de gravação e reutiliza a geração publicada como base. O teste WinFsp inclui um commit SQLite em dois bancos. |
 | Publicação e proteção | A unidade verifica e publica uma nova cópia, incluindo manifesto e paridade. Atualizar apenas regiões físicas exige um mecanismo de gerações que preserve a versão anterior durante o commit. |
 | Recuperação e medições | Os testes cobrem interrupção antes da publicação e reversão de uma renomeação que falha antes de publicar. Ainda é preciso validar os limites da publicação, executar o fluxo nativo em todas as plataformas e medir o custo de operações em arquivos grandes. |
 

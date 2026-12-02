@@ -145,13 +145,14 @@ fn validate_staging(
     staging: &tempfile::NamedTempFile,
     dictionaries: Option<&Path>,
     original: &fs::Metadata,
-) -> io::Result<()> {
+) -> io::Result<Archive<File>> {
     let mut candidate = Archive::open_with_dictionary_dir(staging.reopen()?, dictionaries)?;
     if candidate.verify()?.state() != GroupState::Intact {
         return Err(invalid("edited archive did not pass complete verification"));
     }
     staging.as_file().set_permissions(original.permissions())?;
-    staging.as_file().sync_all()
+    staging.as_file().sync_all()?;
+    Ok(candidate)
 }
 
 #[cfg(not(windows))]

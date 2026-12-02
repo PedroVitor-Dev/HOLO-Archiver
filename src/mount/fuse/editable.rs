@@ -7,7 +7,7 @@ use fuser::{
 };
 
 use super::*;
-use crate::mount::writable::Attributes;
+use crate::mount::writable::{Attributes, OpenFile};
 
 const WRITABLE_TTL: Duration = Duration::ZERO;
 
@@ -84,9 +84,9 @@ impl Volume {
         }
     }
 
-    fn save(&self, reply: ReplyEmpty) {
+    fn save(&self, reply: ReplyEmpty, operation: impl FnOnce(&mut Writable) -> io::Result<()>) {
         let result = self.edit(|state| {
-            state.flush().map_err(|error| {
+            operation(state).map_err(|error| {
                 eprintln!("holo: save failed: {error}");
                 errno(error)
             })
@@ -109,16 +109,21 @@ impl Volume {
         child: &OsStr,
         permissions: u32,
         directory: bool,
-    ) -> Result<FileAttr, Errno> {
+    ) -> Result<(FileAttr, FileHandle), Errno> {
         self.edit(|state| {
             let id = state
                 .create(id(parent)?, name(child)?, directory)
                 .map_err(errno)?;
             state.set_mode(id, permissions).map_err(errno)?;
-            if !directory {
-                state.open_file(id, false).map_err(errno)?;
-            }
-            Ok(self.attr(id, state.attributes(id).map_err(errno)?))
+            let handle = if directory {
+                0
+            } else {
+                state.open_file(id, true, false).map_err(errno)?.raw()
+            };
+            Ok((
+                self.attr(id, state.attributes(id).map_err(errno)?),
+                FileHandle(handle),
+            ))
         })
     }
 }
@@ -207,11 +212,15 @@ impl Filesystem for Volume {
     ) {
         let result = self.edit(|state| {
             state
-                .open_file(id(ino)?, flags.0 & libc::O_TRUNC != 0)
+                .open_file(
+                    id(ino)?,
+                    flags.acc_mode() != OpenAccMode::O_RDONLY,
+                    flags.0 & libc::O_TRUNC != 0,
+                )
                 .map_err(errno)
         });
         match result {
-            Ok(()) => reply.opened(FileHandle(ino.0), FopenFlags::empty()),
+            Ok(handle) => reply.opened(FileHandle(handle.raw()), FopenFlags::empty()),
             Err(error) => reply.error(error),
         }
     }
@@ -229,11 +238,11 @@ impl Filesystem for Volume {
         reply: ReplyCreate,
     ) {
         match self.make(parent, child, mode & !umask, false) {
-            Ok(attr) => reply.created(
+            Ok((attr, handle)) => reply.created(
                 &WRITABLE_TTL,
                 &attr,
                 Generation(0),
-                FileHandle(attr.ino.0),
+                handle,
                 FopenFlags::empty(),
             ),
             Err(error) => reply.error(error),
@@ -251,7 +260,7 @@ impl Filesystem for Volume {
         reply: ReplyEntry,
     ) {
         match self.make(parent, child, mode & !umask, true) {
-            Ok(attr) => reply.entry(&WRITABLE_TTL, &attr, Generation(0)),
+            Ok((attr, _)) => reply.entry(&WRITABLE_TTL, &attr, Generation(0)),
             Err(error) => reply.error(error),
         }
     }
@@ -318,11 +327,15 @@ impl Filesystem for Volume {
         &self,
         _req: &Request,
         _ino: INodeNo,
-        _fh: FileHandle,
+        fh: FileHandle,
         _owner: LockOwner,
         reply: ReplyEmpty,
     ) {
-        self.save(reply);
+        if let Some(handle) = OpenFile::from_raw(fh.0) {
+            self.save(reply, |state| state.flush_on_close(handle));
+        } else {
+            reply.error(Errno::EBADF);
+        }
     }
 
     fn fsync(
@@ -333,7 +346,7 @@ impl Filesystem for Volume {
         _datasync: bool,
         reply: ReplyEmpty,
     ) {
-        self.save(reply);
+        self.save(reply, Writable::flush);
     }
 
     fn fsyncdir(
@@ -344,24 +357,24 @@ impl Filesystem for Volume {
         _datasync: bool,
         reply: ReplyEmpty,
     ) {
-        self.save(reply);
+        self.save(reply, Writable::flush);
     }
 
     fn release(
         &self,
         _req: &Request,
-        ino: INodeNo,
-        _fh: FileHandle,
+        _ino: INodeNo,
+        fh: FileHandle,
         _flags: OpenFlags,
         _owner: Option<LockOwner>,
         _flush: bool,
         reply: ReplyEmpty,
     ) {
-        let result = self.edit(|state| {
-            state.close_file(id(ino)?);
-            Ok(())
-        });
-        reply_empty(reply, result);
+        if let Some(handle) = OpenFile::from_raw(fh.0) {
+            self.save(reply, |state| state.close_file(handle));
+        } else {
+            reply.error(Errno::EBADF);
+        }
     }
 
     fn rename(

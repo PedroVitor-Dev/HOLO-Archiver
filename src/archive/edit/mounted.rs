@@ -74,7 +74,7 @@ impl MountEdit {
         &mut self,
         entries: impl IntoIterator<Item = (String, MountedEntry<'a>)>,
         folder: bool,
-    ) -> io::Result<()> {
+    ) -> io::Result<RandomReader<File>> {
         unchanged(&self.expected, &regular_file(&self.path)?)?;
         let mut staging = staging_file(parent(&self.path))?;
         let mut sink = SplitWriter::new(staging.as_file_mut(), self.protection)?;
@@ -101,12 +101,23 @@ impl MountEdit {
             edit.manifest.entries.push(Entry { path, file });
         }
         edit.finish()?;
-        validate_staging(&staging, self.dictionaries.as_deref(), &self.expected)?;
+        let source = validate_staging(&staging, self.dictionaries.as_deref(), &self.expected)?;
+        let repairs = staging.reopen()?;
+        let next_reader = RandomReader::new(Archive::open_with_dictionary_dir(
+            staging.reopen()?,
+            self.dictionaries.as_deref(),
+        )?);
         let next = staging.as_file().metadata()?;
         unchanged(&self.expected, &regular_file(&self.path)?)?;
         publish(staging, &self.path)?;
         self.expected = next;
+        self.source = source;
+        self.repairs = repairs;
         self.revision += 1;
+        Ok(next_reader)
+    }
+
+    pub(crate) fn sync_directory(&self) -> io::Result<()> {
         #[cfg(unix)]
         File::open(parent(&self.path))?.sync_all()?;
         Ok(())

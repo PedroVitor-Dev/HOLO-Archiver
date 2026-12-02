@@ -4,7 +4,7 @@ use std::time::Duration;
 use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 
 use super::*;
-use crate::mount::writable::Attributes;
+use crate::mount::writable::{Attributes, OpenFile};
 
 const O_TRUNC: c_int = 0x0200;
 const ENOSPC: c_int = 28;
@@ -74,10 +74,8 @@ unsafe fn standard_path<'a>(path: CPath) -> io::Result<&'a str> {
 
 unsafe fn id(volume: &Writable, path: CPath, info: *const FileInfo) -> io::Result<usize> {
     // SAFETY: WinFsp passes its initialized file info when the callback has one.
-    if let Some(info) = unsafe { info.as_ref() }
-        && info.fh != 0
-    {
-        return Ok(info.fh as usize);
+    if let Some(handle) = unsafe { info.as_ref() }.and_then(|info| OpenFile::from_raw(info.fh)) {
+        return Ok(handle.id());
     }
     volume.lookup(unsafe { standard_path(path)? })
 }
@@ -149,8 +147,9 @@ unsafe extern "C" fn open(path: CPath, info: *mut FileInfo) -> c_int {
     edit(|volume| {
         let id = volume.lookup(unsafe { standard_path(path)? })?;
         let info = unsafe { &mut *info };
-        volume.open_file(id, info.flags & O_TRUNC != 0)?;
-        info.fh = id as u64;
+        info.fh = volume
+            .open_file(id, info.flags & O_ACCMODE != 0, info.flags & O_TRUNC != 0)?
+            .raw();
         Ok(0)
     })
 }
@@ -159,8 +158,8 @@ unsafe extern "C" fn create(path: CPath, _mode: u32, info: *mut FileInfo) -> c_i
     edit(|volume| {
         let (parent, name) = volume.destination(unsafe { standard_path(path)? })?;
         let id = volume.create(parent, name, false)?;
-        volume.open_file(id, false)?;
-        unsafe { (*info).fh = id as u64 };
+        let handle = volume.open_file(id, true, false)?;
+        unsafe { (*info).fh = handle.raw() };
         Ok(0)
     })
 }
@@ -219,9 +218,9 @@ unsafe extern "C" fn ftruncate(path: CPath, length: i64, info: *mut FileInfo) ->
     })
 }
 
-unsafe extern "C" fn flush(_path: CPath, _info: *mut FileInfo) -> c_int {
+fn save(operation: impl FnOnce(&mut Writable) -> io::Result<()>) -> c_int {
     edit(|volume| {
-        if let Err(error) = volume.flush() {
+        if let Err(error) = operation(volume) {
             report(&format!("save failed: {error}"));
             return Err(error);
         }
@@ -229,16 +228,22 @@ unsafe extern "C" fn flush(_path: CPath, _info: *mut FileInfo) -> c_int {
     })
 }
 
-unsafe extern "C" fn fsync(path: CPath, _datasync: c_int, info: *mut FileInfo) -> c_int {
-    unsafe { flush(path, info) }
+unsafe extern "C" fn flush(_path: CPath, info: *mut FileInfo) -> c_int {
+    let Some(handle) = unsafe { info.as_ref() }.and_then(|info| OpenFile::from_raw(info.fh)) else {
+        return 0;
+    };
+    save(|volume| volume.flush_on_close(handle))
 }
 
-unsafe extern "C" fn release(path: CPath, info: *mut FileInfo) -> c_int {
-    edit(|volume| {
-        let id = unsafe { id(volume, path, info)? };
-        volume.close_file(id);
-        Ok(0)
-    })
+unsafe extern "C" fn fsync(_path: CPath, _datasync: c_int, _info: *mut FileInfo) -> c_int {
+    save(Writable::flush)
+}
+
+unsafe extern "C" fn release(_path: CPath, info: *mut FileInfo) -> c_int {
+    let Some(handle) = unsafe { info.as_ref() }.and_then(|info| OpenFile::from_raw(info.fh)) else {
+        return -EINVAL;
+    };
+    save(|volume| volume.close_file(handle))
 }
 
 unsafe extern "C" fn opendir(path: CPath, _info: *mut FileInfo) -> c_int {
@@ -281,10 +286,10 @@ unsafe extern "C" fn mkdir(path: CPath, _mode: u32) -> c_int {
 }
 
 fn remove(path: CPath, directory: bool) -> c_int {
-    edit(|volume| {
-        let (parent, name) = volume.destination(unsafe { standard_path(path)? })?;
-        volume.remove(parent, name, directory)?;
-        Ok(0)
+    save(|volume| {
+        let path = unsafe { standard_path(path)? };
+        let (parent, name) = volume.destination(path)?;
+        volume.remove(parent, name, directory)
     })
 }
 
