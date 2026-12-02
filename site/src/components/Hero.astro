@@ -33,6 +33,7 @@ const particles = Array.from({ length: 46 }, () => {
 ---
 
 <section class="hero" id="topo" data-hero data-step="">
+  <div class="hero-backdrop" aria-hidden="true" data-backdrop></div>
   <div class="hero-copy">
     <h1 class="hero-title">
       <span class="hero-line" data-line="compress">Compacte.</span>
@@ -248,6 +249,8 @@ const particles = Array.from({ length: 46 }, () => {
 </section>
 
 <script>
+  import { startBackdrop } from '../scripts/backdrop.ts';
   import { startDemo } from '../scripts/demo/controller.ts';
+  startBackdrop();
   startDemo();
 </script>
