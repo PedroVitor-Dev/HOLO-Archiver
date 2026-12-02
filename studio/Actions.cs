@@ -67,6 +67,13 @@ namespace HoloStudio
             });
             Command("Index", "MenuIndex", "G.SparkleSmall", "G.Sparkle", Index);
             Command("Dictionaries", "MenuDictionaries", "G.Book", "G.BookLines", Dictionaries);
+            Command("MountOnOpen", "MenuMountOnOpen", null, null, () => {
+                settings.MountOnOpen = !settings.MountOnOpen;
+                Check("MountOnOpen", settings.MountOnOpen);
+                settings.Save();
+                return Done;
+            });
+            Check("MountOnOpen", settings.MountOnOpen);
             Command("ThemeSystem", "ThemeSystem", null, null, () => { SetTheme(ThemeMode.System); return Done; });
             Command("ThemeLight", "ThemeLight", null, null, () => { SetTheme(ThemeMode.Light); return Done; });
             Command("ThemeDark", "ThemeDark", null, null, () => { SetTheme(ThemeMode.Dark); return Done; });

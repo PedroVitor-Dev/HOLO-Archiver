@@ -75,7 +75,8 @@ for ($i = 0; $i -lt 1500; $i++) {
     [IO.File]::WriteAllText((Join-Path $folder "nota-$i.txt"), "nota $i " * ($i % 50 + 1))
 }
 New-Item -ItemType Directory -Path (Join-Path $source 'vazia') | Out-Null
-$python = Get-Command python -ErrorAction SilentlyContinue
+$python = Get-Command python -All -CommandType Application -ErrorAction SilentlyContinue |
+    Where-Object { $_.Source -notmatch '[\\/]Microsoft[\\/]WindowsApps[\\/]' } | Select-Object -First 1
 if ($python) {
     & $python.Source -I -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute('create table t(id integer primary key, v text)'); c.executemany('insert into t(v) values(?)', [('linha %d' % i,) for i in range(20000)]); c.commit(); c.close()" (Join-Path $source 'dados.sqlite')
 }

@@ -319,6 +319,7 @@ namespace HoloStudio
         internal int Scale = 100;
         internal bool ShowTree = true;
         internal bool ShowDetails = true;
+        internal bool MountOnOpen;
         internal bool Maximized;
         internal double Width, Height;
         internal readonly List<string> Recent = new List<string>();
@@ -347,6 +348,7 @@ namespace HoloStudio
                             break;
                         case "tree": settings.ShowTree = value != "0"; break;
                         case "details": settings.ShowDetails = value != "0"; break;
+                        case "mountOnOpen": settings.MountOnOpen = value == "1"; break;
                         case "maximized": settings.Maximized = value == "1"; break;
                         case "width":
                             if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out number))
@@ -375,6 +377,7 @@ namespace HoloStudio
                 "scale=" + Scale.ToString(CultureInfo.InvariantCulture),
                 "tree=" + (ShowTree ? "1" : "0"),
                 "details=" + (ShowDetails ? "1" : "0"),
+                "mountOnOpen=" + (MountOnOpen ? "1" : "0"),
                 "maximized=" + (Maximized ? "1" : "0"),
                 "width=" + Width.ToString(CultureInfo.InvariantCulture),
                 "height=" + Height.ToString(CultureInfo.InvariantCulture)

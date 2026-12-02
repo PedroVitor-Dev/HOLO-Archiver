@@ -87,6 +87,20 @@ O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de
 - Uma janela pequena de progresso só aparece quando a operação demora. **Cancelar** interrompe o trabalho sem deixar saída parcial. Um erro mostra a mensagem e oferece abrir o arquivo no Studio para verificar ou reparar.
 - Os comandos usam o ícone do HOLO e aparecem também com vários itens selecionados. Extrair vários `.holo` de uma vez extrai cada um. O menu clássico do Windows tem rótulos fixos, então o comando não mostra o nome da pasta de destino.
 
+### Prova de leitura de 50 GiB
+
+Em Windows com WinFsp, um arquivo esparso de 50 GiB lógicos gerou um `.holo` de 9.655 bytes. A unidade ficou pronta em 44 ms nessa execução. O teste leu marcadores em três posições, incluindo além de 25 GiB e perto do fim, conferiu o EOF, desmontou e verificou que o SHA-256 do contêiner permaneceu igual. Essa amostra mede endereçamento e montagem sob demanda. O teste com um contêiner físico de 50 GB continua pendente.
+
+```powershell
+.\studio\mount-large-smoke.ps1 -Holo .\target\release\holo.exe -Work .\target\mount-50g
+```
+
+A montagem atual é somente leitura no Windows. Linux e macOS ainda precisam de um backend de montagem. Editar na unidade exigirá transações de escrita que publiquem dados, metadados e paridade juntos, com testes de interrupção no meio do salvamento e recuperação da versão anterior.
+
+### Montar ao dar duplo clique
+
+Ative **Ferramentas → Montar .holo por duplo clique**. Se o HOLO Studio for o aplicativo associado a `.holo` e o WinFsp estiver disponível, o duplo clique inicia a montagem e abre a unidade no Explorador. Sem WinFsp, o Studio abre o arquivo normalmente. Se o driver estiver instalado e a montagem falhar, a janela oferece abrir no Studio.
+
 ### ZIP, 7Z, TAR.GZ e RAR
 
 O Studio oferece extração de `.zip`, `.7z` e `.tar.gz` pelo botão **Abrir**, por arrastar e soltar e pelo menu do Explorador. A extração usa o `tar.exe` do Windows e depende dos formatos aceitos por essa versão. Arquivos com senha e entradas com links ficam fora deste fluxo.

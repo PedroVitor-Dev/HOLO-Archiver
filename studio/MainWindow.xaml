@@ -148,6 +148,7 @@
         </MenuItem>
         <MenuItem Header="_Ferramentas">
           <MenuItem Name="MenuIndex" Header="Gravar cópia com _índice semântico…"/>
+          <MenuItem Name="MenuMountOnOpen" Header="Montar .holo por _duplo clique"/>
           <MenuItem Name="MenuDictionaries" Header="_Dicionários…"/>
         </MenuItem>
         <MenuItem Header="E_xibir">

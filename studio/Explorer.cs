@@ -126,12 +126,12 @@ namespace HoloStudio
             }
             working = false;
             if (failure != null && !quiet) {
-                bool archive = mode != Pack && mode != Mount && File.Exists(path) && !ExternalArchive.Is(path);
+                bool archive = mode != Pack && File.Exists(path) && string.Equals(Path.GetExtension(path), ".holo", StringComparison.OrdinalIgnoreCase);
                 string text = failure is System.ComponentModel.Win32Exception
                     ? "Não foi possível iniciar o motor HOLO (holo.exe). " + failure.Message : Studio.Clean(failure.Message);
                 int choice = await Ask("Não foi possível concluir", text, "Fechar", archive ? "Abrir no HOLO Studio" : null, true);
                 if (choice == 1)
-                    Process.Start(Process.GetCurrentProcess().MainModule.FileName, "\"" + Path.GetFullPath(path) + "\"");
+                    Process.Start(Process.GetCurrentProcess().MainModule.FileName, "--open \"" + Path.GetFullPath(path) + "\"");
             }
             finished = true;
             showTimer.Stop();

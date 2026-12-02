@@ -44,6 +44,9 @@ namespace HoloStudio
                     return Explorer.Run(application, engine, args, selection);
                 if (args.Length >= 2 && args[0] == "--screenshot")
                     return Smoke.Screenshot(application, engine, args);
+                if (args.Length == 1 && settings.MountOnOpen && MountSession.WinFspInstalled
+                    && File.Exists(args[0]) && string.Equals(Path.GetExtension(args[0]), ".holo", StringComparison.OrdinalIgnoreCase))
+                    return Explorer.Run(application, engine, new[] { Explorer.Mount, args[0] }, null);
                 var studio = new Studio(engine, settings);
                 if (args.Length == 2 && args[0] == "--smoke-workflow")
                     return Smoke.RunWorkflow(application, studio, args[1]);
@@ -52,6 +55,9 @@ namespace HoloStudio
                 if (args.Length == 2 && args[0] == "--compress") {
                     string source = Path.GetFullPath(args[1]);
                     studio.Window.Loaded += async (sender, e) => await studio.Compress(source);
+                } else if (args.Length == 2 && args[0] == "--open") {
+                    string target = Path.GetFullPath(args[1]);
+                    studio.Window.Loaded += async (sender, e) => await studio.OpenArchive(target);
                 } else if (args.Length == 1) {
                     string target = Path.GetFullPath(args[0]);
                     studio.Window.Loaded += async (sender, e) => {
