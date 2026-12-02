@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
+use std::sync::Arc;
 
 use raptorq::{Decoder, Encoder, EncodingPacket, ObjectTransmissionInformation, PayloadId};
 
@@ -28,6 +29,7 @@ use super::{CHUNK_MAX, invalid};
 use crate::MAX_INPUT;
 
 pub(super) const MAGIC: &[u8; 6] = b"HOLO\x00\x07";
+pub(super) mod generations;
 const HEADER_LEN: usize = 32;
 const SYMBOL: usize = 1024;
 /// Bytes of truncated BLAKE3 per symbol in the integrity map.
@@ -259,7 +261,10 @@ impl<'a> SplitWriter<'a> {
     }
 
     pub fn reuse_repairs(&mut self, layout: &'a Layout, source: File, length: u64) {
-        if self.geometry == layout.geometry && self.geometry.divisor != 0 {
+        if layout.generation.is_none()
+            && self.geometry == layout.geometry
+            && self.geometry.divisor != 0
+        {
             self.reusable = Some(ReusableRepairs::new(layout, source, length));
         }
     }
@@ -950,9 +955,13 @@ fn read_at(
 }
 
 fn parse_header(bytes: &[u8]) -> Option<(usize, usize)> {
+    let mut body: [u8; 24] = bytes.get(..24)?.try_into().ok()?;
+    if body.starts_with(generations::MAGIC) {
+        body[5] = MAGIC[5];
+    }
     (bytes.len() == HEADER_LEN
-        && bytes.starts_with(MAGIC)
-        && blake3::hash(&bytes[..24]).as_bytes()[..8] == bytes[24..32])
+        && body.starts_with(MAGIC)
+        && blake3::hash(&body).as_bytes()[..8] == bytes[24..32])
         .then(|| {
             (
                 u64::from_le_bytes(bytes[8..16].try_into().unwrap()) as usize,
@@ -961,19 +970,22 @@ fn parse_header(bytes: &[u8]) -> Option<(usize, usize)> {
         })
 }
 
-/// Where everything of an opened 0.7 archive is.
+/// Where the compressed chunks and repair symbols of an opened split archive are.
+#[derive(Clone)]
 pub(super) struct Layout {
     regions: Regions,
     location: Vec<(usize, usize)>,
-    map: Vec<u8>,
+    map: Arc<[u8]>,
     /// Shifts to try for data symbols, no shift first.
     drifts: Vec<i64>,
     pub geometry: Geometry,
     pub index: Option<IndexDescriptor>,
     /// Whether each chunk serves as a delta base, so readers keep its content.
     pub bases: Vec<bool>,
+    generation: Option<generations::Layout>,
 }
 
+#[derive(Clone)]
 pub(super) struct Opened {
     pub layout: Layout,
     pub manifest: Manifest,
@@ -1098,11 +1110,12 @@ pub(super) fn open(source: &mut (impl Read + Seek), end: u64) -> io::Result<Open
         layout: Layout {
             regions,
             location,
-            map: metadata.map,
+            map: metadata.map.into(),
             drifts: distinct,
             geometry: metadata.geometry,
             index: metadata.index,
             bases,
+            generation: None,
         },
         manifest: metadata.manifest,
         header_intact: header.is_some_and(|(_, length)| length == end),
@@ -1130,9 +1143,8 @@ impl Layout {
         self.location[chunk].0
     }
 
-    fn map_entry(&self, group: usize, esi: usize) -> &[u8] {
-        let index = self.regions.groups[group].map + esi;
-        &self.map[index * MAP..(index + 1) * MAP]
+    pub fn is_generation(&self) -> bool {
+        self.generation.is_some()
     }
 
     /// The stored payload of a chunk as found at its position, unchecked. With `ahead`, the whole
@@ -1169,10 +1181,20 @@ impl Layout {
         source: &mut (impl Read + Seek),
         end: usize,
         group: usize,
+        map: &[u8],
     ) -> io::Result<Vec<Option<Vec<u8>>>> {
-        let span = self.regions.groups[group].clone();
+        let span = &self.regions.groups[group];
         let mut symbols = vec![None; span.k + span.r];
-        for &drift in &self.drifts {
+        let drifts = if self
+            .generation
+            .as_ref()
+            .is_some_and(|generation| generation.groups[group].is_added())
+        {
+            &[0][..]
+        } else {
+            &self.drifts
+        };
+        for &drift in drifts {
             if symbols.iter().all(Option::is_some) {
                 break;
             }
@@ -1189,7 +1211,9 @@ impl Layout {
                 span.parity.len(),
             )?;
             for (esi, symbol) in data.chunks(SYMBOL).chain(parity.chunks(SYMBOL)).enumerate() {
-                if symbols[esi].is_none() && symbol_digest(symbol) == self.map_entry(group, esi) {
+                if symbols[esi].is_none()
+                    && symbol_digest(symbol) == map[esi * MAP..(esi + 1) * MAP]
+                {
                     let mut symbol = symbol.to_vec();
                     symbol.resize(SYMBOL, 0);
                     symbols[esi] = Some(symbol);
@@ -1206,12 +1230,40 @@ impl Layout {
         end: u64,
         group: usize,
     ) -> io::Result<Outcome> {
-        let symbols = self.symbols(source, end as usize, group)?;
-        let span = self.regions.groups[group].clone();
+        let span = &self.regions.groups[group];
+        let owned;
+        let recorded = self
+            .generation
+            .as_ref()
+            .map(|generation| generation.groups[group].checked_map(source, end as usize, span))
+            .transpose();
+        let (map, maps_intact) = match recorded {
+            Ok(Some(Some((bytes, intact)))) => {
+                owned = bytes;
+                (&owned[..], intact)
+            }
+            Ok(_) => (
+                &self.map[span.map * MAP..(span.map + span.k + span.r) * MAP],
+                true,
+            ),
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+                return Ok(Outcome {
+                    bytes: None,
+                    health: GroupHealth {
+                        state: GroupState::Missing,
+                        expected: span.k + span.r,
+                        valid: 0,
+                        duplicates: 0,
+                    },
+                });
+            }
+            Err(error) => return Err(error),
+        };
+        let symbols = self.symbols(source, end as usize, group, map)?;
         let length = span.source.len();
         let valid = symbols.iter().filter(|symbol| symbol.is_some()).count();
         let mut health = GroupHealth {
-            state: if valid == symbols.len() {
+            state: if maps_intact && valid == symbols.len() {
                 GroupState::Intact
             } else {
                 GroupState::Recovered
@@ -1247,7 +1299,7 @@ impl Layout {
             bytes
                 .chunks(SYMBOL)
                 .enumerate()
-                .all(|(esi, symbol)| symbol_digest(symbol) == self.map_entry(group, esi))
+                .all(|(esi, symbol)| symbol_digest(symbol) == map[esi * MAP..(esi + 1) * MAP])
         });
         if !consistent {
             health.state = GroupState::Missing;

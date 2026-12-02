@@ -1,0 +1,39 @@
+# Formato 0.8 e gravação incremental
+
+Use `holo pack Origem dados.holo --format 0.8` para criar um contêiner com gerações. O primeiro salvamento pela unidade também converte um contêiner 0.7 elegível. Os leitores precisam reconhecer a versão 0.8 para mostrar as gerações novas.
+
+## Disposição física
+
+O contêiner começa com 32 bytes. Um arquivo convertido mantém o conteúdo e a paridade da base 0.7 nos deslocamentos originais. Após confirmar a primeira geração, o HOLO atualiza o byte de versão no cabeçalho. Um arquivo criado em 0.8 começa com um cabeçalho próprio e tem os grupos da primeira geração logo depois.
+
+- Cada grupo novo contém os blocos comprimidos, os símbolos RaptorQ do grupo e duas cópias do mapa de integridade. A proteção segue o perfil escolhido na criação do arquivo.
+- O manifesto registra o caminho e a ordem dos blocos de cada arquivo, as dependências delta e as localizações físicas dos grupos. Grupos existentes ficam referenciados nos deslocamentos em que já estavam.
+- Duas cópias comprimidas da atualização do manifesto precedem dois registros de publicação de 96 bytes. Cada registro contém a posição da atualização, seu BLAKE3, o fim da base, o perfil de proteção e um checksum que cobre o registro.
+
+## Salvamento e recuperação
+
+O HOLO lê os blocos que podem ter mudado, compara seus hashes e reaproveita os blocos idênticos. Grava os novos blocos, calcula a proteção dos novos grupos e confere esses grupos por leitura. O payload e o manifesto são sincronizados antes da gravação do registro de publicação. O HOLO sincroniza a publicação antes de confirmar o salvamento ao aplicativo.
+
+O leitor começa pelo fim. Se houver uma gravação interrompida, procura para trás o registro completo mais recente. Uma cópia íntegra do manifesto permite recuperar a geração. Se o registro estiver íntegro e ambas as cópias do manifesto falharem, a leitura informa o erro. Na próxima gravação, o HOLO descarta qualquer sufixo posterior ao último registro válido.
+
+Uma edição pequena grava apenas as mudanças nas tabelas do manifesto e aponta para a geração anterior. Depois de 16 atualizações parciais consecutivas, ou em uma mudança estrutural maior, o HOLO grava um manifesto completo para limitar o trabalho de reabertura. A confirmação ainda percorre os metadados em memória. Os dados comprimidos, mapas e paridade dos grupos anteriores permanecem nos mesmos deslocamentos. Use `holo heal dados.holo compactado.holo` para gravar uma cópia que contém apenas os grupos necessários à geração atual.
+
+## Integridade e compatibilidade
+
+Na extração, o HOLO verifica o BLAKE3 de cada bloco e usa a ordem autenticada pelo manifesto. Entradas alteradas com vários blocos podem exibir `-` no campo de hash agregado de `list --long`. Isso permite confirmar uma edição pequena sem recalcular o BLAKE3 linear do arquivo inteiro. Entradas empacotadas e entradas preservadas mantêm o digest agregado quando disponível.
+
+A opção 0.8 usa blocos de entrada de até 64 KiB em posições fixas na criação. O formato padrão do comando `pack` continua em 0.7. A edição montada aceita arquivos 0.7 e 0.8 sem índice semântico. Em contêineres 0.8, `patch-entry` e `replace-entry` também confirmam por acréscimo. [Comandos de montagem e edição](cli.md#editar-pela-unidade)
+
+## Medição no WinFsp
+
+Um arquivo de origem incompressível de 50 GiB gerou um `.holo` sem dados esparsos. A medição usou `--format 0.8 --protection none --no-structured`. A unidade estava aberta e já havia lido um byte no ponto de gravação. Foi alterado um byte a 25 GiB mais 12.346 bytes, com confirmação explícita via `FlushFileBuffers`.
+
+| Métrica | Resultado |
+| --- | ---: |
+| Tamanho do contêiner antes da edição | 54.652.694.526 bytes |
+| Crescimento físico | 67.424 bytes |
+| Bytes lidos pelo processo HOLO durante a medição | 132.096 bytes |
+| Bytes escritos pelo processo HOLO durante a medição | 132.960 bytes |
+| Tempo para editar e confirmar | 776 ms |
+
+O teste remontou o contêiner e leu o byte alterado e outro byte em uma região preservada. Um teste separado com proteção normal danifica o payload de um grupo acrescentado e verifica sua recuperação por RaptorQ.

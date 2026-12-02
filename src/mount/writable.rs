@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::ROOT;
-use crate::archive::{MOUNT_FILE_LIMIT, MountEdit, MountedEntry, RandomReader, mounted_path};
+use crate::archive::{
+    MOUNT_FILE_LIMIT, MountEdit, MountedContent, MountedEntry, RandomReader, mounted_path,
+};
 
 const BLOCK: u64 = 64 * 1024;
 type Reader = Arc<Mutex<RandomReader<File>>>;
@@ -494,13 +496,14 @@ impl Writable {
         }
         let mut entries = Vec::new();
         Self::collect_nodes(&self.nodes, ROOT, "", &mut entries)?;
+        entries.sort_by(|left, right| left.0.split('/').cmp(right.0.split('/')));
         let folder = self.folder || !matches!(entries.as_slice(), [(_, _, Some(_))]);
         let ids: Vec<_> = entries.iter().map(|&(_, id, _)| id).collect();
         let mut changed: Vec<_> = entries
             .iter()
             .map(|(_, _, file)| {
                 file.filter(|file| file.changed())
-                    .map(|file| Content { file, offset: 0 })
+                    .map(|file| Content { file })
             })
             .collect();
         let reader = self.transaction.commit(
@@ -512,6 +515,7 @@ impl Writable {
                         (Some(file), Some(read)) => MountedEntry::Changed {
                             read,
                             size: file.size,
+                            original: file.original.as_ref().map(|(entry, _)| *entry),
                         },
                         (Some(file), None) => {
                             MountedEntry::Original(file.original.as_ref().unwrap().0)
@@ -538,7 +542,7 @@ impl Writable {
 
     fn sync_publication(&mut self) -> io::Result<()> {
         if self.needs_sync {
-            self.transaction.sync_directory()?;
+            self.transaction.sync_publication()?;
             self.needs_sync = false;
         }
         Ok(())
@@ -574,14 +578,23 @@ impl Writable {
 
 struct Content<'a> {
     file: &'a Data,
-    offset: u64,
 }
 
-impl Read for Content<'_> {
-    fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
-        let count = self.file.read(self.offset, bytes)?;
-        self.offset += count as u64;
-        Ok(count)
+impl MountedContent for Content<'_> {
+    fn read_at(&mut self, offset: u64, bytes: &mut [u8]) -> io::Result<usize> {
+        self.file.read(offset, bytes)
+    }
+
+    fn unchanged(&self, offset: u64, length: usize) -> bool {
+        let end = offset + length as u64;
+        end <= self.file.base_limit
+            && self.file.overlay.as_ref().is_none_or(|overlay| {
+                overlay
+                    .blocks
+                    .range(offset / BLOCK..=(end - 1) / BLOCK)
+                    .next()
+                    .is_none()
+            })
     }
 }
 

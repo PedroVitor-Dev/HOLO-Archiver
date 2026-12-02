@@ -12,7 +12,7 @@ mod shared;
 mod split;
 mod writer;
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::Path;
@@ -30,7 +30,7 @@ pub use codec::{Dictionary, Domain, RoutingStats};
     target_os = "linux",
     all(target_os = "macos", feature = "macfuse")
 ))]
-pub(crate) use edit::{MOUNT_FILE_LIMIT, MountEdit, MountedEntry, mounted_path};
+pub(crate) use edit::{MOUNT_FILE_LIMIT, MountEdit, MountedContent, MountedEntry, mounted_path};
 pub use edit::{patch_entry, replace_entry};
 pub use protection::{GroupHealth, GroupState};
 pub use random::RandomReader;
@@ -89,23 +89,12 @@ impl<R: Read + Seek> Archive<R> {
     pub fn open_with_dictionary_dir(mut source: R, directory: Option<&Path>) -> io::Result<Self> {
         let _open = profile::scope(Phase::Open);
         let end = source.seek(SeekFrom::End(0))?;
+        if let Some((opened, committed_end)) = split::generations::open(&mut source, end)? {
+            return Self::from_split(source, committed_end, opened, directory);
+        }
         if split::detect(&mut source, end)? {
             let opened = split::open(&mut source, end)?;
-            let decoder = BlockDecoder::new(opened.manifest.dictionary.as_deref(), directory)?;
-            return Ok(Self {
-                source,
-                end,
-                interleaved: false,
-                shared: None,
-                split: Some(opened.layout),
-                header_intact: opened.header_intact,
-                metadata_health: vec![opened.metadata],
-                manifest: opened.manifest,
-                canonical: Vec::new(),
-                footer: split::MAGIC.to_vec(),
-                index_offset: 0,
-                decoder,
-            });
+            return Self::from_split(source, end, opened, directory);
         }
         let footer_guess = end
             .checked_sub(protected_len(FOOTER_SIZE) as u64)
@@ -235,9 +224,41 @@ impl<R: Read + Seek> Archive<R> {
         self.decoder.require_dictionary()
     }
 
+    fn from_split(
+        source: R,
+        end: u64,
+        opened: split::Opened,
+        directory: Option<&Path>,
+    ) -> io::Result<Self> {
+        let decoder = BlockDecoder::new(opened.manifest.dictionary.as_deref(), directory)?;
+        let magic = if opened.layout.is_generation() {
+            split::generations::MAGIC
+        } else {
+            split::MAGIC
+        };
+        Ok(Self {
+            source,
+            end,
+            interleaved: false,
+            shared: None,
+            split: Some(opened.layout),
+            header_intact: opened.header_intact,
+            metadata_health: vec![opened.metadata],
+            manifest: opened.manifest,
+            canonical: Vec::new(),
+            footer: magic.to_vec(),
+            index_offset: 0,
+            decoder,
+        })
+    }
+
     pub fn entries(&self) -> impl Iterator<Item = EntryInfo<'_>> {
         let chunks = &self.manifest.chunks;
-        // The manifest validation guarantees that chunks appear in first-use order.
+        let mut generation = self
+            .split
+            .as_ref()
+            .filter(|layout| layout.is_generation())
+            .map(|_| HashSet::new());
         self.manifest
             .entries
             .iter()
@@ -245,6 +266,14 @@ impl<R: Read + Seek> Archive<R> {
                 let stored = entry.file.as_ref().map(|file| {
                     let mut stored = 0;
                     for &id in &file.chunks {
+                        if let Some(seen) = &mut generation {
+                            let mut next = Some(id);
+                            while let Some(id) = next.filter(|&id| seen.insert(id)) {
+                                stored += chunks[id].stored as u64;
+                                next = chunks[id].base;
+                            }
+                            continue;
+                        }
                         if id == *next_chunk {
                             stored += chunks[id].stored as u64;
                             *next_chunk += 1;
@@ -256,7 +285,11 @@ impl<R: Read + Seek> Archive<R> {
                     path: &entry.path,
                     size: entry.file.as_ref().map(|file| file.size),
                     stored,
-                    hash: entry.file.as_ref().map(|file| file.hash.as_str()),
+                    hash: entry
+                        .file
+                        .as_ref()
+                        .map(|file| file.hash.as_str())
+                        .filter(|hash| !hash.is_empty()),
                 })
             })
     }
@@ -565,13 +598,16 @@ impl<R: Read + Seek> ChunkReader<'_, R> {
         let mut digest = blake3::Hasher::new();
         for &id in &file.chunks {
             let data = self.decoded_chunk(id)?;
-            profile::time(Phase::ContentCheck, || digest.update(&data));
+            if !file.hash.is_empty() {
+                profile::time(Phase::ContentCheck, || digest.update(&data));
+            }
             profile::time(Phase::OutputWrite, || output.write_all(&data))?;
         }
-        if profile::time(Phase::ContentCheck, || digest.finalize())
-            .to_hex()
-            .as_str()
-            != file.hash
+        if !file.hash.is_empty()
+            && profile::time(Phase::ContentCheck, || digest.finalize())
+                .to_hex()
+                .as_str()
+                != file.hash
         {
             return Err(invalid("decoded file does not match its manifest digest"));
         }

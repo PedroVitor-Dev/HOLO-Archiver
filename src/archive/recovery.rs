@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs::File;
 use std::io::{self, ErrorKind, Read, Seek, Write};
 use std::path::Path;
@@ -81,7 +82,7 @@ impl<R: Read + Seek> Archive<R> {
         let first_chunk = report.groups.len();
         let (manifest, mut reader) = self.parts();
         let mut shared_reports = Vec::new();
-        let mut split_groups = 0;
+        let mut split_groups = HashSet::new();
         for id in 0..manifest.chunks.len() {
             if let Some(layout) = reader.shared {
                 let group_id = layout.locations[id].group;
@@ -97,14 +98,13 @@ impl<R: Read + Seek> Archive<R> {
             }
             let mut outcome = reader.recover(id)?;
             if let Some(layout) = reader.split
-                && layout.group_of(id) == split_groups
+                && split_groups.insert(layout.group_of(id))
             {
                 shared_reports.push(NamedGroup {
-                    name: format!("group:{split_groups}"),
+                    name: format!("group:{}", layout.group_of(id)),
                     health: outcome.health,
                     error: None,
                 });
-                split_groups += 1;
             }
             let error = outcome
                 .bytes
@@ -220,8 +220,20 @@ impl<R: Read + Seek> Archive<R> {
             .as_ref()
             .and_then(|layout| layout.geometry.protection())
             .ok_or_else(|| invalid("unknown protection geometry"))?;
-        let mut writer = SplitWriter::new(output, protection)?;
         let (manifest, mut reader) = self.parts();
+        if index.is_none() && reader.split.is_some_and(|layout| layout.is_generation()) {
+            let mut writer = super::split::generations::Writer::standalone(output, protection)?;
+            for id in 0..manifest.chunks.len() {
+                let (payload, _) = reader.recover(id)?.required(&format!("chunk:{id}"))?;
+                writer.add_payload(&payload)?;
+            }
+            writer.finish_pack(manifest.clone())?;
+            return Ok(());
+        }
+        let mut writer = SplitWriter::new(output, protection)?;
+        if reader.split.is_some_and(|layout| layout.is_generation()) {
+            return super::edit::flatten(writer, manifest, &mut reader, index);
+        }
         for id in 0..manifest.chunks.len() {
             let (payload, _) = reader.recover(id)?.required(&format!("chunk:{id}"))?;
             writer.add(&payload)?;

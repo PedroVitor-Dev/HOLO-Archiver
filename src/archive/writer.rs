@@ -39,6 +39,8 @@ pub enum Container {
     V05,
     /// Separate data, metadata and parity regions with a chosen protection level (HOLO 1.1).
     V07(Protection),
+    /// Append-only generations, with fixed blocks for large incompressible inputs.
+    V08(Protection),
 }
 
 #[derive(Default)]
@@ -167,6 +169,14 @@ fn pack_in_format(
             Some(DeltaEncoder::new()?),
             (split::MAX_ENTRIES, split::MAX_CHUNKS, split::MAX_REFS),
         ),
+        Container::V08(protection) => (
+            Sink::Generation(Box::new(split::generations::Writer::standalone(
+                staging.as_file_mut(),
+                protection,
+            )?)),
+            Some(DeltaEncoder::new()?),
+            (split::MAX_ENTRIES, split::MAX_CHUNKS, split::MAX_REFS),
+        ),
         Container::V05 => (
             Sink::Classic(staging.as_file_mut()),
             None,
@@ -251,6 +261,7 @@ fn pack_in_format(
 enum Sink<'a> {
     Classic(&'a mut File),
     Split(Box<SplitWriter<'a>>),
+    Generation(Box<split::generations::Writer<'a>>),
 }
 
 struct Writer<'a> {
@@ -274,7 +285,9 @@ impl Writer<'_> {
     fn file(&mut self) -> &mut File {
         match &mut self.sink {
             Sink::Classic(file) => file,
-            Sink::Split(_) => unreachable!("the 0.7 writer has no classic frames"),
+            Sink::Split(_) | Sink::Generation(_) => {
+                unreachable!("the split writers have no classic frames")
+            }
         }
     }
 
@@ -337,14 +350,34 @@ impl Writer<'_> {
             (&file).take(before.len().saturating_add(1)),
             Phase::SourceRead,
         );
-        let mut boundaries = StreamCDC::new(source, CHUNK_MIN, CHUNK_AVG, CHUNK_MAX);
+        let mut boundaries: Box<dyn Iterator<Item = io::Result<Vec<u8>>>> =
+            if matches!(self.sink, Sink::Generation(_)) {
+                let mut source = source;
+                Box::new(std::iter::from_fn(move || {
+                    let mut bytes = Vec::with_capacity(CHUNK_MAX);
+                    match source
+                        .by_ref()
+                        .take(CHUNK_MAX as u64)
+                        .read_to_end(&mut bytes)
+                    {
+                        Ok(0) => None,
+                        Ok(_) => Some(Ok(bytes)),
+                        Err(error) => Some(Err(error)),
+                    }
+                }))
+            } else {
+                Box::new(
+                    StreamCDC::new(source, CHUNK_MIN, CHUNK_AVG, CHUNK_MAX)
+                        .map(|item| item.map(|chunk| chunk.data).map_err(io::Error::other)),
+                )
+            };
         loop {
             let chunking = profile::scope_excluding(Phase::Chunking, Phase::SourceRead);
             let Some(item) = boundaries.next() else {
                 break;
             };
             drop(chunking);
-            let data = item.map_err(io::Error::other)?.data;
+            let data = item?;
             self.refs += 1;
             size += data.len() as u64;
             if self.refs > self.limits.2 || size > before.len() {
@@ -388,7 +421,7 @@ impl Writer<'_> {
                 .dictionary
                 .map(|dict| dict.digest().to_hex().to_string());
         }
-        if let Sink::Split(sink) = &mut self.sink {
+        if !matches!(self.sink, Sink::Classic(_)) {
             let routed = payload.len();
             let delta = match &mut self.delta {
                 Some(delta) => profile::time(Phase::Encode, || {
@@ -400,7 +433,11 @@ impl Writer<'_> {
                 Some((base, encoded)) => (super::codec::Codec::Id(DELTA), Some(base), encoded),
                 None => (codec.tag(), None, payload.into_owned()),
             };
-            profile::time(Phase::ArchiveWrite, || sink.add(&payload))?;
+            profile::time(Phase::ArchiveWrite, || match &mut self.sink {
+                Sink::Split(sink) => sink.add(&payload),
+                Sink::Generation(sink) => sink.add_payload(&payload),
+                Sink::Classic(_) => unreachable!(),
+            })?;
             self.stats.delta += usize::from(base.is_some());
             self.manifest.chunks.push(Chunk {
                 offset: 0,
@@ -483,6 +520,11 @@ impl Writer<'_> {
 
     fn finish(mut self, header: &[u8; 6]) -> io::Result<PackStats> {
         self.stats.routing = std::mem::take(&mut self.encoder.stats);
+        if let Sink::Generation(sink) = self.sink {
+            self.stats.archive_bytes =
+                profile::time(Phase::Manifest, || sink.finish_pack(self.manifest))?;
+            return Ok(self.stats);
+        }
         if let Sink::Split(sink) = self.sink {
             self.stats.archive_bytes =
                 profile::time(Phase::Manifest, || sink.finish(&self.manifest, None))?;

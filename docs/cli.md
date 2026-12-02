@@ -15,7 +15,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | --- | --- |
 | `holo --help` | Mostra os comandos disponíveis. |
 | `holo --version` | Mostra a versão do executável, como `holo 1.1.2`. |
-| `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured | --no-structured] [--protection normal | high | none] [--format 0.7 | 0.5]` | Empacota um arquivo ou o conteúdo de uma pasta no formato 0.7, com a proteção normal por padrão. A saída de uma pasta deve ficar fora da árvore de origem. |
+| `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured | --no-structured] [--protection normal | high | none] [--format 0.8 | 0.7 | 0.5]` | Empacota um arquivo ou o conteúdo de uma pasta no formato 0.7, com a proteção normal por padrão. Use 0.8 para criar um contêiner com gerações. A saída de uma pasta deve ficar fora da árvore de origem. |
 | `holo pack-items SAÍDA.holo ITEM ITEM... [opções do pack]` | Empacota vários arquivos e pastas como entradas de primeiro nível de um arquivo de pasta. Os nomes dos itens devem ser diferentes. |
 | `holo list ARQUIVO.holo [--long]` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. Com `--long`, acrescenta o resumo do contêiner, os bytes comprimidos e o BLAKE3 de cada arquivo. |
 | `holo preview ARQUIVO.holo ENTRADA OFFSET TAMANHO` | Mostra uma prévia de texto a partir do deslocamento em bytes. O resultado termina no fim da entrada ou no limite solicitado, de até 65.536 bytes. |
@@ -145,7 +145,7 @@ mkdir holo-edicao
 holo mount dados.holo holo-edicao --write
 ```
 
-O modo gravável aceita contêineres 0.7 sem índice semântico. Se o arquivo exigir um dicionário externo, passe `--dict-dir CACHE`. Uma sessão de escrita por contêiner pode ficar aberta enquanto outros processos leem a última geração publicada.
+O modo gravável aceita contêineres 0.7 e 0.8 sem índice semântico. O primeiro salvamento de um 0.7 converte o contêiner para 0.8. Se o arquivo exigir um dicionário externo, passe `--dict-dir CACHE`. Uma sessão de escrita por contêiner pode ficar aberta enquanto outros processos leem a última geração publicada.
 
 A unidade aceita criação e remoção de arquivos e pastas, escrita em offsets, aumento e truncamento e renomeação sobre um arquivo existente. Os leitores da mesma unidade veem as alterações pendentes imediatamente. Quem abre o `.holo` diretamente continua lendo a última geração publicada.
 
@@ -155,7 +155,7 @@ O SQLite foi validado no WinFsp com `journal_mode=DELETE` e `synchronous=EXTRA`,
 
 O WinFsp pode descartar erros de publicação ocorridos ao remover um arquivo no fechamento. O HOLO mantém a última geração publicada e registra a falha. A validação de falta de espaço nessa janela continua pendente. [Implementação do fechamento no WinFsp](https://github.com/winfsp/winfsp/blob/master/src/dll/fuse/fuse_intf.c#L1244-L1291)
 
-As alterações ficam em blocos temporários e o HOLO verifica o novo contêiner antes de publicar. Depois da publicação, arquivos ativos passam a usar a geração recém-gravada como base. Isso libera os blocos temporários já confirmados e permite reaproveitar novamente o conteúdo comprimido. A publicação ainda grava uma nova cópia física e precisa de espaço livre ao lado do original. O horário de modificação e, no Unix, as permissões ajustadas na unidade valem durante a sessão. [Edição transacional](#substituir-uma-entrada-com-publicação-transacional)
+As alterações ficam em blocos temporários até a confirmação. O HOLO acrescenta ao contêiner os blocos efetivamente alterados, a proteção RaptorQ desses grupos e duas cópias da atualização do manifesto. Depois da publicação, os arquivos ativos passam a usar a geração recém-gravada como base e liberam os blocos temporários já confirmados. O horário de modificação e, no Unix, as permissões ajustadas na unidade valem durante a sessão. [Formato 0.8](format-v0.8.md)
 
 Os testes nativos da unidade cobrem o modo somente leitura e o salvamento gravável, incluindo verificação do contêiner após o fechamento. O teste somente leitura no Linux também cobre um offset acima de 4 GiB e compara o hash do contêiner antes e depois da montagem.
 
@@ -166,7 +166,7 @@ Os testes nativos da unidade cobrem o modo somente leitura e o salvamento gravá
 holo replace-entry dados.holo "docs/relatorio.txt" .\relatorio-novo.txt
 ```
 
-O comando experimental aceita uma entrada de arquivo existente em um contêiner 0.7 sem índice semântico. Grava um arquivo temporário ao lado do original, reaproveita payloads comprimidos ainda válidos das demais entradas e preserva o nível de proteção. Verifica a nova cópia antes de substituir o original com uma renomeação atômica. Com `--dict-dir`, pode ler os dicionários exigidos por entradas preservadas. Um arquivo auxiliar `.write.lock` ao lado do contêiner coordena edições simultâneas iniciadas pelo comando.
+O comando aceita uma entrada existente em um contêiner 0.7 ou 0.8 sem índice semântico. Em 0.7, verifica uma cópia temporária antes de substituir o original com uma renomeação atômica. Em 0.8, acrescenta uma geração. Com `--dict-dir`, pode ler os dicionários exigidos pelas entradas preservadas. Um auxiliar `.write.lock` ao lado do contêiner coordena edições simultâneas.
 
 Para sobrescrever somente um intervalo, indique o deslocamento em bytes a partir de zero e passe o arquivo com os novos bytes.
 
@@ -177,13 +177,13 @@ holo patch-entry dados.holo "docs/relatorio.txt" 4096 .\trecho.bin
 O intervalo precisa caber no tamanho atual da entrada. O HOLO recodifica os blocos atingidos e reaproveita os demais payloads comprimidos compatíveis, incluindo os usados por outras entradas.
 
 
-A publicação grava uma nova cópia física do contêiner. Grupos de proteção com bytes idênticos podem reaproveitar a paridade anterior depois de validar os símbolos. Grupos alterados ou sem paridade íntegra recebem novos símbolos RaptorQ.
+No formato 0.7, a edição pela CLI publica uma nova cópia física. No 0.8, a edição mantém os grupos existentes no lugar e protege somente os grupos novos.
 
 | Parte | Entrega atual e próximo critério de aceite |
 | --- | --- |
 | Operações do sistema de arquivos | O modo gravável da CLI conecta WinFsp e FUSE à criação, escrita posicionada, truncamento, renomeação e confirmação da gravação. O teste nativo WinFsp exercita a substituição de arquivo temporário e a remontagem. |
 | Alterações agrupadas | Arquivos abertos compartilham as alterações pendentes. A unidade publica o lote nas barreiras de gravação e reutiliza a geração publicada como base. O teste WinFsp inclui um commit SQLite em dois bancos. |
-| Publicação e proteção | A unidade verifica e publica uma nova cópia, incluindo manifesto e paridade. Atualizar apenas regiões físicas exige um mecanismo de gerações que preserve a versão anterior durante o commit. |
+| Publicação e proteção | A unidade acrescenta os dados alterados e seus símbolos RaptorQ. A geração anterior permanece disponível até o novo registro de publicação. [Formato 0.8](format-v0.8.md) |
 | Recuperação e medições | Os testes cobrem interrupção antes da publicação e reversão de uma renomeação que falha antes de publicar. Ainda é preciso validar os limites da publicação, executar o fluxo nativo em todas as plataformas e medir o custo de operações em arquivos grandes. |
 
 

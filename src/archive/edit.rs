@@ -15,27 +15,24 @@ use super::{
     Manifest, invalid, parent,
 };
 
-#[cfg(any(
-    windows,
-    target_os = "linux",
-    all(target_os = "macos", feature = "macfuse")
-))]
 mod mounted;
 #[cfg(any(
     windows,
     target_os = "linux",
     all(target_os = "macos", feature = "macfuse")
 ))]
-pub(crate) use mounted::{MOUNT_FILE_LIMIT, MountEdit, MountedEntry, mounted_path};
+pub(crate) use mounted::{MOUNT_FILE_LIMIT, MountEdit, MountedContent, MountedEntry, mounted_path};
 
-/// Replace an existing file in an unindexed format 0.7 archive.
-/// The original stays at its path until the verified replacement is published atomically.
+/// Replace an existing file in an unindexed format 0.7 or 0.8 archive.
 pub fn replace_entry(
     archive: &Path,
     name: &str,
     replacement: &Path,
     dictionaries: Option<&Path>,
 ) -> io::Result<()> {
+    if uses_generations(archive)? {
+        return mounted::edit_generation(archive, name, replacement, None, dictionaries);
+    }
     edit_entry(archive, name, replacement, None, dictionaries, || Ok(()))
 }
 
@@ -47,7 +44,20 @@ pub fn patch_entry(
     patch: &Path,
     dictionaries: Option<&Path>,
 ) -> io::Result<()> {
+    if uses_generations(archive)? {
+        return mounted::edit_generation(archive, name, patch, Some(offset), dictionaries);
+    }
     edit_entry(archive, name, patch, Some(offset), dictionaries, || Ok(()))
+}
+
+fn uses_generations(path: &Path) -> io::Result<bool> {
+    regular_file(path)?;
+    let mut magic = [0; 6];
+    match File::open(path)?.read_exact(&mut magic) {
+        Ok(()) => Ok(&magic == split::generations::MAGIC),
+        Err(error) if error.kind() == ErrorKind::UnexpectedEof => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 fn edit_entry(
@@ -133,12 +143,16 @@ fn edit_protection(reader: &Archive<File>) -> io::Result<split::Protection> {
             "archive editing does not yet update the semantic index",
         ));
     }
-    reader.protection().ok_or_else(|| {
-        io::Error::new(
-            ErrorKind::Unsupported,
-            "archive editing requires format 0.7",
-        )
-    })
+    reader
+        .split
+        .as_ref()
+        .and_then(|layout| layout.geometry.protection())
+        .ok_or_else(|| {
+            io::Error::new(
+                ErrorKind::Unsupported,
+                "archive editing requires format 0.7",
+            )
+        })
 }
 
 fn validate_staging(
@@ -313,8 +327,12 @@ impl<'a> Edit<'a> {
     }
 
     fn finish(self) -> io::Result<()> {
+        self.finish_index(None)
+    }
+
+    fn finish_index(self, index: Option<&[u8]>) -> io::Result<()> {
         let Self { sink, manifest, .. } = self;
-        sink.finish(&manifest, None)?;
+        sink.finish(&manifest, index)?;
         Ok(())
     }
 
@@ -485,16 +503,44 @@ impl<'a> Edit<'a> {
         dictionary: Option<&str>,
     ) -> io::Result<ArchivedFile> {
         let mut chunks = Vec::with_capacity(file.chunks.len());
+        let mut digest = file.hash.is_empty().then(blake3::Hasher::new);
         for &old_id in &file.chunks {
             self.count_reference()?;
+            if let Some(digest) = &mut digest {
+                digest.update(&reader.decoded_chunk(old_id)?);
+            }
             chunks.push(self.copy_chunk(reader, old_id, dictionary)?);
         }
         Ok(ArchivedFile {
             size: file.size,
-            hash: file.hash.clone(),
+            hash: digest.map_or_else(
+                || file.hash.clone(),
+                |digest| digest.finalize().to_hex().to_string(),
+            ),
             chunks,
         })
     }
+}
+
+pub(super) fn flatten<R: Read + Seek>(
+    sink: SplitWriter<'_>,
+    manifest: &Manifest,
+    chunks: &mut ChunkReader<'_, R>,
+    index: Option<&[u8]>,
+) -> io::Result<()> {
+    let mut edit = Edit::new(sink, manifest.folder)?;
+    for entry in &manifest.entries {
+        let file = entry
+            .file
+            .as_ref()
+            .map(|file| edit.copy_file(chunks, file, manifest.dictionary.as_deref()))
+            .transpose()?;
+        edit.manifest.entries.push(Entry {
+            path: entry.path.clone(),
+            file,
+        });
+    }
+    edit.finish_index(index)
 }
 
 #[cfg(test)]

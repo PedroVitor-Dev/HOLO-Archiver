@@ -14,7 +14,7 @@ pub(super) const MAX_CHUNKS: usize = 50_000;
 pub(super) const MAX_REFS: usize = 500_000;
 pub(super) const MAX_MANIFEST: usize = 16 * 1024 * 1024;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Manifest {
     pub folder: bool,
@@ -28,7 +28,7 @@ pub(super) struct Manifest {
     pub index: Option<IndexDescriptor>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Chunk {
     pub offset: u64,
@@ -43,14 +43,14 @@ pub(super) struct Chunk {
     pub base: Option<usize>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Entry {
     pub path: String,
     pub file: Option<ArchivedFile>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ArchivedFile {
     pub size: u64,
