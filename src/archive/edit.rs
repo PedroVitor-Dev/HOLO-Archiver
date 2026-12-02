@@ -23,13 +23,25 @@ pub fn replace_entry(
     replacement: &Path,
     dictionaries: Option<&Path>,
 ) -> io::Result<()> {
-    replace_entry_before_commit(archive, name, replacement, dictionaries, || Ok(()))
+    edit_entry(archive, name, replacement, None, dictionaries, || Ok(()))
 }
 
-fn replace_entry_before_commit(
+/// Overwrite bytes in an existing entry without changing its length.
+pub fn patch_entry(
+    archive: &Path,
+    name: &str,
+    offset: u64,
+    patch: &Path,
+    dictionaries: Option<&Path>,
+) -> io::Result<()> {
+    edit_entry(archive, name, patch, Some(offset), dictionaries, || Ok(()))
+}
+
+fn edit_entry(
     archive: &Path,
     name: &str,
     replacement: &Path,
+    offset: Option<u64>,
     dictionaries: Option<&Path>,
     before_commit: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<()> {
@@ -67,6 +79,20 @@ fn replace_entry_before_commit(
     let mut edit = Edit::new(sink, manifest.folder)?;
     for entry in &manifest.entries {
         let file = match &entry.file {
+            Some(file) if entry.path == name && offset.is_some() => {
+                let patch = Patch {
+                    input: &mut input,
+                    offset: offset.unwrap(),
+                    length: replacement_meta.len(),
+                };
+                Some(edit.patch(
+                    &mut chunks,
+                    file,
+                    manifest.dictionary.as_deref(),
+                    name,
+                    patch,
+                )?)
+            }
             Some(_) if entry.path == name => {
                 Some(edit.replacement(name, &mut input, replacement_meta.len())?)
             }
@@ -144,6 +170,12 @@ fn lock_archive(archive: &Path) -> io::Result<File> {
         .open(path)?;
     lock.try_lock().map_err(io::Error::from)?;
     Ok(lock)
+}
+
+struct Patch<'a> {
+    input: &'a mut File,
+    offset: u64,
+    length: u64,
 }
 
 struct Edit<'a> {
@@ -267,6 +299,83 @@ impl<'a> Edit<'a> {
         Ok(file)
     }
 
+    fn copy_chunk<R: Read + Seek>(
+        &mut self,
+        reader: &mut ChunkReader<'_, R>,
+        old_id: usize,
+        dictionary: Option<&str>,
+    ) -> io::Result<usize> {
+        if let Some(&id) = self.migrated.get(&old_id) {
+            return Ok(id);
+        }
+        let old = &reader.chunks[old_id];
+        let hash = blake3::Hash::from_hex(&old.hash).map_err(io::Error::other)?;
+        let id = if let Some(&id) = self.ids.get(&hash) {
+            id
+        } else {
+            let base = old
+                .base
+                .and_then(|id| self.migrated.get(&id).copied())
+                .filter(|&id| self.delta_depths[id] < super::delta::MAX_DEPTH);
+            if old.base.is_some() && base.is_none() {
+                let data = reader.decoded_chunk(old_id)?;
+                self.encode("chunk.bin", &data, false)?
+            } else {
+                let (payload, _) = reader
+                    .recover(old_id)?
+                    .required(&format!("chunk:{old_id}"))?;
+                if old.base.is_none() && old.codec.coding()? == Coding::ZstdDictionary {
+                    self.manifest.dictionary = dictionary.map(str::to_owned);
+                }
+                self.push(hash, old.size, old.codec, base, &payload)?
+            }
+        };
+        self.migrated.insert(old_id, id);
+        Ok(id)
+    }
+    fn patch<R: Read + Seek>(
+        &mut self,
+        reader: &mut ChunkReader<'_, R>,
+        file: &ArchivedFile,
+        dictionary: Option<&str>,
+        name: &str,
+        patch: Patch<'_>,
+    ) -> io::Result<ArchivedFile> {
+        let end = patch
+            .offset
+            .checked_add(patch.length)
+            .filter(|&end| end <= file.size)
+            .ok_or_else(|| {
+                io::Error::new(ErrorKind::InvalidInput, "patch range exceeds the file")
+            })?;
+        let mut digest = blake3::Hasher::new();
+        let mut chunks = Vec::with_capacity(file.chunks.len());
+        let mut start = 0;
+        for &old_id in &file.chunks {
+            self.count_reference()?;
+            let stop = start + reader.chunks[old_id].size as u64;
+            let from = start.max(patch.offset);
+            let to = stop.min(end);
+            let mut data = reader.decoded_chunk(old_id)?;
+            let id = if from < to {
+                patch
+                    .input
+                    .read_exact(&mut data[(from - start) as usize..(to - start) as usize])?;
+                self.encode(name, &data, packed_signature(&data))?
+            } else {
+                self.copy_chunk(reader, old_id, dictionary)?
+            };
+            digest.update(&data);
+            chunks.push(id);
+            start = stop;
+        }
+        Ok(ArchivedFile {
+            size: file.size,
+            hash: digest.finalize().to_hex().to_string(),
+            chunks,
+        })
+    }
+
     fn copy_file<R: Read + Seek>(
         &mut self,
         reader: &mut ChunkReader<'_, R>,
@@ -276,34 +385,7 @@ impl<'a> Edit<'a> {
         let mut chunks = Vec::with_capacity(file.chunks.len());
         for &old_id in &file.chunks {
             self.count_reference()?;
-            if let Some(&id) = self.migrated.get(&old_id) {
-                chunks.push(id);
-                continue;
-            }
-            let old = &reader.chunks[old_id];
-            let hash = blake3::Hash::from_hex(&old.hash).map_err(io::Error::other)?;
-            let id = if let Some(&id) = self.ids.get(&hash) {
-                id
-            } else {
-                let base = old
-                    .base
-                    .and_then(|id| self.migrated.get(&id).copied())
-                    .filter(|&id| self.delta_depths[id] < super::delta::MAX_DEPTH);
-                if old.base.is_some() && base.is_none() {
-                    let data = reader.decoded_chunk(old_id)?;
-                    self.encode("chunk.bin", &data, false)?
-                } else {
-                    let (payload, _) = reader
-                        .recover(old_id)?
-                        .required(&format!("chunk:{old_id}"))?;
-                    if old.base.is_none() && old.codec.coding()? == Coding::ZstdDictionary {
-                        self.manifest.dictionary = dictionary.map(str::to_owned);
-                    }
-                    self.push(hash, old.size, old.codec, base, &payload)?
-                }
-            };
-            self.migrated.insert(old_id, id);
-            chunks.push(id);
+            chunks.push(self.copy_chunk(reader, old_id, dictionary)?);
         }
         Ok(ArchivedFile {
             size: file.size,
@@ -353,6 +435,52 @@ mod tests {
     }
 
     #[test]
+    fn patch_crosses_a_chunk_boundary_without_changing_shared_file() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let input = root.path().join("input");
+        fs::create_dir(&input)?;
+        let old = vec![b'x'; 3 * CHUNK_MAX];
+        fs::write(input.join("a.txt"), &old)?;
+        fs::write(input.join("b.txt"), &old)?;
+        let archive = root.path().join("data.holo");
+        pack_path_with_options(
+            &input,
+            &archive,
+            PackOptions {
+                container: Container::V07(Protection::Normal),
+                ..PackOptions::default()
+            },
+        )?;
+        let source = Archive::open(File::open(&archive)?)?;
+        let file = super::super::find_file(&source.manifest, "a.txt")?;
+        assert!(file.chunks.len() > 1);
+        let boundary = source.manifest.chunks[file.chunks[0]].size;
+        drop(source);
+        let patch = root.path().join("patch.bin");
+        let changed = b"HELLO-HOLO";
+        fs::write(&patch, changed)?;
+        let original = fs::read(&archive)?;
+        assert_eq!(
+            patch_entry(&archive, "a.txt", u64::MAX, &patch, None)
+                .unwrap_err()
+                .kind(),
+            ErrorKind::InvalidInput
+        );
+        assert_eq!(fs::read(&archive)?, original);
+        patch_entry(&archive, "a.txt", (boundary - 5) as u64, &patch, None)?;
+
+        let mut published = Archive::open(File::open(archive)?)?;
+        let mut bytes = vec![0; old.len()];
+        assert_eq!(published.read_range("b.txt", 0, &mut bytes)?, old.len());
+        assert_eq!(bytes, old);
+        assert_eq!(published.read_range("a.txt", 0, &mut bytes)?, old.len());
+        let mut expected = old;
+        expected[boundary - 5..boundary + 5].copy_from_slice(changed);
+        assert_eq!(bytes, expected);
+        Ok(())
+    }
+
+    #[test]
     fn failed_commit_and_competing_writer_leave_the_original() -> io::Result<()> {
         let root = tempfile::tempdir()?;
         let input = root.path().join("original.txt");
@@ -368,7 +496,7 @@ mod tests {
         )?;
         let original = fs::read(&archive)?;
         fs::write(&input, b"new bytes")?;
-        let result = replace_entry_before_commit(&archive, "original.txt", &input, None, || {
+        let result = edit_entry(&archive, "original.txt", &input, None, None, || {
             assert_eq!(fs::read(&archive)?, original);
             let conflict = replace_entry(&archive, "original.txt", &input, None).unwrap_err();
             assert_eq!(conflict.kind(), ErrorKind::WouldBlock);

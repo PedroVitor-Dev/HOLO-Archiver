@@ -139,6 +139,15 @@ holo replace-entry dados.holo "docs/relatorio.txt" .\relatorio-novo.txt
 
 O comando experimental aceita uma entrada de arquivo existente em um contêiner 0.7 sem índice semântico. Grava um arquivo temporário ao lado do original, reaproveita payloads comprimidos ainda válidos das demais entradas e preserva o nível de proteção. Verifica a nova cópia antes de substituir o original com uma renomeação atômica. Com `--dict-dir`, pode ler os dicionários exigidos por entradas preservadas. Um arquivo auxiliar `.write.lock` ao lado do contêiner coordena edições simultâneas iniciadas pelo comando.
 
+Para sobrescrever somente um intervalo, indique o deslocamento em bytes a partir de zero e passe o arquivo com os novos bytes.
+
+```powershell
+holo patch-entry dados.holo "docs/relatorio.txt" 4096 .\trecho.bin
+```
+
+O intervalo precisa caber no tamanho atual da entrada. O HOLO recodifica os blocos atingidos e reaproveita os demais payloads comprimidos compatíveis, incluindo os usados por outras entradas.
+
+
 A publicação ainda grava uma nova cópia física do contêiner e refaz a proteção da cópia. A montagem permanece somente leitura. Esta entrega valida a troca de uma geração pela CLI antes de levar gravação à unidade virtual.
 
 

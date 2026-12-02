@@ -25,7 +25,7 @@ use crate::profile::{self, Phase};
 use crate::{MAX_INPUT, protected_len};
 
 pub use codec::{Dictionary, Domain, RoutingStats};
-pub use edit::replace_entry;
+pub use edit::{patch_entry, replace_entry};
 pub use protection::{GroupHealth, GroupState};
 pub use random::RandomReader;
 pub use recovery::{FileHealth, NamedGroup, SalvageReport, Verification};
