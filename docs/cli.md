@@ -150,6 +150,13 @@ O intervalo precisa caber no tamanho atual da entrada. O HOLO recodifica os bloc
 
 A publicação grava uma nova cópia física do contêiner. Grupos de proteção com bytes idênticos podem reaproveitar a paridade anterior depois de validar os símbolos. Grupos alterados ou sem paridade íntegra recebem novos símbolos RaptorQ. A montagem permanece somente leitura.
 
+| Parte | Entrega atual e próximo critério de aceite |
+| --- | --- |
+| Operações do sistema de arquivos | A CLI substitui uma entrada ou sobrescreve um intervalo. Na unidade, validar gravação posicionada, criação, truncamento, renomeação e flush com aplicações reais. |
+| Cópia na escrita | A edição por intervalo reaproveita payloads comprimidos e mantém os bytes de entradas que compartilham blocos. A unidade ainda precisa agrupar as mudanças pendentes em uma única transação. |
+| Publicação e proteção | A CLI verifica e publica uma nova cópia, incluindo manifesto e paridade. Atualizar apenas regiões físicas exige um mecanismo de gerações que preserve a versão anterior durante o commit. |
+| Recuperação e medições | Um teste encerra o processo depois da verificação e antes da publicação. Em seguida, verifica os bytes originais e repete a edição. Ainda é preciso validar os limites da publicação, as unidades nativas e o custo de operações em arquivos grandes. |
+
 
 ## Compactação estruturada
 

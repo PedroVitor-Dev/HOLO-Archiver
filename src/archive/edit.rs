@@ -525,4 +525,81 @@ mod tests {
         assert_eq!(&data, b"new bytes");
         Ok(())
     }
+
+    #[test]
+    fn killed_before_publication_keeps_the_archive_and_allows_retry() -> io::Result<()> {
+        const WORK: &str = "HOLO_EDIT_CRASH_TEST_DIRECTORY";
+        if let Some(work) = std::env::var_os(WORK) {
+            let work = std::path::PathBuf::from(work);
+            return edit_entry(
+                &work.join("data.holo"),
+                "original.txt",
+                &work.join("original.txt"),
+                None,
+                None,
+                || {
+                    fs::write(work.join("ready"), [])?;
+                    // The parent terminates this process while the verified generation is staged.
+                    loop {
+                        std::thread::park();
+                    }
+                },
+            );
+        }
+
+        use std::process::Command;
+        use std::time::{Duration, Instant};
+
+        let work = tempfile::tempdir()?;
+        let input = work.path().join("original.txt");
+        let archive = work.path().join("data.holo");
+        let ready = work.path().join("ready");
+        fs::write(&input, b"old generation")?;
+        pack_path_with_options(
+            &input,
+            &archive,
+            PackOptions {
+                container: Container::V07(Protection::Normal),
+                ..PackOptions::default()
+            },
+        )?;
+        let original = fs::read(&archive)?;
+        fs::write(&input, b"new generation")?;
+
+        let mut child = Command::new(std::env::current_exe()?)
+            .arg("--exact")
+            .arg("archive::edit::tests::killed_before_publication_keeps_the_archive_and_allows_retry")
+            .env(WORK, work.path())
+            .spawn()?;
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let staged = loop {
+            if ready.is_file() {
+                break true;
+            }
+            if child.try_wait()?.is_some() || Instant::now() >= deadline {
+                break false;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        let killed = child.kill();
+        let status = child.wait()?;
+        assert!(staged, "child did not finish staging: {status}");
+        killed?;
+        assert!(!status.success());
+        assert_eq!(fs::read(&archive)?, original);
+        let mut reader = Archive::open(File::open(&archive)?)?;
+        assert_eq!(reader.verify()?.state(), GroupState::Intact);
+        drop(reader);
+
+        replace_entry(&archive, "original.txt", &input, None)?;
+        let mut reader = Archive::open(File::open(archive)?)?;
+        let mut bytes = [0; 14];
+        assert_eq!(
+            reader.read_range("original.txt", 0, &mut bytes)?,
+            bytes.len()
+        );
+        assert_eq!(&bytes, b"new generation");
+        assert_eq!(reader.verify()?.state(), GroupState::Intact);
+        Ok(())
+    }
 }
