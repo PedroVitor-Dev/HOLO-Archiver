@@ -108,6 +108,18 @@ impl Tree {
         format!("/{}", names.join("/"))
     }
 
+    #[cfg(any(target_os = "linux", all(target_os = "macos", feature = "macfuse")))]
+    pub(super) fn parent(&self, id: usize) -> usize {
+        self.parents[id]
+    }
+
+    #[cfg(any(target_os = "linux", all(target_os = "macos", feature = "macfuse")))]
+    pub(super) fn exact_child(&self, parent: usize, name: &str) -> Option<usize> {
+        let parent = self.path(parent);
+        let path = format!("{}/{}", parent.trim_end_matches('/'), name);
+        self.paths.get(&path).copied()
+    }
+
     pub fn node(&self, id: usize) -> &Node {
         &self.nodes[id]
     }

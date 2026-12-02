@@ -41,6 +41,15 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo build --release --locked --bin holo
       - run: cargo test --release --locked
+      - name: Check a native Linux FUSE mount
+        timeout-minutes: 4
+        if: matrix.id == 'linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fuse3
+          if [[ ! -c /dev/fuse ]]; then sudo modprobe fuse; fi
+          bash tests/mount-linux.sh ./target/release/holo
       - name: Verify component inventory
         if: matrix.id == 'windows'
         shell: pwsh

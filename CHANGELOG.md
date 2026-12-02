@@ -6,6 +6,7 @@ A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêine
 
 - Extração de ZIP, 7Z e TAR.GZ no Studio e no Explorador.
 - Opção para montar um arquivo .holo por duplo clique no Windows, via WinFsp.
+- Montagem somente leitura via FUSE no Linux e opção de build com macFUSE no macOS.
 
 ## Não lançado
 

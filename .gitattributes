@@ -2,3 +2,4 @@ benchmarks/stage5/v1/snapshots/** -text -whitespace
 benchmarks/stage9/v1/*.holo binary
 studio/fixtures/*.rar binary
 site/public/demo/** binary
+tests/mount-linux.sh text eol=lf

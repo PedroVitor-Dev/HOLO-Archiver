@@ -27,7 +27,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo verify ARQUIVO.holo` | Verifica cabeçalho, grupos e arquivos. Imprime as contagens de símbolos e o estado final. |
 | `holo heal ARQUIVO.holo SAÍDA.holo` | Reconstrói um contêiner em outro caminho e verifica todos os arquivos antes de publicar a cópia. |
 | `holo salvage ARQUIVO.holo PASTA` | Exporta os arquivos completos com hash verificado e imprime as entradas omitidas. Sempre recebe uma pasta de saída. |
-| `holo mount ARQUIVO.holo [UNIDADE:]` | Somente Windows, com o WinFsp instalado. Monta o arquivo como unidade somente leitura, na letra pedida ou em uma livre, começando por `H:`. Imprime `mounted` e a unidade, separados por tabulação, quando ela fica pronta, e desmonta ao receber uma linha ou o fim da entrada padrão, ou com Ctrl+C. [Montar como unidade](#montar-como-unidade) |
+| `holo mount ARQUIVO.holo [UNIDADE_OU_PASTA]` | Monta em modo somente leitura via WinFsp no Windows ou FUSE no Linux. O macOS tem backend opcional em builds com macFUSE. [Montar como unidade](#montar-como-unidade) |
 
 Todos os comandos de gravação exigem um destino novo e um diretório pai existente. Arquivos de origem e contêineres passados para reparo são preservados. O `pack` informa bytes originais, bytes únicos após deduplicação, bytes armazenados antes da proteção e tamanho final do contêiner. Use este último para comparar com outros arquivadores. A segunda linha informa os codecs escolhidos e os atalhos do roteador. Se houver um pacote externo, inclua seu tamanho quando o destinatário precisar recebê-lo.
 
@@ -112,7 +112,24 @@ A unidade aparece em `H:`, ou na próxima letra livre, com o nome do arquivo com
 - **Somente leitura.** O Windows recusa criar, alterar, renomear ou apagar itens com "acesso negado", e o `.holo` nunca é modificado.
 - **Danos.** Um bloco danificado é reconstruído pela proteção durante a leitura. Se o dano passar do limite, a leitura desse trecho falha com erro de E/S, e os outros arquivos continuam acessíveis. A unidade nunca entrega bytes diferentes dos originais.
 - **Nomes.** Maiúsculas e minúsculas são indiferentes ao abrir um arquivo, como no Windows. Se o arquivo tiver dois nomes que só diferem nisso, os dois aparecem na listagem.
-- **Requisitos.** O WinFsp é gratuito, de código aberto, e é instalado uma vez com permissão de administrador. O HOLO não depende dele para compilar nem para os outros comandos. Em Linux e macOS, o `mount` ainda não está disponível.
+- **Requisitos.** O WinFsp é gratuito, de código aberto, e é instalado uma vez com permissão de administrador. O HOLO não depende dele para compilar nem para os outros comandos no Windows.
+
+## Montar no Linux e no macOS
+
+O backend FUSE apresenta os arquivos sem extração prévia. Ele lê os blocos sob demanda e usa o mesmo leitor que valida os hashes e tenta recuperar blocos danificados. O ponto de montagem precisa ser uma pasta existente e vazia.
+
+```sh
+mkdir holo-montado
+holo mount Fotos.holo holo-montado
+```
+
+- **Linux.** Use a CLI com acesso a `/dev/fuse` e ao auxiliar `fusermount3` (ou `fusermount`) do sistema. O backend está incluído no build Linux.
+- **macOS.** Instale o macFUSE e compile a CLI com `cargo build --release --locked --features macfuse`. O pacote macOS padrão continua sem essa opção enquanto a variante com macFUSE aguarda validação nativa. [macFUSE](https://github.com/macfuse/macfuse)
+- **Sessão.** Pressione Ctrl+C no terminal para desmontar. Em execução automatizada, uma linha ou o EOF na entrada padrão também solicita a desmontagem. Diferentemente do Windows, os caminhos Unix preservam a distinção entre maiúsculas e minúsculas.
+- **Somente leitura.** Para atualizar o contêiner editando pela unidade, falta uma transação que confirme dados, metadados e reparos em conjunto. O teste de aceite de escrita precisa simular interrupção durante o salvamento e verificar que a última geração confirmada continua acessível.
+
+A CI Linux inclui um teste nativo de listagem, leitura acima de 4 GiB, rejeição de escrita e desmontagem por EOF. O teste também compara o hash do contêiner antes e depois da montagem.
+
 
 ## Compactação estruturada
 
