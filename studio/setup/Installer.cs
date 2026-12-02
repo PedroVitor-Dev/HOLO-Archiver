@@ -26,12 +26,21 @@ namespace HoloStudio
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo", "Extrair para nova pasta", "--explorer-extract-to" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount", "Montar como unidade", "--explorer-mount" },
             new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
-            new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" }
+            new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" },
+            new[] { @"Software\Classes\SystemFileAssociations\.zip\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
+            new[] { @"Software\Classes\SystemFileAssociations\.zip\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" },
+            new[] { @"Software\Classes\SystemFileAssociations\.7z\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
+            new[] { @"Software\Classes\SystemFileAssociations\.7z\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" },
+            new[] { @"Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
+            new[] { @"Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" },
         };
         private static readonly string[] Legacy = { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract" };
         private static readonly string[] EmptyCandidates = {
             @"Software\Classes\SystemFileAssociations\.holo\shell", @"Software\Classes\SystemFileAssociations\.holo",
             @"Software\Classes\SystemFileAssociations\.rar\shell", @"Software\Classes\SystemFileAssociations\.rar",
+            @"Software\Classes\SystemFileAssociations\.zip\shell", @"Software\Classes\SystemFileAssociations\.zip",
+            @"Software\Classes\SystemFileAssociations\.7z\shell", @"Software\Classes\SystemFileAssociations\.7z",
+            @"Software\Classes\SystemFileAssociations\.gz\shell", @"Software\Classes\SystemFileAssociations\.gz",
             @"Software\Classes\.holo\OpenWithProgids", @"Software\Classes\.holo"
         };
 
@@ -187,6 +196,8 @@ namespace HoloStudio
                     key.SetValue("", verb[1]);
                     key.SetValue("Icon", "\"" + Exe + "\",0");
                     key.SetValue("MultiSelectModel", "Player");
+                    if (verb[0].Contains(@"\.gz\shell\"))
+                        key.SetValue("AppliesTo", "System.FileName:~\"*.tar.gz\"");
                     using (RegistryKey command = key.CreateSubKey("command"))
                         command.SetValue("", "\"" + Exe + "\" " + verb[2] + " \"%1\"");
                 }

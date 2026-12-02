@@ -6,15 +6,18 @@ using System.Threading.Tasks;
 namespace HoloStudio
 {
     /// <summary>
-    /// Extracts .rar files with the tar.exe (libarchive) that ships with Windows, so the Studio carries no RAR code.
+    /// Extracts external archives with the tar.exe (libarchive) that ships with Windows.
     /// libarchive refuses absolute paths and ".." entries and checks the stored checksums. The output always goes to
     /// a staging folder first, so a failed or cancelled extraction leaves nothing behind.
     /// </summary>
-    internal static class Rar
+    internal static class ExternalArchive
     {
         internal static bool Is(string path)
         {
-            return string.Equals(Path.GetExtension(path), ".rar", StringComparison.OrdinalIgnoreCase);
+            return path.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Path.GetExtension(path), ".rar", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Path.GetExtension(path), ".7z", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string Tool
@@ -28,14 +31,31 @@ namespace HoloStudio
             if (!File.Exists(archive))
                 throw new IOException("O arquivo não existe mais: " + archive);
             if (!File.Exists(Tool))
-                throw new IOException("Este Windows não tem o extrator de .rar do sistema (tar.exe). Atualize o Windows para extrair arquivos .rar.");
-            CheckComplete(archive);
+                throw new IOException("Este Windows não tem o extrator do sistema (tar.exe).");
+            if (string.Equals(Path.GetExtension(archive), ".rar", StringComparison.OrdinalIgnoreCase))
+                CheckComplete(archive);
             Directory.CreateDirectory(output);
             EngineReply reply = await engine.RunTool(Tool, "-x", "-f", archive, "-C", output);
             if (reply.ExitCode != 0)
                 throw new IOException(Explain(reply.Error));
             if (!Directory.EnumerateFileSystemEntries(output).Any())
-                throw new IOException("O arquivo .rar não tem nenhum item para extrair.");
+                throw new IOException("O arquivo compactado não tem nenhum item para extrair.");
+            RejectLinks(output);
+        }
+
+        private static void RejectLinks(string directory)
+        {
+            var pending = new System.Collections.Generic.Stack<string>();
+            pending.Push(directory);
+            while (pending.Count != 0) {
+                foreach (string entry in Directory.EnumerateFileSystemEntries(pending.Pop())) {
+                    FileAttributes attributes = File.GetAttributes(entry);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                        throw new IOException("A extração de arquivos com links não é suportada.");
+                    if ((attributes & FileAttributes.Directory) != 0)
+                        pending.Push(entry);
+                }
+            }
         }
 
         /// <summary>Extracts into a new folder at destination, which must not exist yet.</summary>
@@ -141,20 +161,20 @@ namespace HoloStudio
             string text = (error ?? "").Trim();
             if (text.IndexOf("encrypt", StringComparison.OrdinalIgnoreCase) >= 0
                 || text.IndexOf("passphrase", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Arquivos .rar protegidos por senha ainda não são suportados. Use o programa que criou o arquivo para extraí-lo.";
+                return "Arquivos protegidos por senha ainda não são suportados. Use o programa que criou o arquivo para extraí-lo.";
             if (text.IndexOf("multivolume", StringComparison.OrdinalIgnoreCase) >= 0
                 || text.IndexOf("multi-volume", StringComparison.OrdinalIgnoreCase) >= 0)
                 return Volumes;
             if (text.IndexOf("Unrecognized archive format", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Este arquivo não é um .rar que o HOLO consiga ler.";
+                return "O extrator do Windows não reconheceu este arquivo.";
             if (text.IndexOf("checksum", StringComparison.OrdinalIgnoreCase) >= 0
                 || text.IndexOf("CRC", StringComparison.Ordinal) >= 0 || text.IndexOf("Truncated", StringComparison.OrdinalIgnoreCase) >= 0
                 || text.IndexOf("Damaged", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("corrupt", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "O arquivo .rar está danificado. Nada foi extraído.";
+                return "O arquivo compactado está danificado. Nada foi extraído.";
             string first = text.Split('\n')[0].Trim();
             if (first.StartsWith("tar.exe: ", StringComparison.Ordinal))
                 first = first.Substring(9);
-            return first.Length == 0 ? "O extrator de .rar do Windows falhou sem detalhes." : "O extrator de .rar do Windows falhou: " + first;
+            return first.Length == 0 ? "O extrator do Windows falhou sem detalhes." : "O extrator do Windows falhou: " + first;
         }
     }
 }

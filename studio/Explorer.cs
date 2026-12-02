@@ -126,7 +126,7 @@ namespace HoloStudio
             }
             working = false;
             if (failure != null && !quiet) {
-                bool archive = mode != Pack && mode != Mount && File.Exists(path) && !Rar.Is(path);
+                bool archive = mode != Pack && mode != Mount && File.Exists(path) && !ExternalArchive.Is(path);
                 string text = failure is System.ComponentModel.Win32Exception
                     ? "Não foi possível iniciar o motor HOLO (holo.exe). " + failure.Message : Studio.Clean(failure.Message);
                 int choice = await Ask("Não foi possível concluir", text, "Fechar", archive ? "Abrir no HOLO Studio" : null, true);
@@ -170,8 +170,8 @@ namespace HoloStudio
         {
             if (!File.Exists(full))
                 throw new IOException("O arquivo não existe mais: " + full);
-            if (!string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase) && !Rar.Is(full))
-                throw new IOException("Selecione um arquivo .holo ou .rar para extrair.");
+            if (!string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase) && !ExternalArchive.Is(full))
+                throw new IOException("Selecione um arquivo .holo, .rar, .zip, .7z ou .tar.gz para extrair.");
             return full;
         }
 
@@ -281,8 +281,8 @@ namespace HoloStudio
             window.Title = "Extrair com HOLO";
             heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
             detail.Text = "Para a pasta nova “" + Path.GetFileName(target) + "”";
-            if (Rar.Is(archive))
-                await Rar.ExtractNew(engine, archive, target);
+            if (ExternalArchive.Is(archive))
+                await ExternalArchive.ExtractNew(engine, archive, target);
             else
                 await Files.WriteNew(engine, target, staging => Paths.Reader("unpack-dir", archive, staging), true);
         }
@@ -311,15 +311,15 @@ namespace HoloStudio
         }
 
         /// <summary>
-        /// A .rar with a single top-level item puts that item next to the archive; anything else goes into a folder
-        /// named after the .rar, so the folder never fills with loose files.
+        /// An external archive with a single top-level item places that item next to the archive; anything else goes into a folder
+        /// named after the archive, so the folder never fills with loose files.
         /// </summary>
-        private async Task ExtractRarHere(string archive, string parent)
+        private async Task ExtractExternalHere(string archive, string parent)
         {
             string staging = Files.CreateStaging(parent);
             try {
                 string output = Path.Combine(staging, "output");
-                await Rar.Extract(engine, archive, output);
+                await ExternalArchive.Extract(engine, archive, output);
                 string[] top = Directory.GetFileSystemEntries(output);
                 bool single = top.Length == 1;
                 string produced = single ? top[0] : output;
@@ -345,8 +345,8 @@ namespace HoloStudio
             window.Title = "Extrair com HOLO";
             heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
             detail.Text = "Nesta pasta: " + parent;
-            if (Rar.Is(archive)) {
-                await ExtractRarHere(archive, parent);
+            if (ExternalArchive.Is(archive)) {
+                await ExtractExternalHere(archive, parent);
                 return;
             }
             ArchiveIndex index = ArchiveIndex.Parse(archive, await engine.Read(Paths.Reader("list", archive, "--long")));

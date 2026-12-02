@@ -110,6 +110,26 @@ if ($LASTEXITCODE -ne 0) {
     if (Test-Path -LiteralPath (Join-Path $rarWork 'cortado')) { throw 'A truncated .rar left output behind.' }
 }
 
+# Create fresh samples with the system extractor's matching archive writer.
+$externalSource = Join-Path $Work 'external-source'
+New-Item -ItemType Directory -Path $externalSource | Out-Null
+[IO.File]::WriteAllText((Join-Path $externalSource 'nota.txt'), $text)
+foreach ($ext in @('zip', '7z', 'tar.gz')) {
+    $case = Join-Path $Work ('format-' + $ext)
+    New-Item -ItemType Directory -Path $case | Out-Null
+    $fixture = Join-Path $case "amostra com espaco.$ext"
+    switch ($ext) {
+        'zip' { & $tar --format=zip -cf $fixture -C $externalSource nota.txt }
+        '7z' { & $tar --format=7zip -cf $fixture -C $externalSource nota.txt }
+        'tar.gz' { & $tar -czf $fixture -C $externalSource nota.txt }
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Could not generate .$ext fixture." }
+    Invoke-ExplorerAction '--explorer-extract-to' $fixture
+    Assert-Text (Join-Path $case 'amostra com espaco/nota.txt') $text
+    Invoke-ExplorerAction '--explorer-extract-here' $fixture
+    Assert-Text (Join-Path $case 'nota.txt') $text
+}
+
 # Mounting needs WinFsp; --quiet mounts, checks the drive and unmounts at once.
 $winfsp = Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\WinFsp' -Name InstallDir -ErrorAction SilentlyContinue
 if ($winfsp) {

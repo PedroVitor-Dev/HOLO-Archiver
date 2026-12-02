@@ -53,11 +53,12 @@ namespace HoloStudio
             return name;
         }
 
-        /// <summary>Folder name for "extract to folder": the archive name without .holo.</summary>
+        /// <summary>Folder name for "extract to folder": the archive name without its extension.</summary>
         internal static string FolderStem(string archive)
         {
             string name = Path.GetFileName(archive);
-            string stem = Path.GetFileNameWithoutExtension(name);
+            string stem = name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
+                ? name.Substring(0, name.Length - ".tar.gz".Length) : Path.GetFileNameWithoutExtension(name);
             return stem.Length > 0 ? stem : name;
         }
 

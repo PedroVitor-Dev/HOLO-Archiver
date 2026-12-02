@@ -241,8 +241,8 @@ namespace HoloStudio
                 // Leave the drop handler first: a dialog shown inside it would freeze the Explorer window.
                 Window.Dispatcher.BeginInvoke(new Action(async () => {
                     Window.Activate();
-                    if (Rar.Is(path) && File.Exists(path))
-                        await ExtractRar(path);
+                    if (ExternalArchive.Is(path) && File.Exists(path))
+                        await ExtractExternal(path);
                     else if (IsArchive(path))
                         await OpenArchive(path);
                     else

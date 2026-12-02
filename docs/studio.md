@@ -20,7 +20,7 @@ O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e 
 
 | Atalho | Ação |
 | --- | --- |
-| Ctrl+O | Abrir um `.holo` ou extrair um `.rar` |
+| Ctrl+O | Abrir um `.holo` ou extrair um arquivo externo |
 | Ctrl+N | Compactar |
 | Ctrl+E | Extrair para |
 | Ctrl+T | Verificar |
@@ -80,14 +80,18 @@ O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de
 | **Extrair aqui** | Arquivos `.holo` | Um `.holo` feito de uma pasta volta como uma pasta com o nome do arquivo. Um `.holo` de um único arquivo coloca esse arquivo ao lado dele. |
 | **Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
 | **Montar como unidade** | Arquivos `.holo` | Mostra o arquivo como uma unidade somente leitura, como `H:`, enquanto a janela do HOLO estiver aberta. Requer o WinFsp. [Montar como unidade](#montar-como-unidade) |
-| **Extrair aqui com HOLO** | Arquivos `.rar` | Um `.rar` com um único item coloca esse item ao lado dele. Com vários itens, cria uma pasta com o nome do arquivo. |
-| **Extrair com HOLO para nova pasta** | Arquivos `.rar` | Sempre cria uma pasta nova com o nome do arquivo. |
+| **Extrair aqui com HOLO** | RAR, ZIP, 7Z e TAR.GZ | Um arquivo com um único item coloca esse item ao lado dele. Com vários itens, cria uma pasta com o nome do arquivo. |
+| **Extrair com HOLO para nova pasta** | RAR, ZIP, 7Z e TAR.GZ | Sempre cria uma pasta nova com o nome do arquivo. |
 
 - Os comandos nunca substituem arquivos. Quando **Extrair aqui** encontra um nome já usado, uma janela do HOLO pergunta se deve manter os dois, com um nome numerado, ou cancelar.
 - Uma janela pequena de progresso só aparece quando a operação demora. **Cancelar** interrompe o trabalho sem deixar saída parcial. Um erro mostra a mensagem e oferece abrir o arquivo no Studio para verificar ou reparar.
 - Os comandos usam o ícone do HOLO e aparecem também com vários itens selecionados. Extrair vários `.holo` de uma vez extrai cada um. O menu clássico do Windows tem rótulos fixos, então o comando não mostra o nome da pasta de destino.
 
-### Arquivos .rar
+### ZIP, 7Z, TAR.GZ e RAR
+
+O Studio oferece extração de `.zip`, `.7z` e `.tar.gz` pelo botão **Abrir**, por arrastar e soltar e pelo menu do Explorador. A extração usa o `tar.exe` do Windows e depende dos formatos aceitos por essa versão. Arquivos com senha e entradas com links ficam fora deste fluxo.
+
+#### Arquivos .rar
 
 O HOLO extrai arquivos `.rar` para quem recebe esse formato, mas só compacta em `.holo`. A extração usa o `tar.exe` que acompanha o Windows 10 e o 11, então o Studio não traz código do RAR. Os rótulos dos comandos levam “com HOLO” para não se confundirem com os de outro programa instalado. No Studio, abrir ou arrastar um `.rar` extrai o conteúdo numa pasta nova ao lado dele e abre essa pasta.
 

@@ -26,6 +26,12 @@ $verbs = [ordered]@{
     'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount' = @('Montar como unidade', '--explorer-mount')
     'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
     'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
+    'Software\Classes\SystemFileAssociations\.zip\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
+    'Software\Classes\SystemFileAssociations\.zip\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
+    'Software\Classes\SystemFileAssociations\.7z\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
+    'Software\Classes\SystemFileAssociations\.7z\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
+    'Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
+    'Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
 }
 $legacyVerbs = @('Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract')
 
@@ -38,6 +44,9 @@ function Remove-EmptyKeys {
     $registry = [Microsoft.Win32.Registry]::CurrentUser
     foreach ($path in @('Software\Classes\SystemFileAssociations\.holo\shell', 'Software\Classes\SystemFileAssociations\.holo',
                         'Software\Classes\SystemFileAssociations\.rar\shell', 'Software\Classes\SystemFileAssociations\.rar',
+                        'Software\Classes\SystemFileAssociations\.zip\shell', 'Software\Classes\SystemFileAssociations\.zip',
+                        'Software\Classes\SystemFileAssociations\.7z\shell', 'Software\Classes\SystemFileAssociations\.7z',
+                        'Software\Classes\SystemFileAssociations\.gz\shell', 'Software\Classes\SystemFileAssociations\.gz',
                         'Software\Classes\.holo\OpenWithProgids', 'Software\Classes\.holo')) {
         $key = $registry.OpenSubKey($path)
         if (!$key) { continue }
@@ -55,6 +64,7 @@ function Add-ExplorerMenu {
             $key.SetValue('', $verbs[$path][0])
             $key.SetValue('Icon', ('"' + $exe + '",0'))
             $key.SetValue('MultiSelectModel', 'Player')
+            if ($path.Contains('\.gz\shell\')) { $key.SetValue('AppliesTo', 'System.FileName:~"*.tar.gz"') }
             $command = $key.CreateSubKey('command')
             try { $command.SetValue('', ('"' + $exe + '" ' + $verbs[$path][1] + ' "%1"')) }
             finally { $command.Dispose() }

@@ -1,3 +1,5 @@
+param([switch]$StudioOnly)
+
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -39,6 +41,11 @@ try {
         @references @resources @sources
     if ($LASTEXITCODE -ne 0) { throw 'Studio build failed.' }
     Copy-Item -LiteralPath (Join-Path $root 'target\release\holo.exe') -Destination $output -Force
+
+    if ($StudioOnly) {
+        Write-Output $exe
+        return
+    }
 
     # The graphical installer embeds the Studio, the engine, the license and the manual in one executable.
     $setupSources = Join-Path $PSScriptRoot 'setup'

@@ -2,6 +2,10 @@
 
 A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêineres 0.5 e 0.6 como estão especificados. As versões anteriores são marcos experimentais registrados no repositório. [Contrato de compatibilidade](docs/release-format.md)
 
+## Em desenvolvimento
+
+- Extração de ZIP, 7Z e TAR.GZ no Studio e no Explorador.
+
 ## Não lançado
 
 - Licença: o HOLO passa da GPL-3.0-only para a [AGPL-3.0-only](LICENSE), que o instalador e a janela Sobre do Studio também mostram. A 1.1.2 e as versões anteriores continuam sob a GPL-3.0-only.
