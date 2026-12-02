@@ -973,12 +973,21 @@ mod tests {
     }
 
     #[test]
-    fn mounted_pool_reads_the_original_generation_after_a_path_change() -> io::Result<()> {
+    fn mounted_pool_reads_the_original_generation_after_publication() -> io::Result<()> {
+        use crate::archive::{Container, PackOptions, Protection, pack_path_with_options};
+
         let work = tempfile::tempdir()?;
         let input = work.path().join("original.txt");
         let archive = work.path().join("mounted.holo");
         std::fs::write(&input, b"first")?;
-        crate::archive::pack_path(&input, &archive)?;
+        pack_path_with_options(
+            &input,
+            &archive,
+            PackOptions {
+                container: Container::V07(Protection::Normal),
+                ..PackOptions::default()
+            },
+        )?;
         let file = File::open(&archive)?;
         let snapshot = Snapshot {
             length: file.metadata()?.len(),
@@ -993,15 +1002,17 @@ mod tests {
             returned: Condvar::new(),
         };
         let mut held = pool.take()?;
-        std::fs::rename(&archive, work.path().join("previous.holo"))?;
         std::fs::write(&input, b"other")?;
-        crate::archive::pack_path(&input, &archive)?;
+        crate::archive::replace_entry(&archive, "original.txt", &input, None)?;
 
         let mut bytes = [0; 5];
         assert_eq!(pool.read(0, 0, &mut bytes)?, 5);
         assert_eq!(&bytes, b"first");
         assert_eq!(held.read(0, 0, &mut bytes)?, 5);
         assert_eq!(&bytes, b"first");
+        let mut published = Archive::open(File::open(archive)?)?;
+        assert_eq!(published.read_range("original.txt", 0, &mut bytes)?, 5);
+        assert_eq!(&bytes, b"other");
         Ok(())
     }
 }

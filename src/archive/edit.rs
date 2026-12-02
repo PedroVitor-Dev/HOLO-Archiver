@@ -73,7 +73,7 @@ fn edit_entry(
     let replacement_meta = regular_file(replacement)?;
     let mut input = File::open(replacement)?;
     unchanged(&replacement_meta, &input.metadata()?)?;
-    let mut staging = tempfile::NamedTempFile::new_in(parent(&archive))?;
+    let mut staging = staging_file(parent(&archive))?;
     let mut sink = SplitWriter::new(staging.as_file_mut(), protection)?;
     let repair_source = File::open(&archive)?;
     unchanged(&original, &repair_source.metadata()?)?;
@@ -129,11 +129,87 @@ fn edit_entry(
     staging.as_file().sync_all()?;
     before_commit()?;
     unchanged(&original, &regular_file(&archive)?)?;
-    staging.persist(&archive).map_err(|error| error.error)?;
+    publish(staging, &archive)?;
     #[cfg(unix)]
     File::open(parent(&archive))?.sync_all()?;
     drop(lock);
     Ok(())
+}
+
+#[cfg(not(windows))]
+fn staging_file(directory: &Path) -> io::Result<tempfile::NamedTempFile> {
+    tempfile::NamedTempFile::new_in(directory)
+}
+
+#[cfg(not(windows))]
+fn publish(staging: tempfile::NamedTempFile, destination: &Path) -> io::Result<()> {
+    staging.persist(destination).map_err(|error| error.error)?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn staging_file(directory: &Path) -> io::Result<tempfile::NamedTempFile> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
+    use windows_sys::Win32::Storage::FileSystem::DELETE;
+
+    tempfile::Builder::new().make_in(directory, |path| {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .access_mode(GENERIC_READ | GENERIC_WRITE | DELETE)
+            .open(path)
+    })
+}
+
+#[cfg(windows)]
+fn publish(mut staging: tempfile::NamedTempFile, destination: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::{
+        ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED,
+    };
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_RENAME_INFO, FileRenameInfoEx, SetFileInformationByHandle,
+    };
+    use windows_sys::Win32::System::WindowsProgramming::{
+        FILE_RENAME_FLAG_POSIX_SEMANTICS, FILE_RENAME_FLAG_REPLACE_IF_EXISTS,
+    };
+
+    let name: Vec<u16> = destination.as_os_str().encode_wide().collect();
+    let size = size_of::<FILE_RENAME_INFO>() + name.len() * size_of::<u16>();
+    let mut buffer = vec![0usize; size.div_ceil(size_of::<usize>())];
+    let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+    // SAFETY: the allocation is aligned for the header and includes space for the UTF-16 name.
+    // Its contents and the staging handle stay alive for this synchronous call.
+    let renamed = unsafe {
+        (*info).Anonymous.Flags =
+            FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+        (*info).FileNameLength = (name.len() * size_of::<u16>()) as u32;
+        std::ptr::addr_of_mut!((*info).FileName)
+            .cast::<u16>()
+            .copy_from_nonoverlapping(name.as_ptr(), name.len());
+        SetFileInformationByHandle(
+            staging.as_file().as_raw_handle(),
+            FileRenameInfoEx,
+            info.cast(),
+            size as u32,
+        )
+    };
+    if renamed != 0 {
+        staging.disable_cleanup(true);
+        return Ok(());
+    }
+    let error = io::Error::last_os_error();
+    if matches!(
+        error.raw_os_error().map(|code| code as u32),
+        Some(ERROR_INVALID_FUNCTION | ERROR_INVALID_PARAMETER | ERROR_NOT_SUPPORTED)
+    ) {
+        staging.persist(destination).map_err(|error| error.error)?;
+        return Ok(());
+    }
+    Err(error)
 }
 
 fn regular_file(path: &Path) -> io::Result<fs::Metadata> {

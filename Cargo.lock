@@ -203,6 +203,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "unicode-normalization",
+ "windows-sys",
  "zstd",
 ]
 

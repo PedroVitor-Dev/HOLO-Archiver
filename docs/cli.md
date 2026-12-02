@@ -115,7 +115,7 @@ A unidade aparece em `H:`, ou na próxima letra livre, com o nome do arquivo com
 - **Danos.** Um bloco danificado é reconstruído pela proteção durante a leitura. Se o dano passar do limite, a leitura desse trecho falha com erro de E/S, e os outros arquivos continuam acessíveis. A unidade nunca entrega bytes diferentes dos originais.
 - **Nomes.** Maiúsculas e minúsculas são indiferentes ao abrir um arquivo, como no Windows. Se o arquivo tiver dois nomes que só diferem nisso, os dois aparecem na listagem.
 - **Requisitos.** O WinFsp é gratuito, de código aberto, e é instalado uma vez com permissão de administrador. O HOLO não depende dele para compilar nem para os outros comandos no Windows.
-- **Geração.** A unidade lê a cópia aberta no momento da montagem. Desmonte e monte novamente para abrir uma nova geração publicada no caminho do arquivo.
+- **Geração.** A unidade lê a cópia aberta no momento da montagem. Em sistemas de arquivos Windows que permitem substituir um arquivo aberto, a edição pela CLI publica a nova geração sem interromper esses leitores. Desmonte e monte novamente para ler a versão nova.
 
 ## Montar no Linux e no macOS
 
