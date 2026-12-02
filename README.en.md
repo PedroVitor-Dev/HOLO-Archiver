@@ -24,6 +24,7 @@
 - **Damage recovery.** Every group of up to 2 MiB carries RaptorQ repair symbols. The default *normal* protection rebuilds about 10% of each group, and *high* about 33%. Metadata is stored twice. `heal` writes a repaired copy, and `salvage` exports every file that is still intact.
 - **Verified integrity.** BLAKE3 hashes cover every chunk and file. HOLO returns the original bytes or reports a problem. It never hands back corrupted data as if it were valid.
 - **Browse without extracting.** The HOLO Studio for Windows shows an archive as a folder, with a tree, columns and previews of text, photos, video and audio. It reads only the chunks it needs.
+- **Mount as a drive.** On Windows, an archive becomes a read-only drive such as `H:`, so videos, documents and SQLite databases open straight from it. Requires [WinFsp](https://winfsp.dev/rel/).
 - **Search inside archives.** Exact text search, plus offline semantic search with an optional index stored in the archive.
 - **Adaptive compression.** Content-defined chunking (FastCDC), deduplication, deltas between similar chunks, Zstd with dictionaries and an arithmetic coder with a statistical predictor. The best route is chosen for each chunk.
 - **Windows integration.** Compress and extract from the Explorer context menu. HOLO also extracts `.rar` files, and its installer needs no administrator rights.

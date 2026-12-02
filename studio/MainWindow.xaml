@@ -143,6 +143,7 @@
           <MenuItem Name="MenuSalvage" Header="Re_sgatar arquivos íntegros…"/>
           <Separator/>
           <MenuItem Name="MenuView" Header="_Ver prévia" InputGestureText="Enter"/>
+          <MenuItem Name="MenuMount" Header="_Montar como unidade" InputGestureText="Ctrl+M"/>
           <MenuItem Name="MenuSearch" Header="_Buscar no conteúdo" InputGestureText="Ctrl+F"/>
         </MenuItem>
         <MenuItem Header="_Ferramentas">
@@ -202,6 +203,9 @@
           <Button Name="ToolView" Style="{StaticResource ToolButton}" Content="Ver"
                   h:Glyph.Line="{StaticResource G.Eye}" h:Glyph.Accent="{StaticResource G.Pupil}"
                   ToolTip="Ver a prévia de texto da entrada selecionada (Enter)"/>
+          <Button Name="ToolMount" Style="{StaticResource ToolButton}" Content="Montar"
+                  h:Glyph.Line="{StaticResource G.Drive}" h:Glyph.Accent="{StaticResource G.DriveLed}"
+                  ToolTip="Abrir o .holo como uma unidade do Windows, somente leitura (Ctrl+M)"/>
           <Rectangle Width="1" Margin="8,12,10,10" Fill="{DynamicResource B.Border}"/>
           <Button Name="ToolIndex" Style="{StaticResource ToolButton}" Content="Indexar"
                   h:Glyph.Line="{StaticResource G.SparkleSmall}" h:Glyph.Accent="{StaticResource G.Sparkle}"

@@ -33,7 +33,7 @@ export const roadmap: RoadmapItem[] = [
     status: 'em-desenvolvimento',
     benefit: 'Use os arquivos de um .holo em qualquer programa, sem extrair nada.',
     how: 'O HOLO monta o arquivo como uma unidade do Windows e lê só os blocos que cada programa pede.',
-    note: 'A montagem somente leitura, com o WinFsp, já funciona num branch de desenvolvimento e ainda não saiu numa versão. Gravar pela unidade não é suportado.',
+    note: 'A montagem somente leitura, com o WinFsp, já está no código do HOLO e sai na próxima versão. Gravar pela unidade não é suportado.',
     action: 'Montar projeto.holo',
   },
   {
