@@ -384,6 +384,8 @@ export class GlRenderer implements DemoRenderer {
   private resizeObserver: ResizeObserver;
   private intersection: IntersectionObserver;
   private disposed = false;
+  /** Falso até os shaders compilarem; antes disso nada é desenhado. */
+  private ready = false;
   readonly canvas: HTMLCanvasElement;
 
   private constructor(private options: GlOptions, renderer: WebGLRenderer, textures: Map<DemoFileId, CanvasTexture>) {
@@ -568,7 +570,17 @@ export class GlRenderer implements DemoRenderer {
       texture.anisotropy = 4;
       textures.set(item.id, texture);
     }
-    return new GlRenderer(options, renderer, textures);
+    const gl = new GlRenderer(options, renderer, textures);
+    // Compila os shaders fora da thread principal antes do primeiro quadro, para a página não travar.
+    try {
+      await renderer.compileAsync(gl.scene, gl.camera);
+    } catch {
+      // Sem compilação paralela, o primeiro quadro compila como antes.
+    }
+    if (gl.disposed) return null;
+    gl.ready = true;
+    gl.renderOnce();
+    return gl;
   }
 
   update(view: DemoView): void {
@@ -716,6 +728,10 @@ export class GlRenderer implements DemoRenderer {
 
   private frame = (now: number) => {
     this.raf = 0;
+    if (!this.ready) {
+      this.updateLoop();
+      return;
+    }
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.time += dt;
@@ -725,6 +741,7 @@ export class GlRenderer implements DemoRenderer {
   };
 
   private renderOnce() {
+    if (!this.ready) return;
     this.step(0);
     this.draw();
   }

@@ -2,6 +2,7 @@
 // O estado é o mesmo para as duas versões da cena; cada uma só desenha o que recebe.
 import { archiveSize, demo, demoFiles } from '../../data/demo.ts';
 import type { DemoFileId } from '../../data/demo.ts';
+import { gpuReady } from '../backdrop.ts';
 import { CssRenderer } from './css-renderer.ts';
 import { clamp, easeInOut } from './shape.ts';
 import type { DemoRenderer, DemoView, Phase } from './shape.ts';
@@ -191,9 +192,8 @@ class DemoController {
   private async maybeLoadGl() {
     const params = new URLSearchParams(window.location.search);
     if (this.reduced.matches || params.get('render') === 'css' || this.gl || this.loadingGl) return;
-    const probe = document.createElement('canvas');
-    const supported = !!(probe.getContext('webgl2') || probe.getContext('webgl'));
-    if (!supported) return;
+    // Criar um contexto WebGL só para testar custa caro na primeira visita; o Three.js já devolve nulo sem suporte.
+    if (!('WebGLRenderingContext' in window)) return;
     this.loadingGl = true;
 
     // O Three.js só baixa quando a cena chega perto da tela.
@@ -214,6 +214,9 @@ class DemoController {
       if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => resolve(), { timeout: 700 });
       else setTimeout(resolve, 120);
     });
+
+    // Espera o fundo preparar a GPU no worker (no máximo 2,5 s); assim o contexto da esfera abre rápido.
+    await Promise.race([gpuReady, new Promise((resolve) => setTimeout(resolve, 2500))]);
 
     try {
       if (this.reduced.matches) return;
