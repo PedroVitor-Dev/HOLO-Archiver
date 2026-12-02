@@ -131,6 +131,17 @@ holo mount Fotos.holo holo-montado
 A CI Linux inclui um teste nativo de listagem, leitura acima de 4 GiB, rejeição de escrita e desmontagem por EOF. O teste também compara o hash do contêiner antes e depois da montagem.
 
 
+## Substituir uma entrada com publicação transacional
+
+```powershell
+holo replace-entry dados.holo "docs/relatorio.txt" .\relatorio-novo.txt
+```
+
+O comando experimental aceita uma entrada de arquivo existente em um contêiner 0.7 sem índice semântico. Grava um arquivo temporário ao lado do original, reaproveita payloads comprimidos ainda válidos das demais entradas e preserva o nível de proteção. Verifica a nova cópia antes de substituir o original com uma renomeação atômica. Com `--dict-dir`, pode ler os dicionários exigidos por entradas preservadas. Um arquivo auxiliar `.write.lock` ao lado do contêiner coordena edições simultâneas iniciadas pelo comando.
+
+A publicação ainda grava uma nova cópia física do contêiner e refaz a proteção da cópia. A montagem permanece somente leitura. Esta entrega valida a troca de uma geração pela CLI antes de levar gravação à unidade virtual.
+
+
 ## Compactação estruturada
 
 O perfil padrão do `pack` avalia o codec colunar em blocos elegíveis de JSONL, NDJSON, logs e SQL. Use `--no-structured` para pular a análise estrutural. A opção `--structured` seleciona explicitamente o perfil padrão. O resumo indica os blocos selecionados. O leitor escolhe o decoder automaticamente. Arquivos que contêm o codec colunar original exigem HOLO 0.5.1 ou posterior. Blocos com múltiplos esquemas ou linhas literais intercaladas pela nova transformação exigem 0.5.2 ou posterior. [Formato e medições](structured-compression.md)
