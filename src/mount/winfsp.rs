@@ -7,12 +7,13 @@
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::fs::File;
-use std::io::{self, BufRead, ErrorKind};
+use std::io::{self, BufRead, ErrorKind, Read, Seek, SeekFrom};
+use std::os::windows::fs::FileExt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
 
 use super::tree::{Kind, Tree};
@@ -32,7 +33,7 @@ const W_OK: c_int = 2;
 const O_ACCMODE: c_int = 3;
 const KEEP_CACHE: u32 = 1 << 1;
 const BLOCK: u64 = 4096;
-/// Readers open on the archive at once, each with its own handle and caches.
+/// Readers of the mounted archive at once, each with its own cursor and caches.
 const READERS: usize = 4;
 
 #[repr(C)]
@@ -249,16 +250,48 @@ fn report(message: &str) {
     }
 }
 
-/// Archive readers shared by the WinFsp threads, opened on demand up to `READERS`.
+/// Independent cursors on the file opened when the volume was mounted.
+#[derive(Clone)]
+struct Snapshot {
+    file: Arc<File>,
+    length: u64,
+    offset: u64,
+}
+
+impl Read for Snapshot {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if self.offset >= self.length {
+            return Ok(0);
+        }
+        let limit = (self.length - self.offset).min(buffer.len() as u64) as usize;
+        let count = self.file.seek_read(&mut buffer[..limit], self.offset)?;
+        self.offset += count as u64;
+        Ok(count)
+    }
+}
+
+impl Seek for Snapshot {
+    fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+        self.offset = match position {
+            SeekFrom::Start(offset) => Some(offset),
+            SeekFrom::Current(delta) => self.offset.checked_add_signed(delta),
+            SeekFrom::End(delta) => self.length.checked_add_signed(delta),
+        }
+        .ok_or_else(|| io::Error::new(ErrorKind::InvalidInput, "invalid archive offset"))?;
+        Ok(self.offset)
+    }
+}
+
+/// Archive readers shared by the WinFsp threads, created on demand up to `READERS`.
 struct Pool {
-    path: PathBuf,
+    snapshot: Snapshot,
     dictionaries: Option<PathBuf>,
-    state: Mutex<(Vec<RandomReader<File>>, usize)>,
+    state: Mutex<(Vec<RandomReader<Snapshot>>, usize)>,
     returned: Condvar,
 }
 
 impl Pool {
-    fn take(&self) -> io::Result<RandomReader<File>> {
+    fn take(&self) -> io::Result<RandomReader<Snapshot>> {
         let mut state = self
             .state
             .lock()
@@ -270,9 +303,10 @@ impl Pool {
             if state.1 < READERS {
                 state.1 += 1;
                 drop(state);
-                let opened = File::open(&self.path).and_then(|file| {
-                    Archive::open_with_dictionary_dir(file, self.dictionaries.as_deref())
-                });
+                let opened = Archive::open_with_dictionary_dir(
+                    self.snapshot.clone(),
+                    self.dictionaries.as_deref(),
+                );
                 return match opened {
                     Ok(archive) => Ok(RandomReader::new(archive)),
                     Err(error) => {
@@ -293,7 +327,7 @@ impl Pool {
         }
     }
 
-    fn give(&self, reader: RandomReader<File>) {
+    fn give(&self, reader: RandomReader<Snapshot>) {
         let mut state = self
             .state
             .lock()
@@ -496,8 +530,17 @@ pub fn mount(
 ) -> io::Result<()> {
     let api = load()?;
     let file = File::open(archive)?;
-    let modified = file.metadata()?.modified().ok();
-    let first = RandomReader::new(Archive::open_with_dictionary_dir(file, dictionaries)?);
+    let metadata = file.metadata()?;
+    let modified = metadata.modified().ok();
+    let snapshot = Snapshot {
+        file: Arc::new(file),
+        length: metadata.len(),
+        offset: 0,
+    };
+    let first = RandomReader::new(Archive::open_with_dictionary_dir(
+        snapshot.clone(),
+        dictionaries,
+    )?);
     let tree = Tree::new(
         first
             .entries()
@@ -514,7 +557,7 @@ pub fn mount(
     let volume = Volume {
         tree,
         pool: Pool {
-            path: archive.to_path_buf(),
+            snapshot,
             dictionaries: dictionaries.map(Path::to_path_buf),
             state: Mutex::new((vec![first], 1)),
             returned: Condvar::new(),
@@ -927,5 +970,38 @@ mod tests {
         assert!(drive("c:").is_err());
         assert!(drive("HH:").is_err());
         assert!(drive("1:").is_err());
+    }
+
+    #[test]
+    fn mounted_pool_reads_the_original_generation_after_a_path_change() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let input = work.path().join("original.txt");
+        let archive = work.path().join("mounted.holo");
+        std::fs::write(&input, b"first")?;
+        crate::archive::pack_path(&input, &archive)?;
+        let file = File::open(&archive)?;
+        let snapshot = Snapshot {
+            length: file.metadata()?.len(),
+            file: Arc::new(file),
+            offset: 0,
+        };
+        let first = RandomReader::new(Archive::open(snapshot.clone())?);
+        let pool = Pool {
+            snapshot,
+            dictionaries: None,
+            state: Mutex::new((vec![first], 1)),
+            returned: Condvar::new(),
+        };
+        let mut held = pool.take()?;
+        std::fs::rename(&archive, work.path().join("previous.holo"))?;
+        std::fs::write(&input, b"other")?;
+        crate::archive::pack_path(&input, &archive)?;
+
+        let mut bytes = [0; 5];
+        assert_eq!(pool.read(0, 0, &mut bytes)?, 5);
+        assert_eq!(&bytes, b"first");
+        assert_eq!(held.read(0, 0, &mut bytes)?, 5);
+        assert_eq!(&bytes, b"first");
+        Ok(())
     }
 }

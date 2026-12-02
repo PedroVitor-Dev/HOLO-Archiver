@@ -28,8 +28,10 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo heal ARQUIVO.holo SAÍDA.holo` | Reconstrói um contêiner em outro caminho e verifica todos os arquivos antes de publicar a cópia. |
 | `holo salvage ARQUIVO.holo PASTA` | Exporta os arquivos completos com hash verificado e imprime as entradas omitidas. Sempre recebe uma pasta de saída. |
 | `holo mount ARQUIVO.holo [UNIDADE_OU_PASTA]` | Monta em modo somente leitura via WinFsp no Windows ou FUSE no Linux. O macOS tem backend opcional em builds com macFUSE. [Montar como unidade](#montar-como-unidade) |
+| `holo replace-entry ARQUIVO.holo ENTRADA ARQUIVO_NOVO` | Substitui o conteúdo de uma entrada existente. [Edição transacional](#substituir-uma-entrada-com-publicação-transacional) |
+| `holo patch-entry ARQUIVO.holo ENTRADA OFFSET TRECHO` | Sobrescreve um intervalo de bytes de uma entrada existente. [Edição transacional](#substituir-uma-entrada-com-publicação-transacional) |
 
-Todos os comandos de gravação exigem um destino novo e um diretório pai existente. Arquivos de origem e contêineres passados para reparo são preservados. O `pack` informa bytes originais, bytes únicos após deduplicação, bytes armazenados antes da proteção e tamanho final do contêiner. Use este último para comparar com outros arquivadores. A segunda linha informa os codecs escolhidos e os atalhos do roteador. Se houver um pacote externo, inclua seu tamanho quando o destinatário precisar recebê-lo.
+Os comandos de criação, extração e reparo exigem um destino novo e um diretório pai existente. Arquivos de origem e contêineres passados para reparo são preservados. O `pack` informa bytes originais, bytes únicos após deduplicação, bytes armazenados antes da proteção e tamanho final do contêiner. Use este último para comparar com outros arquivadores. A segunda linha informa os codecs escolhidos e os atalhos do roteador. Se houver um pacote externo, inclua seu tamanho quando o destinatário precisar recebê-lo.
 
 ## Compactar e extrair
 
@@ -113,6 +115,7 @@ A unidade aparece em `H:`, ou na próxima letra livre, com o nome do arquivo com
 - **Danos.** Um bloco danificado é reconstruído pela proteção durante a leitura. Se o dano passar do limite, a leitura desse trecho falha com erro de E/S, e os outros arquivos continuam acessíveis. A unidade nunca entrega bytes diferentes dos originais.
 - **Nomes.** Maiúsculas e minúsculas são indiferentes ao abrir um arquivo, como no Windows. Se o arquivo tiver dois nomes que só diferem nisso, os dois aparecem na listagem.
 - **Requisitos.** O WinFsp é gratuito, de código aberto, e é instalado uma vez com permissão de administrador. O HOLO não depende dele para compilar nem para os outros comandos no Windows.
+- **Geração.** A unidade lê a cópia aberta no momento da montagem. Desmonte e monte novamente para abrir uma nova geração publicada no caminho do arquivo.
 
 ## Montar no Linux e no macOS
 
