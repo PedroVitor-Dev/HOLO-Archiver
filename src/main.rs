@@ -140,9 +140,21 @@ fn run() -> io::Result<()> {
             Path::new(source),
             directory,
         ),
-        [command, input, rest @ ..] if command == "mount" && rest.len() <= 1 => {
-            let mountpoint = rest.first().map(|value| utf8(value)).transpose()?;
-            holo_archiver::mount::mount(Path::new(input), mountpoint, directory)
+        [command, input, rest @ ..] if command == "mount" => {
+            let (mountpoint, writable) = match rest {
+                [] => (None, false),
+                [flag] if flag == "--write" => (None, true),
+                [path] => (Some(utf8(path)?), false),
+                [path, flag] if flag == "--write" => (Some(utf8(path)?), true),
+                [flag, path] if flag == "--write" => (Some(utf8(path)?), true),
+                _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, usage())),
+            };
+            holo_archiver::mount::mount_with_options(
+                Path::new(input),
+                mountpoint,
+                directory,
+                writable,
+            )
         }
         [command, input] if command == "list" => {
             let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
@@ -487,5 +499,5 @@ fn print_exact_search(archive: &mut Archive<File>, query: &str) -> io::Result<()
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.7 | 0.5] [--protection normal | high | none]\n  holo pack-items OUTPUT.holo ITEM ITEM... [pack options]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo mount INPUT.holo [DRIVE_OR_DIRECTORY]\n  holo replace-entry ARCHIVE.holo ENTRY REPLACEMENT_FILE\n  holo patch-entry ARCHIVE.holo ENTRY OFFSET PATCH_FILE\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.7 | 0.5] [--protection normal | high | none]\n  holo pack-items OUTPUT.holo ITEM ITEM... [pack options]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo mount INPUT.holo [DRIVE_OR_DIRECTORY] [--write]\n  holo replace-entry ARCHIVE.holo ENTRY REPLACEMENT_FILE\n  holo patch-entry ARCHIVE.holo ENTRY OFFSET PATCH_FILE\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
 }

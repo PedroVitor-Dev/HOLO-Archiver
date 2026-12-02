@@ -27,7 +27,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo verify ARQUIVO.holo` | Verifica cabeçalho, grupos e arquivos. Imprime as contagens de símbolos e o estado final. |
 | `holo heal ARQUIVO.holo SAÍDA.holo` | Reconstrói um contêiner em outro caminho e verifica todos os arquivos antes de publicar a cópia. |
 | `holo salvage ARQUIVO.holo PASTA` | Exporta os arquivos completos com hash verificado e imprime as entradas omitidas. Sempre recebe uma pasta de saída. |
-| `holo mount ARQUIVO.holo [UNIDADE_OU_PASTA]` | Monta em modo somente leitura via WinFsp no Windows ou FUSE no Linux. O macOS tem backend opcional em builds com macFUSE. [Montar como unidade](#montar-como-unidade) |
+| `holo mount ARQUIVO.holo [UNIDADE_OU_PASTA] [--write]` | Monta via WinFsp no Windows ou FUSE no Linux. O macOS tem backend opcional em builds com macFUSE. `--write` habilita edição. [Montar como unidade](#montar-como-unidade) |
 | `holo replace-entry ARQUIVO.holo ENTRADA ARQUIVO_NOVO` | Substitui o conteúdo de uma entrada existente. [Edição transacional](#substituir-uma-entrada-com-publicação-transacional) |
 | `holo patch-entry ARQUIVO.holo ENTRADA OFFSET TRECHO` | Sobrescreve um intervalo de bytes de uma entrada existente. [Edição transacional](#substituir-uma-entrada-com-publicação-transacional) |
 
@@ -111,7 +111,7 @@ holo mount Fotos.holo
 
 A unidade aparece em `H:`, ou na próxima letra livre, com o nome do arquivo como rótulo. Vídeos, documentos e bancos SQLite abrem direto dela. O HOLO lê só os blocos pedidos e confere cada um pelo hash antes de entregar os bytes. Para desmontar, pressione Enter ou Ctrl+C no terminal. A unidade também some quando o processo termina.
 
-- **Somente leitura.** O Windows recusa criar, alterar, renomear ou apagar itens com "acesso negado", e o `.holo` nunca é modificado.
+- **Modo padrão.** A unidade é somente leitura. Use `--write` para permitir alterações. [Editar pela unidade](#editar-pela-unidade)
 - **Danos.** Um bloco danificado é reconstruído pela proteção durante a leitura. Se o dano passar do limite, a leitura desse trecho falha com erro de E/S, e os outros arquivos continuam acessíveis. A unidade nunca entrega bytes diferentes dos originais.
 - **Nomes.** Maiúsculas e minúsculas são indiferentes ao abrir um arquivo, como no Windows. Se o arquivo tiver dois nomes que só diferem nisso, os dois aparecem na listagem.
 - **Requisitos.** O WinFsp é gratuito, de código aberto, e é instalado uma vez com permissão de administrador. O HOLO não depende dele para compilar nem para os outros comandos no Windows.
@@ -129,9 +129,29 @@ holo mount Fotos.holo holo-montado
 - **Linux.** Use a CLI com acesso a `/dev/fuse` e ao auxiliar `fusermount3` (ou `fusermount`) do sistema. O backend está incluído no build Linux.
 - **macOS.** Instale o macFUSE e compile a CLI com `cargo build --release --locked --features macfuse`. O pacote macOS padrão continua sem essa opção enquanto a variante com macFUSE aguarda validação nativa. [macFUSE](https://github.com/macfuse/macfuse)
 - **Sessão.** Pressione Ctrl+C no terminal para desmontar. Em execução automatizada, uma linha ou o EOF na entrada padrão também solicita a desmontagem. Diferentemente do Windows, os caminhos Unix preservam a distinção entre maiúsculas e minúsculas.
-- **Somente leitura.** Para atualizar o contêiner editando pela unidade, falta uma transação que confirme dados, metadados e reparos em conjunto. O teste de aceite de escrita precisa simular interrupção durante o salvamento e verificar que a última geração confirmada continua acessível.
 
-A CI Linux inclui um teste nativo de listagem, leitura acima de 4 GiB, rejeição de escrita e desmontagem por EOF. O teste também compara o hash do contêiner antes e depois da montagem.
+## Editar pela unidade
+
+No Windows, use uma letra livre ou omita a letra para deixar o HOLO escolher.
+
+```powershell
+holo mount dados.holo H: --write
+```
+
+No Linux e no macOS com macFUSE, informe um diretório vazio.
+
+```sh
+mkdir holo-edicao
+holo mount dados.holo holo-edicao --write
+```
+
+O modo gravável aceita contêineres 0.7 sem índice semântico. Se o arquivo exigir um dicionário externo, passe `--dict-dir CACHE`. Uma sessão de escrita por contêiner pode ficar aberta enquanto outros processos leem a última geração publicada.
+
+A unidade aceita criação e remoção de arquivos e pastas, escrita em offsets, aumento e truncamento e renomeação sobre um arquivo existente. Um salvamento pode ser confirmado com `FlushFileBuffers` no Windows ou `fsync` no Unix. O HOLO também tenta publicar alterações no fechamento e finaliza as alterações pendentes na desmontagem ordenada. Renomeações e remoções são publicadas durante a operação.
+
+As alterações ficam em blocos temporários e o HOLO verifica o novo contêiner antes de publicar. A publicação ainda grava uma nova cópia física e precisa de espaço livre ao lado do original. O horário de modificação e, no Unix, as permissões ajustadas na unidade valem durante a sessão. [Edição transacional](#substituir-uma-entrada-com-publicação-transacional)
+
+Os testes nativos da unidade cobrem o modo somente leitura e o salvamento gravável, incluindo verificação do contêiner após o fechamento. O teste somente leitura no Linux também cobre um offset acima de 4 GiB e compara o hash do contêiner antes e depois da montagem.
 
 
 ## Substituir uma entrada com publicação transacional
@@ -151,14 +171,14 @@ holo patch-entry dados.holo "docs/relatorio.txt" 4096 .\trecho.bin
 O intervalo precisa caber no tamanho atual da entrada. O HOLO recodifica os blocos atingidos e reaproveita os demais payloads comprimidos compatíveis, incluindo os usados por outras entradas.
 
 
-A publicação grava uma nova cópia física do contêiner. Grupos de proteção com bytes idênticos podem reaproveitar a paridade anterior depois de validar os símbolos. Grupos alterados ou sem paridade íntegra recebem novos símbolos RaptorQ. A montagem permanece somente leitura.
+A publicação grava uma nova cópia física do contêiner. Grupos de proteção com bytes idênticos podem reaproveitar a paridade anterior depois de validar os símbolos. Grupos alterados ou sem paridade íntegra recebem novos símbolos RaptorQ.
 
 | Parte | Entrega atual e próximo critério de aceite |
 | --- | --- |
-| Operações do sistema de arquivos | A CLI substitui uma entrada ou sobrescreve um intervalo. Na unidade, validar gravação posicionada, criação, truncamento, renomeação e flush com aplicações reais. |
-| Cópia na escrita | A edição por intervalo reaproveita payloads comprimidos e mantém os bytes de entradas que compartilham blocos. A unidade ainda precisa agrupar as mudanças pendentes em uma única transação. |
-| Publicação e proteção | A CLI verifica e publica uma nova cópia, incluindo manifesto e paridade. Atualizar apenas regiões físicas exige um mecanismo de gerações que preserve a versão anterior durante o commit. |
-| Recuperação e medições | Um teste encerra o processo depois da verificação e antes da publicação. Em seguida, verifica os bytes originais e repete a edição. Ainda é preciso validar os limites da publicação, as unidades nativas e o custo de operações em arquivos grandes. |
+| Operações do sistema de arquivos | O modo gravável da CLI conecta WinFsp e FUSE à criação, escrita posicionada, truncamento, renomeação e confirmação da gravação. O teste nativo WinFsp exercita a substituição de arquivo temporário e a remontagem. |
+| Cópia na escrita | A unidade mantém blocos modificados em disco temporário e agrupa as alterações pendentes na publicação. A edição pela unidade ainda recomprime os arquivos modificados ao confirmar a transação. |
+| Publicação e proteção | A unidade verifica e publica uma nova cópia, incluindo manifesto e paridade. Atualizar apenas regiões físicas exige um mecanismo de gerações que preserve a versão anterior durante o commit. |
+| Recuperação e medições | Os testes cobrem interrupção antes da publicação e reversão de uma renomeação que falha antes de publicar. Ainda é preciso validar os limites da publicação, executar o fluxo nativo em todas as plataformas e medir o custo de operações em arquivos grandes. |
 
 
 ## Compactação estruturada

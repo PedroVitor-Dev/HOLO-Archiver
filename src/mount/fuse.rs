@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{self, IsTerminal, Write};
 use std::path::Path;
-use std::sync::{Mutex, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -12,8 +12,11 @@ use fuser::{
     ReplyEntry, ReplyOpen, ReplyStatfs, Request, Session,
 };
 
+use super::writable::Writable;
 use super::{Kind, Tree};
 use crate::archive::{Archive, RandomReader};
+
+mod editable;
 
 const TTL: Duration = Duration::from_secs(1);
 const BLOCK_SIZE: u32 = 4096;
@@ -200,6 +203,7 @@ pub(super) fn mount(
     archive: &Path,
     mountpoint: &str,
     dictionaries: Option<&Path>,
+    writable: bool,
 ) -> io::Result<()> {
     if mountpoint.contains(['\n', '\r', '\t']) {
         return Err(io::Error::new(
@@ -213,6 +217,38 @@ pub(super) fn mount(
             io::ErrorKind::InvalidInput,
             "the mountpoint must be an empty directory",
         ));
+    }
+    let mut config = Config::default();
+    config.mount_options = vec![
+        MountOption::FSName("holo".into()),
+        if writable {
+            MountOption::RW
+        } else {
+            MountOption::RO
+        },
+        MountOption::DefaultPermissions,
+        MountOption::NoSuid,
+        MountOption::NoDev,
+    ];
+    #[cfg(target_os = "linux")]
+    config
+        .mount_options
+        .push(MountOption::Subtype("holo".into()));
+    // SAFETY: these libc functions only return the effective credentials of this process.
+    let (uid, gid) = unsafe { (libc::geteuid(), libc::getegid()) };
+    if writable {
+        let state = Arc::new(Mutex::new(Writable::open(archive, dictionaries, false)?));
+        let volume = editable::Volume {
+            state: state.clone(),
+            uid,
+            gid,
+        };
+        let result = serve(volume, &mountpoint, &config);
+        state
+            .lock()
+            .map_err(|_| io::Error::other("mount state failed"))?
+            .flush()?;
+        return result;
     }
     let source = File::open(archive)?;
     let metadata = source.metadata()?;
@@ -233,23 +269,13 @@ pub(super) fn mount(
         tree,
         reader: Mutex::new(reader),
         modified: metadata.modified().unwrap_or(UNIX_EPOCH),
-        // SAFETY: these libc functions only return the effective credentials of this process.
-        uid: unsafe { libc::geteuid() },
-        gid: unsafe { libc::getegid() },
+        uid,
+        gid,
     };
-    let mut config = Config::default();
-    config.mount_options = vec![
-        MountOption::FSName("holo".into()),
-        MountOption::RO,
-        MountOption::DefaultPermissions,
-        MountOption::NoSuid,
-        MountOption::NoDev,
-    ];
-    #[cfg(target_os = "linux")]
-    config
-        .mount_options
-        .push(MountOption::Subtype("holo".into()));
+    serve(volume, &mountpoint, &config)
+}
 
+fn serve(volume: impl Filesystem, mountpoint: &Path, config: &Config) -> io::Result<()> {
     let (stop, stopped) = mpsc::channel();
     let on_signal = stop.clone();
     ctrlc::set_handler(move || {
@@ -257,7 +283,7 @@ pub(super) fn mount(
     })
     .map_err(io::Error::other)?;
 
-    let mut session = Session::new(volume, &mountpoint, &config)?;
+    let mut session = Session::new(volume, mountpoint, config)?;
     let mut unmounter = session.unmount_callable();
     thread::spawn(move || {
         while stopped.recv().is_ok() {

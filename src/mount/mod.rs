@@ -1,4 +1,4 @@
-//! Mount an archive as a read-only filesystem without materializing its entries.
+//! Mount an archive without materializing its entries.
 
 use std::io;
 use std::path::Path;
@@ -8,6 +8,12 @@ mod fuse;
 mod tree;
 #[cfg(windows)]
 mod winfsp;
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    all(target_os = "macos", feature = "macfuse")
+))]
+mod writable;
 
 pub use tree::{Kind, Node, ROOT, Tree};
 
@@ -17,9 +23,19 @@ pub fn mount(
     mountpoint: Option<&str>,
     dictionaries: Option<&Path>,
 ) -> io::Result<()> {
+    mount_with_options(archive, mountpoint, dictionaries, false)
+}
+
+/// The writable mode enables transactional edits to a supported 0.7 archive.
+pub fn mount_with_options(
+    archive: &Path,
+    mountpoint: Option<&str>,
+    dictionaries: Option<&Path>,
+    writable: bool,
+) -> io::Result<()> {
     #[cfg(windows)]
     {
-        winfsp::mount(archive, mountpoint, dictionaries)
+        winfsp::mount(archive, mountpoint, dictionaries, writable)
     }
     #[cfg(any(target_os = "linux", all(target_os = "macos", feature = "macfuse")))]
     {
@@ -29,7 +45,7 @@ pub fn mount(
                 "pass an existing empty directory as the mountpoint",
             )
         })?;
-        fuse::mount(archive, path, dictionaries)
+        fuse::mount(archive, path, dictionaries, writable)
     }
     #[cfg(not(any(
         windows,
@@ -37,7 +53,7 @@ pub fn mount(
         all(target_os = "macos", feature = "macfuse")
     )))]
     {
-        let _ = (archive, mountpoint, dictionaries);
+        let _ = (archive, mountpoint, dictionaries, writable);
         let message = if cfg!(target_os = "macos") {
             "mounting requires a build with --features macfuse and an installed macFUSE runtime"
         } else {

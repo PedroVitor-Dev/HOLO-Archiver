@@ -25,6 +25,12 @@ use crate::profile::{self, Phase};
 use crate::{MAX_INPUT, protected_len};
 
 pub use codec::{Dictionary, Domain, RoutingStats};
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    all(target_os = "macos", feature = "macfuse")
+))]
+pub(crate) use edit::{MOUNT_FILE_LIMIT, MountEdit, MountedEntry, mounted_path};
 pub use edit::{patch_entry, replace_entry};
 pub use protection::{GroupHealth, GroupState};
 pub use random::RandomReader;

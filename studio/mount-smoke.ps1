@@ -13,8 +13,10 @@ New-Item -ItemType Directory -Path $Work | Out-Null
 $accented = 'pasta ' + [char]0xE7 + [char]0xE3 + 'o'
 $hello = 'ol' + [char]0xE1 + '.txt'
 
-function Start-Mount([string]$Archive) {
-    $start = New-Object Diagnostics.ProcessStartInfo $Holo, ('mount "' + $Archive + '"')
+function Start-Mount([string]$Archive, [switch]$Writable) {
+    $arguments = 'mount "' + $Archive + '"'
+    if ($Writable) { $arguments += ' --write' }
+    $start = New-Object Diagnostics.ProcessStartInfo $Holo, $arguments
     $start.UseShellExecute = $false
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
@@ -216,4 +218,52 @@ $mount.Process.Kill()
 $deadline = (Get-Date).AddSeconds(15)
 while ((Test-Path -LiteralPath "$($mount.Drive)\") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
 if (Test-Path -LiteralPath "$($mount.Drive)\") { throw 'The drive stayed after the process ended.' }
+
+Write-Output 'Checking positioned writes, truncation, flush and save-by-rename.'
+$editSource = Join-Path $Work 'editable'
+$editArchive = Join-Path $Work 'editable.holo'
+[void][IO.Directory]::CreateDirectory($editSource)
+[IO.File]::WriteAllText((Join-Path $editSource 'original.txt'), '0123456789')
+& $Holo pack $editSource $editArchive | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Could not pack the editable test archive.' }
+$mount = Start-Mount $editArchive -Writable
+try {
+    $path = "$($mount.Drive)\original.txt"
+    $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+    $file = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, $share)
+    try {
+        $file.Position = 3
+        $file.Write([Text.Encoding]::ASCII.GetBytes('HOLO'), 0, 4)
+        $file.SetLength(16)
+        $file.Position = 15
+        if ($file.ReadByte() -ne 0) { throw 'Extended data is not zero-filled.' }
+        $file.SetLength(9)
+        $file.Flush($true)
+        $flushed = Join-Path $Work 'flushed.txt'
+        & $Holo extract $editArchive original.txt $flushed
+        if ($LASTEXITCODE -ne 0 -or [IO.File]::ReadAllText($flushed) -cne '012HOLO78') {
+            throw 'FlushFileBuffers did not publish the edited bytes.'
+        }
+    } finally { $file.Dispose() }
+    $folder = "$($mount.Drive)\New"
+    [void][IO.Directory]::CreateDirectory($folder)
+    $temp = Join-Path $folder 'save.tmp'
+    [IO.File]::WriteAllText($temp, 'saved through rename')
+    [IO.File]::Move($temp, $path, $true)
+    if ([IO.File]::Exists($temp) -or [IO.File]::ReadAllText($path) -cne 'saved through rename') {
+        throw 'The replacement rename did not publish the new file.'
+    }
+    [IO.File]::WriteAllText((Join-Path $folder 'other.txt'), 'new entry')
+} finally { Stop-Mount $mount }
+
+& $Holo verify $editArchive | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Edited archive failed verification.' }
+$mount = Start-Mount $editArchive
+try {
+    if ([IO.File]::ReadAllText("$($mount.Drive)\ORIGINAL.TXT") -cne 'saved through rename' -or
+        [IO.File]::ReadAllText("$($mount.Drive)\New\other.txt") -cne 'new entry') {
+        throw 'Remount did not show the committed files.'
+    }
+} finally { Stop-Mount $mount }
+
 Write-Output 'Mount checks passed.'

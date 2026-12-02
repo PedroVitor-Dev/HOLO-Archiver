@@ -15,6 +15,19 @@ use super::{
     Manifest, invalid, parent,
 };
 
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    all(target_os = "macos", feature = "macfuse")
+))]
+mod mounted;
+#[cfg(any(
+    windows,
+    target_os = "linux",
+    all(target_os = "macos", feature = "macfuse")
+))]
+pub(crate) use mounted::{MOUNT_FILE_LIMIT, MountEdit, MountedEntry, mounted_path};
+
 /// Replace an existing file in an unindexed format 0.7 archive.
 /// The original stays at its path until the verified replacement is published atomically.
 pub fn replace_entry(
@@ -52,22 +65,7 @@ fn edit_entry(
     let original = source.metadata()?;
     unchanged(&initial, &original)?;
     let mut reader = Archive::open_with_dictionary_dir(source, dictionaries)?;
-    let protection = reader
-        .split
-        .as_ref()
-        .and_then(|layout| layout.geometry.protection())
-        .ok_or_else(|| {
-            io::Error::new(
-                ErrorKind::Unsupported,
-                "entry replacement requires format 0.7",
-            )
-        })?;
-    if reader.has_semantic_index() {
-        return Err(io::Error::new(
-            ErrorKind::Unsupported,
-            "entry replacement does not yet update the semantic index",
-        ));
-    }
+    let protection = edit_protection(&reader)?;
     super::find_file(&reader.manifest, name)?;
 
     let replacement_meta = regular_file(replacement)?;
@@ -118,15 +116,7 @@ fn edit_entry(
     edit.finish()?;
     drop(reader);
 
-    let mut candidate = Archive::open_with_dictionary_dir(staging.reopen()?, dictionaries)?;
-    if candidate.verify()?.state() != GroupState::Intact {
-        return Err(invalid(
-            "replacement archive did not pass complete verification",
-        ));
-    }
-    drop(candidate);
-    staging.as_file().set_permissions(original.permissions())?;
-    staging.as_file().sync_all()?;
+    validate_staging(&staging, dictionaries, &original)?;
     before_commit()?;
     unchanged(&original, &regular_file(&archive)?)?;
     publish(staging, &archive)?;
@@ -134,6 +124,34 @@ fn edit_entry(
     File::open(parent(&archive))?.sync_all()?;
     drop(lock);
     Ok(())
+}
+
+fn edit_protection(reader: &Archive<File>) -> io::Result<split::Protection> {
+    if reader.has_semantic_index() {
+        return Err(io::Error::new(
+            ErrorKind::Unsupported,
+            "archive editing does not yet update the semantic index",
+        ));
+    }
+    reader.protection().ok_or_else(|| {
+        io::Error::new(
+            ErrorKind::Unsupported,
+            "archive editing requires format 0.7",
+        )
+    })
+}
+
+fn validate_staging(
+    staging: &tempfile::NamedTempFile,
+    dictionaries: Option<&Path>,
+    original: &fs::Metadata,
+) -> io::Result<()> {
+    let mut candidate = Archive::open_with_dictionary_dir(staging.reopen()?, dictionaries)?;
+    if candidate.verify()?.state() != GroupState::Intact {
+        return Err(invalid("edited archive did not pass complete verification"));
+    }
+    staging.as_file().set_permissions(original.permissions())?;
+    staging.as_file().sync_all()
 }
 
 #[cfg(not(windows))]
@@ -347,7 +365,7 @@ impl<'a> Edit<'a> {
     fn replacement(
         &mut self,
         name: &str,
-        input: &mut File,
+        input: &mut dyn Read,
         expected: u64,
     ) -> io::Result<ArchivedFile> {
         let mut hash = blake3::Hasher::new();

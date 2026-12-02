@@ -19,6 +19,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
+await_mount() {
+    local log=$1
+    for ((attempt = 0; attempt < 150; attempt++)); do
+        if grep -q '^mounted' "$log"; then break; fi
+        if ! kill -0 "$pid" 2>/dev/null; then cat "$log"; exit 1; fi
+        sleep .1
+    done
+    mountpoint -q "$mounted"
+}
+
 mkdir -p "$work/source/docs" "$work/source/empty" "$mounted"
 printf 'HOLO FUSE smoke test\n' > "$work/source/docs/Notas.txt"
 truncate -s 5G "$work/source/offsets.bin"
@@ -31,13 +41,8 @@ mkfifo "$work/control"
 exec 3<>"$work/control"
 "$holo" mount "$work/test.holo" "$mounted" <"$work/control" 3>&- >"$work/mount.log" 2>&1 &
 pid=$!
-for ((attempt = 0; attempt < 150; attempt++)); do
-    if grep -q '^mounted' "$work/mount.log"; then break; fi
-    if ! kill -0 "$pid" 2>/dev/null; then cat "$work/mount.log"; exit 1; fi
-    sleep .1
-done
+await_mount "$work/mount.log"
 cat "$work/mount.log"
-mountpoint -q "$mounted"
 cmp "$work/source/docs/Notas.txt" "$mounted/docs/Notas.txt"
 test -d "$mounted/empty"
 test "$(stat -c %s "$mounted/offsets.bin")" = 5368709120
@@ -55,3 +60,55 @@ if mountpoint -q "$mounted"; then
     exit 1
 fi
 test "$before" = "$(sha256sum "$work/test.holo")"
+
+mkdir "$work/edit"
+printf '0123456789' > "$work/edit/original.txt"
+"$holo" pack "$work/edit" "$work/edit.holo"
+exec 3<>"$work/control"
+"$holo" mount "$work/edit.holo" "$mounted" --write <"$work/control" 3>&- >"$work/edit.log" 2>&1 &
+pid=$!
+await_mount "$work/edit.log"
+python3 - "$mounted" "$holo" "$work" <<'PY'
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+mount, holo, work = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+original = mount / 'original.txt'
+with original.open('r+b', buffering=0) as stream:
+    fd = stream.fileno()
+    assert os.pwrite(fd, b'HOLO', 3) == 4
+    os.ftruncate(fd, 16)
+    assert os.pread(fd, 1, 15) == bytes(1)
+    os.ftruncate(fd, 9)
+    os.fsync(fd)
+    extracted = work / 'flushed.txt'
+    subprocess.run([holo, 'extract', work / 'edit.holo', 'original.txt', extracted], check=True)
+    assert extracted.read_bytes() == b'012HOLO78'
+    (mount / 'new').mkdir()
+    saving = mount / 'new' / 'save.tmp'
+    saving.write_bytes(b'saved through rename')
+    os.replace(saving, original)
+    assert not saving.exists()
+    assert original.read_bytes() == b'saved through rename'
+    assert os.pread(fd, 9, 0) == b'012HOLO78'
+    (mount / 'new' / 'other.txt').write_bytes(b'new entry')
+PY
+exec 3>&-
+wait "$pid"
+pid=''
+if mountpoint -q "$mounted"; then
+    echo 'writable mount stayed active after EOF' >&2
+    exit 1
+fi
+"$holo" verify "$work/edit.holo"
+exec 3<>"$work/control"
+"$holo" mount "$work/edit.holo" "$mounted" <"$work/control" 3>&- >"$work/remount.log" 2>&1 &
+pid=$!
+await_mount "$work/remount.log"
+test "$(cat "$mounted/original.txt")" = 'saved through rename'
+test "$(cat "$mounted/new/other.txt")" = 'new entry'
+exec 3>&-
+wait "$pid"
+pid=''

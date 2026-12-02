@@ -1,4 +1,4 @@
-//! Read-only volume through the FUSE layer of WinFsp, loaded when `holo mount` runs.
+//! Native volume through the FUSE layer of WinFsp, loaded when `holo mount` runs.
 //!
 //! Building HOLO needs no WinFsp files: the DLL comes from the WinFsp installation at run time and
 //! the structures below follow `inc/fuse/winfsp_fuse.h`, `fuse_common.h` and `fuse.h` of WinFsp 2.x
@@ -17,7 +17,10 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
 
 use super::tree::{Kind, Tree};
+use super::writable::Writable;
 use crate::archive::{Archive, RandomReader};
+
+mod editable;
 
 const ENOENT: c_int = 2;
 const EIO: c_int = 5;
@@ -138,7 +141,7 @@ struct Operations {
     statfs: Option<unsafe extern "C" fn(CPath, *mut Statvfs) -> c_int>,
     flush: Option<unsafe extern "C" fn(CPath, *mut FileInfo) -> c_int>,
     release: Option<unsafe extern "C" fn(CPath, *mut FileInfo) -> c_int>,
-    fsync: Unused,
+    fsync: Option<unsafe extern "C" fn(CPath, c_int, *mut FileInfo) -> c_int>,
     setxattr: Option<unsafe extern "C" fn(CPath, CPath, *const c_char, usize, c_int) -> c_int>,
     getxattr: Unused,
     listxattr: Unused,
@@ -148,7 +151,7 @@ struct Operations {
         unsafe extern "C" fn(CPath, *mut c_void, Option<FillDir>, i64, *mut FileInfo) -> c_int,
     >,
     releasedir: Option<unsafe extern "C" fn(CPath, *mut FileInfo) -> c_int>,
-    fsyncdir: Unused,
+    fsyncdir: Option<unsafe extern "C" fn(CPath, c_int, *mut FileInfo) -> c_int>,
     init: Option<unsafe extern "C" fn(*mut c_void) -> *mut c_void>,
     destroy: Unused,
     access: Option<unsafe extern "C" fn(CPath, c_int) -> c_int>,
@@ -225,10 +228,15 @@ extern "C" fn set_signal_handlers(_session: *mut c_void) -> c_int {
 pub const MISSING: &str =
     "WinFsp is not installed; install it from https://winfsp.dev/rel/ to mount archives";
 
-struct Volume {
+struct ReadOnly {
     tree: Tree,
     pool: Pool,
     time: Timespec,
+}
+
+struct Volume {
+    readonly: Option<ReadOnly>,
+    writable: Mutex<Option<Writable>>,
     mountpoint: String,
 }
 
@@ -523,12 +531,7 @@ extern "system" fn console_handler(_event: u32) -> i32 {
 /// Mount the archive read-only and serve it until stdin closes, a line arrives or Ctrl+C.
 ///
 /// Prints `mounted\tH:` once the volume is ready.
-pub fn mount(
-    archive: &Path,
-    mountpoint: Option<&str>,
-    dictionaries: Option<&Path>,
-) -> io::Result<()> {
-    let api = load()?;
+fn open_readonly(archive: &Path, dictionaries: Option<&Path>) -> io::Result<ReadOnly> {
     let file = File::open(archive)?;
     let metadata = file.metadata()?;
     let modified = metadata.modified().ok();
@@ -547,14 +550,10 @@ pub fn mount(
             .enumerate()
             .map(|(index, entry)| (index, entry.path, entry.size)),
     );
-    let mountpoint = match mountpoint {
-        Some(requested) => drive(requested)?,
-        None => free_drive()?,
-    };
     let seconds = modified
         .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
         .unwrap_or_default();
-    let volume = Volume {
+    Ok(ReadOnly {
         tree,
         pool: Pool {
             snapshot,
@@ -566,9 +565,31 @@ pub fn mount(
             tv_sec: seconds.as_secs() as i64,
             tv_nsec: i64::from(seconds.subsec_nanos()),
         },
+    })
+}
+
+pub fn mount(
+    archive: &Path,
+    mountpoint: Option<&str>,
+    dictionaries: Option<&Path>,
+    writable: bool,
+) -> io::Result<()> {
+    let api = load()?;
+    let mountpoint = match mountpoint {
+        Some(requested) => drive(requested)?,
+        None => free_drive()?,
+    };
+    let (readonly, edited) = if writable {
+        (None, Some(Writable::open(archive, dictionaries, true)?))
+    } else {
+        (Some(open_readonly(archive, dictionaries)?), None)
+    };
+    let state = Volume {
+        readonly,
+        writable: Mutex::new(edited),
         mountpoint: mountpoint.clone(),
     };
-    if VOLUME.set(volume).is_err() {
+    if VOLUME.set(state).is_err() {
         return Err(io::Error::other(
             "an archive is already mounted by this process",
         ));
@@ -577,8 +598,13 @@ pub fn mount(
     // The archive never changes while mounted, so Windows may cache names and sizes for good. SYSTEM
     // (uid 18) owns every item and everyone else may only read: Windows then refuses deletes and
     // writes itself, since WinFsp ignores a failed unlink when a deleted file closes.
+    let permissions = if writable {
+        "uid=-1,gid=-1,FileInfoTimeout=0,DirInfoTimeout=0,VolumeInfoTimeout=0,FlushOnCleanup"
+    } else {
+        "uid=18,gid=18,FileInfoTimeout=-1,DirInfoTimeout=-1,VolumeInfoTimeout=-1"
+    };
     let options = format!(
-        "volname={},uid=18,gid=18,FileInfoTimeout=-1,DirInfoTimeout=-1,VolumeInfoTimeout=-1,ExactFileSystemName=HOLO",
+        "volname={},{permissions},ExactFileSystemName=HOLO",
         label(archive)
     );
     let arguments: Vec<CString> = ["holo", &mountpoint, "-o", &options]
@@ -599,7 +625,7 @@ pub fn mount(
         request_exit();
     });
 
-    let operations = Operations {
+    let mut operations = Operations {
         getattr: Some(getattr),
         mknod: Some(read_only_mknod),
         mkdir: Some(read_only_mkdir),
@@ -632,6 +658,9 @@ pub fn mount(
         getpath: Some(getpath),
         ..Operations::default()
     };
+    if writable {
+        editable::install(&mut operations);
+    }
     // SAFETY: `argv` is NUL-terminated and outlives the call; `operations` matches the WinFsp
     // layout up to its size, and the environment stays allocated for the life of the process.
     let code = unsafe {
@@ -645,6 +674,14 @@ pub fn mount(
         )
     };
     FUSE.store(ptr::null_mut(), Ordering::Release);
+    let pending = volume()
+        .writable
+        .lock()
+        .map_err(|_| io::Error::other("mount state failed"))?
+        .take();
+    if let Some(mut edited) = pending {
+        edited.flush()?;
+    }
     if code != 0 {
         return Err(io::Error::other(format!(
             "WinFsp could not mount the archive at {mountpoint} (code {code})"
@@ -657,6 +694,10 @@ fn volume() -> &'static Volume {
     VOLUME
         .get()
         .expect("the volume is set before WinFsp starts")
+}
+
+fn readonly() -> &'static ReadOnly {
+    volume().readonly.as_ref().expect("read-only callbacks")
 }
 
 /// Run a callback, turning errors into negative errno values and panics into EIO.
@@ -677,11 +718,11 @@ unsafe fn lookup(path: CPath) -> Result<usize, c_int> {
     let text = unsafe { CStr::from_ptr(path) }
         .to_str()
         .map_err(|_| ENOENT)?;
-    volume().tree.lookup(text).ok_or(ENOENT)
+    readonly().tree.lookup(text).ok_or(ENOENT)
 }
 
 fn fill(id: usize, stat: &mut Stat) {
-    let volume = volume();
+    let volume = readonly();
     *stat = Stat::default();
     let (mode, size) = match volume.tree.node(id).kind {
         Kind::Directory { .. } => (S_IFDIR | 0o555, 0),
@@ -725,7 +766,7 @@ unsafe extern "C" fn open(path: CPath, info: *mut FileInfo) -> c_int {
         // SAFETY: WinFsp passes a valid path and file info.
         let id = unsafe { lookup(path)? };
         let info = unsafe { &mut *info };
-        if matches!(volume().tree.node(id).kind, Kind::Directory { .. }) {
+        if matches!(readonly().tree.node(id).kind, Kind::Directory { .. }) {
             return Err(EISDIR);
         }
         if info.flags & O_ACCMODE != 0 {
@@ -750,13 +791,13 @@ unsafe extern "C" fn read(
             Some(info) if info.fh != 0 => info.fh as usize,
             _ => unsafe { lookup(path)? },
         };
-        let Kind::File { entry, .. } = volume().tree.node(id).kind else {
+        let Kind::File { entry, .. } = readonly().tree.node(id).kind else {
             return Err(EISDIR);
         };
         let offset = u64::try_from(offset).map_err(|_| EINVAL)?;
         let size = size.min(i32::MAX as usize);
         let output = unsafe { std::slice::from_raw_parts_mut(buffer.cast::<u8>(), size) };
-        match volume().pool.read(entry, offset, output) {
+        match readonly().pool.read(entry, offset, output) {
             Ok(count) => Ok(count as c_int),
             Err(error) => {
                 report(&format!("read failed at {offset}: {error}"));
@@ -768,7 +809,7 @@ unsafe extern "C" fn read(
 
 unsafe extern "C" fn statfs(_path: CPath, stat: *mut Statvfs) -> c_int {
     guard(|| {
-        let tree = &volume().tree;
+        let tree = &readonly().tree;
         // SAFETY: WinFsp passes a writable statvfs buffer.
         unsafe {
             stat.write(Statvfs {
@@ -793,7 +834,7 @@ unsafe extern "C" fn opendir(path: CPath, _info: *mut FileInfo) -> c_int {
     guard(|| {
         // SAFETY: WinFsp passes a valid path.
         let id = unsafe { lookup(path)? };
-        match volume().tree.node(id).kind {
+        match readonly().tree.node(id).kind {
             Kind::Directory { .. } => Ok(0),
             Kind::File { .. } => Err(ENOTDIR),
         }
@@ -811,7 +852,7 @@ unsafe extern "C" fn readdir(
         let filler = filler.ok_or(EIO)?;
         // SAFETY: WinFsp passes a valid path.
         let id = unsafe { lookup(path)? };
-        let tree = &volume().tree;
+        let tree = &readonly().tree;
         let Kind::Directory { children } = &tree.node(id).kind else {
             return Err(ENOTDIR);
         };
@@ -870,7 +911,7 @@ unsafe extern "C" fn getpath(
             Some(info) if info.fh != 0 => info.fh as usize,
             _ => unsafe { lookup(path)? },
         };
-        let stored = volume().tree.path(id);
+        let stored = readonly().tree.path(id);
         if stored.len() >= size {
             return Err(ENAMETOOLONG);
         }

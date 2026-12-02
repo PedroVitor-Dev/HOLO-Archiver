@@ -95,7 +95,7 @@ Em Windows com WinFsp, um arquivo esparso de 50 GiB lógicos gerou um `.holo` de
 .\studio\mount-large-smoke.ps1 -Holo .\target\release\holo.exe -Work .\target\mount-50g
 ```
 
-A montagem atual é somente leitura. O Studio usa WinFsp no Windows. A CLI usa FUSE no Linux e oferece um build opcional com macFUSE. A gravação compartilhada está em desenvolvimento. [Comandos e etapas de gravação](cli.md#substituir-uma-entrada-com-publicação-transacional)
+A montagem pelo Studio permanece somente leitura. Para abrir uma unidade gravável pelo WinFsp, use `holo mount dados.holo --write` na CLI. [Editar pela unidade](cli.md#editar-pela-unidade)
 
 ### Montar ao dar duplo clique
 
