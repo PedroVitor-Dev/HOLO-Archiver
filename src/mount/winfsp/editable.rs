@@ -4,7 +4,7 @@ use std::time::Duration;
 use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 
 use super::*;
-use crate::mount::writable::{Attributes, OpenFile};
+use crate::mount::writable::{Attributes, OpenFile, RemovalError};
 
 const O_TRUNC: c_int = 0x0200;
 const ENOSPC: c_int = 28;
@@ -236,7 +236,10 @@ unsafe extern "C" fn flush(_path: CPath, info: *mut FileInfo) -> c_int {
 }
 
 unsafe extern "C" fn fsync(_path: CPath, _datasync: c_int, _info: *mut FileInfo) -> c_int {
-    save(Writable::flush)
+    save(|edited| {
+        edited.flush()?;
+        volume().check_deletions()
+    })
 }
 
 unsafe extern "C" fn release(_path: CPath, info: *mut FileInfo) -> c_int {
@@ -286,10 +289,34 @@ unsafe extern "C" fn mkdir(path: CPath, _mode: u32) -> c_int {
 }
 
 fn remove(path: CPath, directory: bool) -> c_int {
-    save(|volume| {
+    save(|edited| {
         let path = unsafe { standard_path(path)? };
-        let (parent, name) = volume.destination(path)?;
-        volume.remove(parent, name, directory)
+        let (parent, name) = edited.destination(path)?;
+        let id = edited.child(parent, name)?.ok_or(ErrorKind::NotFound)?;
+        let stored_path = edited.path(id)?;
+        let result = edited.remove(parent, name, directory);
+        // WinFsp's FUSE cleanup can discard unlink's error. Preserve unpublished
+        // failures so an explicit sync or a graceful unmount still reports them.
+        let mut failures = volume()
+            .failed_deletions
+            .lock()
+            .map_err(|_| io::Error::other("mount state failed"))?;
+        match result {
+            Ok(()) => {
+                failures.remove(&stored_path);
+                Ok(())
+            }
+            Err(RemovalError::Publication { error, published }) => {
+                if published {
+                    failures.remove(&stored_path);
+                    return Err(error);
+                }
+                let message = io::Error::new(error.kind(), error.to_string());
+                failures.insert(stored_path, message);
+                Err(error)
+            }
+            Err(RemovalError::Request(error)) => Err(error),
+        }
     })
 }
 

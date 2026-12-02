@@ -21,7 +21,11 @@ jobs:
         run: |
           choco install winfsp -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'WinFsp could not be installed.' }
-          ./studio/mount-smoke.ps1 -Holo ./target/release/holo.exe -Work (Join-Path $env:RUNNER_TEMP 'holo-mount') -LargeMiB 64
+          $python = (Get-Command python -CommandType Application -ErrorAction Stop).Source
+          ./studio/mount-smoke.ps1 -Holo ./target/release/holo.exe -Work (Join-Path $env:RUNNER_TEMP 'holo-mount') -LargeMiB 64 -PythonPath $python
+      - name: Check disk-full recovery on a limited WinFsp RAM filesystem
+        shell: pwsh
+        run: ./studio/mount-full-smoke.ps1 -Holo ./target/release/holo.exe -Work (Join-Path $env:RUNNER_TEMP 'holo-mount-full')
       - name: Install, register, run and uninstall
         shell: pwsh
         run: |

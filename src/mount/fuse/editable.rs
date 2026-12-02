@@ -98,7 +98,7 @@ impl Volume {
         let result = self.edit(|state| {
             state
                 .remove(id(parent)?, name(child)?, directory)
-                .map_err(errno)
+                .map_err(|error| errno(error.into()))
         });
         reply_empty(reply, result);
     }

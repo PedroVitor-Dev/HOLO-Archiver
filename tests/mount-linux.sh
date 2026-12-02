@@ -96,6 +96,7 @@ with original.open('r+b', buffering=0) as stream:
     assert os.pread(fd, 9, 0) == b'012HOLO78'
     (mount / 'new' / 'other.txt').write_bytes(b'new entry')
 PY
+python3 -I "$tests/mount-concurrent.py" exercise "$mounted" "$holo" "$work/edit.holo" "$work"
 exec 3>&-
 wait "$pid"
 pid=''
@@ -110,6 +111,7 @@ pid=$!
 await_mount "$work/remount.log"
 test "$(cat "$mounted/original.txt")" = 'saved through rename'
 test "$(cat "$mounted/new/other.txt")" = 'new entry'
+python3 -I "$tests/mount-concurrent.py" verify "$mounted"
 exec 3>&-
 wait "$pid"
 pid=''

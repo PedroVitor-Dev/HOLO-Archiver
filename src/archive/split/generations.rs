@@ -200,7 +200,8 @@ pub(in crate::archive) fn open(
         }
         if let Some(base_end) = legacy.filter(|_| pending_first) {
             // Format 0.7 remains the last generation during an interrupted first append.
-            let opened = super::open(source, base_end as u64)?;
+            let mut opened = super::open(source, base_end as u64)?;
+            opened.metadata.health.state = GroupState::Recovered;
             return Ok(Some((opened, base_end as u64)));
         }
         return Ok(None);
@@ -228,6 +229,13 @@ pub(in crate::archive) fn open(
     opened.layout.generation.as_mut().unwrap().depth = depth;
     if !base_intact {
         opened.metadata.health.state = GroupState::Recovered;
+    }
+    if committed_end != footer.start + 2 * FOOTER
+        || read_at(source, end, footer.start as i64, FOOTER)? != footer.encode()
+    {
+        opened.metadata.health.state = GroupState::Recovered;
+        opened.metadata.error =
+            Some("a generation publication record is missing or damaged".into());
     }
     Ok(Some((opened, committed_end as u64)))
 }
@@ -851,6 +859,10 @@ impl<'a> Writer<'a> {
                 }
             }
         }
+        // Allocate both publication slots before either one can be mistaken for an
+        // acknowledged generation, so ordinary disk exhaustion fails before publication.
+        self.file.seek(SeekFrom::Start(footer.start as u64))?;
+        self.file.write_all(&[0; FOOTER * 2])?;
         self.file.sync_all()?;
         Ok((Prepared { footer, opened }, self.file))
     }
@@ -887,12 +899,15 @@ pub(in crate::archive) struct Prepared {
 }
 
 impl Prepared {
-    pub(in crate::archive) fn publish(&self, file: &mut File) -> io::Result<u64> {
-        let bytes = self.footer.encode();
+    fn publish_primary(&self, file: &mut (impl Seek + Write)) -> io::Result<u64> {
         file.seek(SeekFrom::Start(self.footer.start as u64))?;
-        file.write_all(&bytes)?;
-        let primary_end = (self.footer.start + FOOTER) as u64;
-        if file.write_all(&bytes).is_ok() {
+        file.write_all(&self.footer.encode())?;
+        Ok((self.footer.start + FOOTER) as u64)
+    }
+
+    pub(in crate::archive) fn publish(&self, file: &mut File) -> io::Result<u64> {
+        let primary_end = self.publish_primary(file)?;
+        if file.write_all(&self.footer.encode()).is_ok() {
             Ok(primary_end + FOOTER as u64)
         } else {
             let _ = file.set_len(primary_end);
@@ -1052,7 +1067,7 @@ mod tests {
         let edited = writer.change("file.bin", Some(0), change.bytes.len() as u64, &mut change)?;
         writer.entry("file.bin".into(), Some(edited))?;
         let (prepared, file) = writer.prepare()?;
-        file.seek(SeekFrom::End(0))?;
+        file.seek(SeekFrom::Start(prepared.footer.start as u64))?;
         let footer = prepared.footer.encode();
         file.write_all(&footer[..FOOTER - 1])?;
         file.sync_all()?;
@@ -1149,6 +1164,131 @@ mod tests {
         assert_eq!(archive.read_range("file.bin", 0, &mut bytes)?, 4);
         assert_eq!(&bytes, b"HOLO");
         assert_eq!(archive.verify()?.state(), GroupState::Intact);
+        Ok(())
+    }
+
+    // The child uses the production first-record writer and stops inside its actual write.
+    struct PausedPublication<'a> {
+        file: &'a mut File,
+        ready: std::path::PathBuf,
+        bytes: usize,
+    }
+
+    impl Seek for PausedPublication<'_> {
+        fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+            self.file.seek(position)
+        }
+    }
+
+    impl Write for PausedPublication<'_> {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.file.write_all(&bytes[..bytes.len().min(self.bytes)])?;
+            self.file.sync_all()?;
+            fs::write(&self.ready, [])?;
+            loop {
+                std::thread::park();
+            }
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.file.flush()
+        }
+    }
+
+    #[test]
+    fn process_killed_during_publication_keeps_a_complete_generation() -> io::Result<()> {
+        use std::process::Command;
+        use std::time::{Duration, Instant};
+
+        const ROOT: &str = "HOLO_INTERNAL_TEST_PUBLICATION_ROOT";
+        const COMPLETE: &str = "HOLO_INTERNAL_TEST_COMPLETE_RECORD";
+        if let Some(root) = std::env::var_os(ROOT) {
+            let root = std::path::PathBuf::from(root);
+            let path = root.join("file.holo");
+            let old = Archive::open(File::open(&path)?)?;
+            let mut edited = fs::read(root.join("file.bin"))?;
+            edited[0] ^= 0xff;
+            let size = edited.len() as u64;
+            let mut change = Change {
+                bytes: edited,
+                changed_at: 0,
+                read: 0,
+            };
+            let mut file = File::options().read(true).write(true).open(path)?;
+            let mut writer = Writer::new(
+                &mut file,
+                &old.manifest,
+                old.split.as_ref().unwrap(),
+                old.end,
+                false,
+            )?;
+            let entry = writer.change("file.bin", Some(0), size, &mut change)?;
+            writer.entry("file.bin".into(), Some(entry))?;
+            let (prepared, file) = writer.prepare()?;
+            prepared.publish_primary(&mut PausedPublication {
+                file,
+                ready: root.join("record-synced"),
+                bytes: if std::env::var_os(COMPLETE).is_some() {
+                    FOOTER
+                } else {
+                    FOOTER / 2
+                },
+            })?;
+            unreachable!("the child pauses inside publication");
+        }
+
+        for container in [
+            Container::V07(Protection::Normal),
+            Container::V08(Protection::Normal),
+        ] {
+            for complete in [false, true] {
+                let root = tempfile::tempdir()?;
+                let (bytes, path) = fixture(root.path(), container)?;
+                let prior = fs::metadata(&path)?.len();
+                let ready = root.path().join("record-synced");
+                let mut command = Command::new(std::env::current_exe()?);
+                command
+                    .arg("--exact")
+                    .arg("archive::split::generations::tests::process_killed_during_publication_keeps_a_complete_generation")
+                    .env(ROOT, root.path())
+                    .env_remove(COMPLETE);
+                if complete {
+                    command.env(COMPLETE, "1");
+                }
+                let mut child = command.spawn()?;
+                let deadline = Instant::now() + Duration::from_secs(20);
+                let staged = loop {
+                    if ready.is_file() {
+                        break true;
+                    }
+                    if child.try_wait()?.is_some() || Instant::now() >= deadline {
+                        break false;
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                };
+                let killed = child.kill();
+                let status = child.wait()?;
+                assert!(staged, "child never reached publication: {status}");
+                killed?;
+                assert!(!status.success());
+
+                let mut recovered = Archive::open(File::open(&path)?)?;
+                assert_eq!(recovered.end > prior, complete);
+                assert_eq!(
+                    at(&mut recovered, 0)?,
+                    if complete { bytes[0] ^ 0xff } else { bytes[0] }
+                );
+                assert_eq!(recovered.verify()?.state(), GroupState::Recovered);
+                drop(recovered);
+
+                let patch = root.path().join("retry.bin");
+                fs::write(&patch, [0x33])?;
+                crate::archive::patch_entry(&path, "file.bin", 0, &patch, None)?;
+                let mut published = Archive::open(File::open(path)?)?;
+                assert_eq!(at(&mut published, 0)?, 0x33);
+                assert_eq!(published.verify()?.state(), GroupState::Intact);
+            }
+        }
         Ok(())
     }
 }

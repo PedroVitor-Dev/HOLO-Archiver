@@ -234,6 +234,7 @@ $editArchive = Join-Path $Work 'editable.holo'
 & $Holo pack $editSource $editArchive | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not pack the editable test archive.' }
 $mount = Start-Mount $editArchive -Writable
+$applicationTest = Join-Path (Split-Path $PSScriptRoot -Parent) 'tests/mount-concurrent.py'
 try {
     $path = "$($mount.Drive)\original.txt"
     $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
@@ -261,15 +262,25 @@ try {
         throw 'The replacement rename did not publish the new file.'
     }
     [IO.File]::WriteAllText((Join-Path $folder 'other.txt'), 'new entry')
+    if ($python) {
+        Write-Output 'Checking simultaneous positioned writes and Git commits.'
+        & $python -I $applicationTest exercise "$($mount.Drive)\" $Holo $editArchive $Work
+        if ($LASTEXITCODE -ne 0) { throw 'Concurrent application test failed.' }
+    }
 } finally { Stop-Mount $mount }
 
 & $Holo verify $editArchive | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Edited archive failed verification.' }
-$mount = Start-Mount $editArchive
+# Remount under the session owner's permissions for Git's ownership checks.
+$mount = Start-Mount $editArchive -Writable
 try {
     if ([IO.File]::ReadAllText("$($mount.Drive)\ORIGINAL.TXT") -cne 'saved through rename' -or
         [IO.File]::ReadAllText("$($mount.Drive)\New\other.txt") -cne 'new entry') {
         throw 'Remount did not show the committed files.'
+    }
+    if ($python) {
+        & $python -I $applicationTest verify "$($mount.Drive)\"
+        if ($LASTEXITCODE -ne 0) { throw 'Remount after concurrent writes and Git failed.' }
     }
 } finally { Stop-Mount $mount }
 

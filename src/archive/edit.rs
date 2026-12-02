@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Seek};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use fastcdc::v2020::StreamCDC;
 
@@ -69,7 +69,7 @@ fn edit_entry(
     before_commit: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<()> {
     let initial = regular_file(archive)?;
-    let archive = archive.canonicalize()?;
+    let archive = canonical_archive_path(archive)?;
     let lock = lock_archive(&archive)?;
     let source = File::open(&archive)?;
     let original = source.metadata()?;
@@ -259,6 +259,31 @@ fn regular_file(path: &Path) -> io::Result<fs::Metadata> {
         ));
     }
     Ok(metadata)
+}
+
+fn canonical_archive_path(path: &Path) -> io::Result<PathBuf> {
+    let canonical = path.canonicalize();
+    #[cfg(windows)]
+    if canonical.as_ref().is_err_and(|error| {
+        error.raw_os_error()
+            == Some(windows_sys::Win32::Foundation::ERROR_UNRECOGNIZED_VOLUME as i32)
+    }) {
+        // Windows virtual volumes can omit GetFinalPathNameByHandle. Reject reparse-point
+        // aliases before deriving the writer's sidecar path on such a volume.
+        use std::os::windows::fs::MetadataExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
+        let absolute = std::path::absolute(path)?;
+        for ancestor in absolute.ancestors() {
+            if fs::symlink_metadata(ancestor)?.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+            {
+                return Err(invalid(
+                    "cannot resolve archive path through a reparse point",
+                ));
+            }
+        }
+        return Ok(absolute);
+    }
+    canonical
 }
 
 fn unchanged(expected: &fs::Metadata, actual: &fs::Metadata) -> io::Result<()> {

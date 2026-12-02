@@ -4,7 +4,8 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use super::{
-    Archive, CHUNK_MAX, edit_protection, invalid, lock_archive, regular_file, split, unchanged,
+    Archive, CHUNK_MAX, canonical_archive_path, edit_protection, invalid, lock_archive,
+    regular_file, split, unchanged,
 };
 use crate::archive::RandomReader;
 pub(crate) use split::generations::Content as MountedContent;
@@ -40,7 +41,7 @@ impl MountEdit {
         dictionaries: Option<&Path>,
     ) -> io::Result<(Self, RandomReader<File>)> {
         let initial = regular_file(path)?;
-        let path = path.canonicalize()?;
+        let path = canonical_archive_path(path)?;
         let lock = lock_archive(&path)?;
         let file = File::open(&path)?;
         let expected = file.metadata()?;

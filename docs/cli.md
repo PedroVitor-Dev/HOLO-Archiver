@@ -153,7 +153,7 @@ O HOLO publica o conjunto pendente em uma única geração quando o aplicativo c
 
 O SQLite foi validado no WinFsp com `journal_mode=DELETE` e `synchronous=EXTRA`, incluindo uma transação com dois bancos ligados por `ATTACH`. O teste cobre bloqueio entre processos, rollback e recuperação a partir do journal publicado no `.holo` após o encerramento abrupto do processo SQLite. Cada sincronização solicitada pelo SQLite é respeitada, de modo que um journal possa permanecer disponível enquanto a transação está em curso. [Commit atômico no SQLite](https://www.sqlite.org/atomiccommit.html)
 
-O WinFsp pode descartar erros de publicação ocorridos ao remover um arquivo no fechamento. O HOLO mantém a última geração publicada e registra a falha. A validação de falta de espaço nessa janela continua pendente. [Implementação do fechamento no WinFsp](https://github.com/winfsp/winfsp/blob/master/src/dll/fuse/fuse_intf.c#L1244-L1291)
+O WinFsp pode descartar o erro retornado por uma remoção durante o fechamento. Se a remoção ficar sem publicar, o HOLO preserva a entrada na versão confirmada, registra a falha e a informa na próxima sincronização explícita ou desmontagem ordenada. Uma nova remoção bem-sucedida da mesma entrada limpa o erro. [Implementação do fechamento no WinFsp](https://github.com/winfsp/winfsp/blob/master/src/dll/fuse/fuse_intf.c#L1244-L1291)
 
 As alterações ficam em blocos temporários até a confirmação. O HOLO acrescenta ao contêiner os blocos efetivamente alterados, a proteção RaptorQ desses grupos e duas cópias da atualização do manifesto. Depois da publicação, os arquivos ativos passam a usar a geração recém-gravada como base e liberam os blocos temporários já confirmados. O horário de modificação e, no Unix, as permissões ajustadas na unidade valem durante a sessão. [Formato 0.8](format-v0.8.md)
 
@@ -184,7 +184,7 @@ No formato 0.7, a edição pela CLI publica uma nova cópia física. No 0.8, a e
 | Operações do sistema de arquivos | O modo gravável da CLI conecta WinFsp e FUSE à criação, escrita posicionada, truncamento, renomeação e confirmação da gravação. O teste nativo WinFsp exercita a substituição de arquivo temporário e a remontagem. |
 | Alterações agrupadas | Arquivos abertos compartilham as alterações pendentes. A unidade publica o lote nas barreiras de gravação e reutiliza a geração publicada como base. O teste WinFsp inclui um commit SQLite em dois bancos. |
 | Publicação e proteção | A unidade acrescenta os dados alterados e seus símbolos RaptorQ. A geração anterior permanece disponível até o novo registro de publicação. [Formato 0.8](format-v0.8.md) |
-| Recuperação e medições | Os testes cobrem interrupção antes da publicação e reversão de uma renomeação que falha antes de publicar. Ainda é preciso validar os limites da publicação, executar o fluxo nativo em todas as plataformas e medir o custo de operações em arquivos grandes. |
+| Recuperação e medições | Os testes incluem encerramento durante a publicação, falta de espaço no WinFsp, nova tentativa, escrita concorrente e remontagem com SQLite e Git. [Medição de um contêiner de 54,65 GB](format-v0.8.md#medição-no-winfsp) |
 
 
 ## Compactação estruturada

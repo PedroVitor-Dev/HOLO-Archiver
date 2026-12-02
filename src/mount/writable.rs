@@ -43,6 +43,30 @@ pub(super) struct Attributes {
     pub mode: u16,
 }
 
+pub(super) enum RemovalError {
+    Request(io::Error),
+    Publication {
+        error: io::Error,
+        #[cfg(windows)]
+        published: bool,
+    },
+}
+
+impl From<io::Error> for RemovalError {
+    fn from(error: io::Error) -> Self {
+        Self::Request(error)
+    }
+}
+
+impl From<RemovalError> for io::Error {
+    fn from(failure: RemovalError) -> Self {
+        match failure {
+            RemovalError::Request(error) => error,
+            RemovalError::Publication { error, .. } => error,
+        }
+    }
+}
+
 struct Node {
     parent: usize,
     name: String,
@@ -375,12 +399,17 @@ impl Writable {
         Ok(())
     }
 
-    pub fn remove(&mut self, parent: usize, name: &str, directory: bool) -> io::Result<()> {
+    pub fn remove(
+        &mut self,
+        parent: usize,
+        name: &str,
+        directory: bool,
+    ) -> Result<(), RemovalError> {
         let key = self.key(name)?;
         let id = *self
             .directory(parent)?
             .get(&key)
-            .ok_or(ErrorKind::NotFound)?;
+            .ok_or_else(|| io::Error::from(ErrorKind::NotFound))?;
         self.check_remove(id, directory)?;
         let was_dirty = self.dirty;
         self.directory_mut(parent).remove(&key);
@@ -388,14 +417,19 @@ impl Writable {
         self.dirty = true;
         let revision = self.transaction.revision();
         let result = self.flush();
-        if result.is_err() && self.transaction.revision() == revision {
+        let published = self.transaction.revision() != revision;
+        if result.is_err() && !published {
             self.directory_mut(parent).insert(key, id);
             self.node_mut(id)?.linked = true;
             self.dirty = was_dirty;
         } else {
             self.reclaim(id);
         }
-        result
+        result.map_err(|error| RemovalError::Publication {
+            error,
+            #[cfg(windows)]
+            published,
+        })
     }
 
     fn check_remove(&self, id: usize, directory: bool) -> io::Result<()> {

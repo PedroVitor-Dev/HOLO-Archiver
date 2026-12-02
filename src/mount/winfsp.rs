@@ -5,6 +5,7 @@
 //! for 64-bit Windows. Errors use the Microsoft C runtime errno values, as WinFsp expects from a
 //! native Windows file system ('W' environment).
 
+use std::collections::BTreeMap;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::fs::File;
 use std::io::{self, BufRead, ErrorKind, Read, Seek, SeekFrom};
@@ -237,7 +238,24 @@ struct ReadOnly {
 struct Volume {
     readonly: Option<ReadOnly>,
     writable: Mutex<Option<Writable>>,
+    failed_deletions: Mutex<BTreeMap<String, io::Error>>,
     mountpoint: String,
+}
+
+impl Volume {
+    fn check_deletions(&self) -> io::Result<()> {
+        let failures = self
+            .failed_deletions
+            .lock()
+            .map_err(|_| io::Error::other("mount state failed"))?;
+        if let Some((path, error)) = failures.first_key_value() {
+            return Err(io::Error::new(
+                error.kind(),
+                format!("deletion of '{path}' was not published: {error}"),
+            ));
+        }
+        Ok(())
+    }
 }
 
 static API: OnceLock<Api> = OnceLock::new();
@@ -253,7 +271,7 @@ fn report(message: &str) {
     const LIMIT: usize = 20;
     match REPORTED.fetch_add(1, Ordering::Relaxed) {
         count if count < LIMIT => eprintln!("holo: {message}"),
-        LIMIT => eprintln!("holo: further read errors are not shown"),
+        LIMIT => eprintln!("holo: further filesystem errors are not shown"),
         _ => {}
     }
 }
@@ -587,6 +605,7 @@ pub fn mount(
     let state = Volume {
         readonly,
         writable: Mutex::new(edited),
+        failed_deletions: Mutex::new(BTreeMap::new()),
         mountpoint: mountpoint.clone(),
     };
     if VOLUME.set(state).is_err() {
@@ -687,7 +706,7 @@ pub fn mount(
             "WinFsp could not mount the archive at {mountpoint} (code {code})"
         )));
     }
-    Ok(())
+    volume().check_deletions()
 }
 
 fn volume() -> &'static Volume {

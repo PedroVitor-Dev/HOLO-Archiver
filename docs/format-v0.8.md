@@ -12,9 +12,11 @@ O contêiner começa com 32 bytes. Um arquivo convertido mantém o conteúdo e a
 
 ## Salvamento e recuperação
 
-O HOLO lê os blocos que podem ter mudado, compara seus hashes e reaproveita os blocos idênticos. Grava os novos blocos, calcula a proteção dos novos grupos e confere esses grupos por leitura. O payload e o manifesto são sincronizados antes da gravação do registro de publicação. O HOLO sincroniza a publicação antes de confirmar o salvamento ao aplicativo.
+O HOLO lê os blocos que podem ter mudado, compara seus hashes e reaproveita os blocos idênticos. Grava os novos blocos, calcula a proteção dos novos grupos e confere esses grupos por leitura. Reserva os dois espaços dos registros de publicação e sincroniza os dados e o manifesto antes de colocar um registro válido no disco. O HOLO sincroniza a publicação antes de confirmar o salvamento ao aplicativo.
 
 O leitor começa pelo fim. Se houver uma gravação interrompida, procura para trás o registro completo mais recente. Uma cópia íntegra do manifesto permite recuperar a geração. Se o registro estiver íntegro e ambas as cópias do manifesto falharem, a leitura informa o erro. Na próxima gravação, o HOLO descarta qualquer sufixo posterior ao último registro válido.
+
+`verify` indica recuperação quando falta um dos registros de publicação ou quando encontra uma gravação interrompida depois da última geração. Os testes encerram um processo depois de gravar e sincronizar metade do primeiro registro e depois de sincronizar o primeiro registro completo. O primeiro cenário preserva a geração anterior. O segundo recupera a nova com um registro disponível. O teste também confirma que é possível gravar novamente e voltar ao estado íntegro. O ensaio reproduz interrupção do processo. Uma queda de energia do dispositivo continua fora da cobertura.
 
 Uma edição pequena grava apenas as mudanças nas tabelas do manifesto e aponta para a geração anterior. Depois de 16 atualizações parciais consecutivas, ou em uma mudança estrutural maior, o HOLO grava um manifesto completo para limitar o trabalho de reabertura. A confirmação ainda percorre os metadados em memória. Os dados comprimidos, mapas e paridade dos grupos anteriores permanecem nos mesmos deslocamentos. Use `holo heal dados.holo compactado.holo` para gravar uma cópia que contém apenas os grupos necessários à geração atual.
 
