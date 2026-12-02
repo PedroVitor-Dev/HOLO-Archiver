@@ -74,8 +74,15 @@ fn edit_entry(
     let mut input = File::open(replacement)?;
     unchanged(&replacement_meta, &input.metadata()?)?;
     let mut staging = tempfile::NamedTempFile::new_in(parent(&archive))?;
-    let sink = SplitWriter::new(staging.as_file_mut(), protection)?;
+    let mut sink = SplitWriter::new(staging.as_file_mut(), protection)?;
+    let repair_source = File::open(&archive)?;
+    unchanged(&original, &repair_source.metadata()?)?;
     let (manifest, mut chunks) = reader.parts();
+    sink.reuse_repairs(
+        chunks.split.expect("split container"),
+        repair_source,
+        original.len(),
+    );
     let mut edit = Edit::new(sink, manifest.folder)?;
     for entry in &manifest.entries {
         let file = match &entry.file {

@@ -65,6 +65,43 @@ fn same_tree(left: &Path, right: &Path) -> io::Result<()> {
 }
 
 #[test]
+fn reuses_only_repairs_for_exact_source_bytes_and_intact_symbols() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("sample.bin");
+    fs::write(&input, noise(1, 32 * 1024))?;
+    let output = temp.path().join("sample.holo");
+    pack(&input, &output, Protection::Normal)?;
+    let archive = Archive::open(fs::File::open(&output)?)?;
+    let layout = archive.split.as_ref().unwrap();
+    let span = &layout.regions.groups[0];
+    let mut stored = fs::read(&output)?;
+    let source = stored[span.source.clone()].to_vec();
+    let mut digests = Vec::new();
+    for symbol in source.chunks(super::SYMBOL) {
+        digests.extend_from_slice(&super::symbol_digest(symbol));
+    }
+    let mut reuse =
+        super::ReusableRepairs::new(layout, fs::File::open(&output)?, stored.len() as u64);
+    let (_, parity) = reuse
+        .find(&source, &digests)?
+        .expect("reuse intact repairs");
+    assert_eq!(parity, stored[span.parity.clone()]);
+
+    let mut modified = source.clone();
+    modified[0] ^= 1;
+    assert!(reuse.find(&modified, &digests)?.is_none());
+
+    drop(reuse);
+    stored[span.parity.start] ^= 1;
+    let damaged = temp.path().join("damaged.holo");
+    fs::write(&damaged, &stored)?;
+    let mut reuse =
+        super::ReusableRepairs::new(layout, fs::File::open(damaged)?, stored.len() as u64);
+    assert!(reuse.find(&source, &digests)?.is_none());
+    Ok(())
+}
+
+#[test]
 fn round_trips_every_protection_level() -> io::Result<()> {
     let temp = tempfile::tempdir()?;
     let input = temp.path().join("entrada");

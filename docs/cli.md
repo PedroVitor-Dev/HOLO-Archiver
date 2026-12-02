@@ -148,7 +148,7 @@ holo patch-entry dados.holo "docs/relatorio.txt" 4096 .\trecho.bin
 O intervalo precisa caber no tamanho atual da entrada. O HOLO recodifica os blocos atingidos e reaproveita os demais payloads comprimidos compatíveis, incluindo os usados por outras entradas.
 
 
-A publicação ainda grava uma nova cópia física do contêiner e refaz a proteção da cópia. A montagem permanece somente leitura. Esta entrega valida a troca de uma geração pela CLI antes de levar gravação à unidade virtual.
+A publicação grava uma nova cópia física do contêiner. Grupos de proteção com bytes idênticos podem reaproveitar a paridade anterior depois de validar os símbolos. Grupos alterados ou sem paridade íntegra recebem novos símbolos RaptorQ. A montagem permanece somente leitura.
 
 
 ## Compactação estruturada

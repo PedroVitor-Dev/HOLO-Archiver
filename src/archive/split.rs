@@ -233,6 +233,7 @@ pub(super) struct SplitWriter<'a> {
     map: Vec<u8>,
     lengths: Vec<usize>,
     stored: Vec<usize>,
+    reusable: Option<ReusableRepairs<'a>>,
     /// The two most recent groups, so the last one can still be balanced against the one before.
     pending: Option<(Vec<u8>, usize)>,
     current: (Vec<u8>, usize),
@@ -250,10 +251,17 @@ impl<'a> SplitWriter<'a> {
             map: Vec::new(),
             lengths: Vec::new(),
             stored: Vec::new(),
+            reusable: None,
             pending: None,
             current: (Vec::new(), 0),
             written: HEADER_LEN as u64,
         })
+    }
+
+    pub fn reuse_repairs(&mut self, layout: &'a Layout, source: File, length: u64) {
+        if self.geometry == layout.geometry && self.geometry.divisor != 0 {
+            self.reusable = Some(ReusableRepairs::new(layout, source, length));
+        }
     }
 
     pub fn add(&mut self, payload: &[u8]) -> io::Result<()> {
@@ -277,11 +285,19 @@ impl<'a> SplitWriter<'a> {
     fn protect(&mut self, data: &[u8]) -> io::Result<()> {
         let _protect = crate::profile::scope(crate::profile::Phase::Protect);
         let k = data.len().div_ceil(SYMBOL);
+        let start = self.map.len();
         for symbol in data.chunks(SYMBOL) {
             self.map.extend_from_slice(&symbol_digest(symbol));
         }
         let repairs = self.geometry.repairs(k);
-        if repairs > 0 {
+        let reused = match &mut self.reusable {
+            Some(reusable) => reusable.find(data, &self.map[start..])?,
+            None => None,
+        };
+        if let Some((digests, parity)) = reused {
+            self.map.extend_from_slice(digests);
+            self.parity.write_all(&parity)?;
+        } else if repairs > 0 {
             let encoder = Encoder::new(data, transmission(data.len(), SYMBOL));
             for packet in encoder.get_block_encoders()[0].repair_packets(0, repairs as u32) {
                 self.map.extend_from_slice(&symbol_digest(packet.data()));
@@ -356,6 +372,64 @@ impl<'a> SplitWriter<'a> {
         output.write_all(&header)?;
         output.seek(SeekFrom::End(0))?;
         Ok(length)
+    }
+}
+
+struct ReusableRepairs<'a> {
+    layout: &'a Layout,
+    source: File,
+    groups: HashMap<(usize, blake3::Hash), usize>,
+    source_bytes: Vec<u8>,
+}
+
+impl<'a> ReusableRepairs<'a> {
+    fn new(layout: &'a Layout, source: File, length: u64) -> Self {
+        let groups = layout
+            .regions
+            .groups
+            .iter()
+            .enumerate()
+            .filter(|(_, span)| span.parity.end as u64 <= length)
+            .map(|(id, span)| {
+                let digests = &layout.map[span.map * MAP..(span.map + span.k) * MAP];
+                ((span.source.len(), blake3::hash(digests)), id)
+            })
+            .collect();
+        Self {
+            layout,
+            source,
+            groups,
+            source_bytes: Vec::new(),
+        }
+    }
+
+    fn find(&mut self, data: &[u8], digests: &[u8]) -> io::Result<Option<(&'a [u8], Vec<u8>)>> {
+        let key = (data.len(), blake3::hash(digests));
+        let Some(&id) = self.groups.get(&key) else {
+            return Ok(None);
+        };
+        let span = &self.layout.regions.groups[id];
+        // Check the exact source bytes before copying their repair symbols.
+        self.source_bytes.resize(span.source.len(), 0);
+        self.source
+            .seek(SeekFrom::Start(span.source.start as u64))?;
+        self.source.read_exact(&mut self.source_bytes)?;
+        if self.source_bytes != data {
+            return Ok(None);
+        }
+        let expected =
+            &self.layout.map[(span.map + span.k) * MAP..(span.map + span.k + span.r) * MAP];
+        self.source
+            .seek(SeekFrom::Start(span.parity.start as u64))?;
+        let mut bytes = vec![0; span.parity.len()];
+        self.source.read_exact(&mut bytes)?;
+        let intact = bytes
+            .as_chunks::<SYMBOL>()
+            .0
+            .iter()
+            .zip(expected.as_chunks::<MAP>().0)
+            .all(|(symbol, digest)| symbol_digest(symbol) == *digest);
+        Ok(intact.then_some((expected, bytes)))
     }
 }
 
