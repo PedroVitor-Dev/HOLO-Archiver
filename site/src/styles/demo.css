@@ -1,13 +1,56 @@
 /* Primeira dobra: título à esquerda, demonstração à direita. */
 
 .hero {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   max-width: var(--max);
   margin-inline: auto;
 }
 
+/* Vórtice de névoa atrás da esfera, de ponta a ponta da janela. Sem WebGL, fica este degradê. */
+.hero-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw);
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(4% 2% at 50% 88%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(48% 9% at 50% 88%, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.04) 55%, transparent),
+    radial-gradient(90% 16% at 50% 88%, rgb(255 255 255 / 0.05), transparent 70%);
+}
+
+@media (min-width: 1024px) {
+  .hero-backdrop {
+    background:
+      radial-gradient(3% 3% at 74% 76%, rgb(255 255 255 / 0.5), transparent),
+      radial-gradient(30% 12% at 74% 76%, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.04) 55%, transparent),
+      radial-gradient(55% 20% at 74% 76%, rgb(255 255 255 / 0.05), transparent 70%);
+  }
+}
+
+.hero-backdrop[data-ready] {
+  background: none;
+}
+
+.hero-backdrop-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: backdrop-in 1600ms var(--ease) both;
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .hero-copy {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -848,5 +891,9 @@
   .holo-panel,
   .file-toggle {
     transition: none;
+  }
+
+  .hero-backdrop-gl {
+    animation: none;
   }
 }

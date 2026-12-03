@@ -22,6 +22,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { DemoFileId } from '../../data/demo.ts';
+import { anchor } from './anchor.ts';
 import { aperture, apertureDir, density, easeInOut, itemPose, radiusScale, smoothstep, wobble } from './shape.ts';
 import type { DemoRenderer, DemoView } from './shape.ts';
 
@@ -222,8 +223,7 @@ void main() {
 }
 `;
 
-// Chão em perspectiva: uma poça de luz de estúdio com a sombra que a esfera projeta nela.
-// Sobre o fundo preto, a sombra só aparece por contraste com a luz do chão.
+// Chão invisível: só recebe a sombra que a esfera projeta sobre o vórtice do fundo.
 const floorVertex = /* glsl */ `
 varying vec3 vWorld;
 void main() {
@@ -243,8 +243,6 @@ uniform vec3 uLight;
 varying vec3 vWorld;
 void main() {
   vec2 p = vWorld.xz;
-  vec2 poolCenter = uCenter.xz + vec2(0.25, 0.15);
-  float pool = exp(-dot(p - poolCenter, p - poolCenter) / 3.2) * 0.2;
   // Sombra projetada pela luz principal, mais nítida quanto mais perto do chão.
   float height = uCenter.y - uFloorY;
   float gap = max(height - uRadius, 0.0);
@@ -253,18 +251,19 @@ void main() {
   vec2 q = p - shadowCenter;
   float stretch = 1.0 + 0.5 * (1.0 - uLight.y);
   float d = length(vec2(dot(q, along) / stretch, dot(q, vec2(-along.y, along.x))));
-  float soft = 0.1 + gap * 0.6;
+  float soft = 0.12 + gap * 0.6;
   float core = uRadius * 0.86;
-  float shadow = (1.0 - smoothstep(core - soft * 0.6, core + soft, d)) * mix(0.55, 0.95, uDensity);
+  float shadow = (1.0 - smoothstep(core - soft * 0.6, core + soft, d)) * mix(0.45, 0.85, uDensity);
   // Escurecimento de contato logo abaixo da esfera.
   vec2 below = p - uCenter.xz;
-  float contact = exp(-dot(below, below) / max(0.02, uRadius * uRadius * 0.3)) * (1.0 - smoothstep(0.0, 0.45, gap)) * 0.75;
+  float contact = exp(-dot(below, below) / max(0.02, uRadius * uRadius * 0.3)) * (1.0 - smoothstep(0.0, 0.45, gap)) * 0.8;
+  float dark = max(shadow, contact);
   // Cáustica: o vidro concentra um pouco de luz dentro da sombra.
   vec2 causticCenter = mix(shadowCenter, uCenter.xz, 0.35);
   vec2 c = p - causticCenter;
-  float caustic = exp(-dot(c, c) / max(0.006, uRadius * uRadius * 0.07)) * (1.0 - uDensity * 0.8) * smoothstep(0.04, 0.35, gap);
-  float light = pool * (1.0 - max(shadow, contact)) + pool * caustic * 0.9;
-  gl_FragColor = vec4(vec3(1.0), clamp(light, 0.0, 1.0) * uFade);
+  float caustic = exp(-dot(c, c) / max(0.006, uRadius * uRadius * 0.07)) * (1.0 - uDensity * 0.8) * smoothstep(0.04, 0.35, gap) * 0.35;
+  // Cor pré-multiplicada: preto que encobre a névoa, com um ponto de luz por cima.
+  gl_FragColor = vec4(vec3(caustic), clamp(dark * (1.0 - caustic), 0.0, 1.0)) * uFade;
 }
 `;
 
@@ -361,6 +360,7 @@ export class GlRenderer implements DemoRenderer {
   private floor: ShaderMaterial;
   private floorMesh: Mesh;
   private itemMeshes = new Map<DemoFileId, Mesh>();
+  private probe = new Vector3();
   private view: DemoView | null = null;
   private raf = 0;
   private last = 0;
@@ -384,6 +384,8 @@ export class GlRenderer implements DemoRenderer {
   private resizeObserver: ResizeObserver;
   private intersection: IntersectionObserver;
   private disposed = false;
+  /** Falso até os shaders compilarem; antes disso nada é desenhado. */
+  private ready = false;
   readonly canvas: HTMLCanvasElement;
 
   private constructor(private options: GlOptions, renderer: WebGLRenderer, textures: Map<DemoFileId, CanvasTexture>) {
@@ -488,9 +490,9 @@ export class GlRenderer implements DemoRenderer {
         uLight: shared.uLight,
       },
       transparent: true,
+      premultipliedAlpha: true,
       depthWrite: false,
       depthTest: false,
-      blending: AdditiveBlending,
     });
     this.floorMesh = new Mesh(new PlaneGeometry(8, 8), this.floor);
     this.floorMesh.rotation.x = -Math.PI / 2;
@@ -568,7 +570,17 @@ export class GlRenderer implements DemoRenderer {
       texture.anisotropy = 4;
       textures.set(item.id, texture);
     }
-    return new GlRenderer(options, renderer, textures);
+    const gl = new GlRenderer(options, renderer, textures);
+    // Compila os shaders fora da thread principal antes do primeiro quadro, para a página não travar.
+    try {
+      await renderer.compileAsync(gl.scene, gl.camera);
+    } catch {
+      // Sem compilação paralela, o primeiro quadro compila como antes.
+    }
+    if (gl.disposed) return null;
+    gl.ready = true;
+    gl.renderOnce();
+    return gl;
   }
 
   update(view: DemoView): void {
@@ -716,6 +728,10 @@ export class GlRenderer implements DemoRenderer {
 
   private frame = (now: number) => {
     this.raf = 0;
+    if (!this.ready) {
+      this.updateLoop();
+      return;
+    }
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.time += dt;
@@ -725,6 +741,7 @@ export class GlRenderer implements DemoRenderer {
   };
 
   private renderOnce() {
+    if (!this.ready) return;
     this.step(0);
     this.draw();
   }
@@ -818,6 +835,26 @@ export class GlRenderer implements DemoRenderer {
       mesh.visible = pose.opacity > 0.001;
     }
     this.renderer.render(this.scene, this.camera);
+    this.updateAnchor(radius);
+  }
+
+  /** Informa ao fundo onde a esfera e o chão abaixo dela aparecem no palco. */
+  private updateAnchor(radius: number) {
+    const v = this.probe;
+    const { x, y, z } = this.group.position;
+    v.set(x, FLOOR_Y, z).project(this.camera);
+    anchor.floorX = (v.x + 1) / 2;
+    anchor.floorY = (1 - v.y) / 2;
+    v.set(x, y, z).project(this.camera);
+    anchor.orbY = (1 - v.y) / 2;
+    const top = (1 - v.y) / 2;
+    v.set(x, y + radius, z).project(this.camera);
+    anchor.orbR = Math.abs(top - (1 - v.y) / 2);
+    // Inclinação aparente: um passo para a frente no chão contra um passo para o lado.
+    v.set(x, FLOOR_Y, z + 0.5).project(this.camera);
+    const front = (1 - v.y) / 2 - anchor.floorY;
+    const side = 0.5 / (2 * this.distance * Math.tan((this.camera.fov * Math.PI) / 360));
+    anchor.tilt = Math.min(0.6, Math.max(0.1, front / side));
   }
 
   /** Converte o retângulo do painel em coordenadas do grupo da esfera. */
