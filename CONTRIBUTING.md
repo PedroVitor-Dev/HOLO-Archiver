@@ -55,7 +55,7 @@ A primeira compilação baixa as dependências. Depois disso, o `holo` funciona 
 
 **HOLO Studio (somente Windows)**
 
-O Studio usa WPF no .NET Framework 4.8 e compila com o `csc.exe` que já vem com o Windows. Não é preciso instalar o Visual Studio.
+O Studio usa WPF no .NET Framework 4.8 e compila com o `csc.exe` que já vem com o Windows. O Visual Studio é opcional para o Studio. Para compilar a extensão nativa do menu principal do Windows 11, use o Visual Studio C++ Build Tools e o Windows SDK. [Extensão do Explorer](studio/explorer-command/README.md)
 
 ```powershell
 ./studio/build.ps1        # compila o motor e o Studio em target/studio
@@ -68,7 +68,7 @@ O código C# deve compilar em C# 5: sem interpolação `$""`, sem `?.` e sem `aw
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/` | Motor e CLI em Rust. O formato fica em `src/archive/`. [Onde fica o código](docs/architecture.md#onde-fica-o-código) |
+| `src/` | Motor e CLI em Rust. O formato nativo fica em `src/archive/`. Os adaptadores externos ficam em `src/compat/`. [Onde fica o código](docs/architecture.md#onde-fica-o-código) |
 | `tests/` | Testes de integração da CLI e dos arquivos de referência. |
 | `studio/` | HOLO Studio, instalador gráfico (`studio/setup/`) e scripts de build e teste. |
 | `benchmarks/` | Corpus congelados, fixtures de compatibilidade e resultados. |
@@ -81,7 +81,7 @@ O código C# deve compilar em C# 5: sem interpolação `$""`, sem `?.` e sem `aw
 1. Crie um branch a partir do `main` com um nome descritivo, como `fix/extract-long-paths`.
 2. Faça commits pequenos e focados. Cada commit deve compilar e passar nos testes.
 3. Rode as [validações](#validar-alterações) da área que você mudou.
-4. Atualize a documentação e o [histórico](CHANGELOG.md), na seção **Não lançado**, quando a mudança afetar quem usa o HOLO.
+4. Atualize a documentação e o [histórico](CHANGELOG.md), na seção **Não lançado** quando a mudança afetar quem usa o HOLO. Crie a seção se necessário.
 5. Abra o pull request e preencha o modelo. Explique o problema, a solução e como você testou.
 6. Responda à revisão com novos commits. O mantenedor faz o merge e decide quando lançar uma versão.
 

@@ -4,8 +4,9 @@
 
 | Versão | Recebe correções de segurança |
 | --- | --- |
-| 1.1.x (mais recente) | Sim |
-| 1.0.x | Só falhas graves, enquanto a 1.1 se estabiliza |
+| 1.2.x (mais recente) | Sim |
+| 1.1.x | Sim |
+| 1.0.x | Só falhas graves |
 | Anteriores à 1.0 | Não. Eram marcos experimentais. |
 
 ## Como relatar uma vulnerabilidade
@@ -28,7 +29,7 @@ O HOLO abre arquivos que vêm de outras pessoas, então um arquivo malicioso nun
 - consumir memória ou disco sem limite, como numa bomba de descompactação;
 - fazer o HOLO entregar dados corrompidos como se estivessem íntegros.
 
-Também contam falhas no instalador (`HOLO-Studio-Setup.exe` e `setup.ps1`), no registro dos comandos do Explorador e na extração de `.rar`.
+Também contam falhas no instalador (`HOLO-Studio-Setup.exe` e `setup.ps1`), no registro dos comandos do Explorador e na leitura de [formatos externos](docs/compatibilidade.md).
 
 ## Fora do escopo
 
