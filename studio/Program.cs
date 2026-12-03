@@ -66,10 +66,9 @@ namespace HoloStudio
                 } else if (args.Length == 1) {
                     string target = Path.GetFullPath(args[0]);
                     studio.Window.Loaded += async (sender, e) => {
-                        if (string.Equals(Path.GetExtension(target), ".holo", StringComparison.OrdinalIgnoreCase))
+                        if (File.Exists(target) && (string.Equals(Path.GetExtension(target), ".holo", StringComparison.OrdinalIgnoreCase)
+                            || ExternalArchive.Is(target)))
                             await studio.OpenArchive(target);
-                        else if (ExternalArchive.Is(target) && File.Exists(target))
-                            await studio.ExtractExternal(target);
                         else if (Files.Exists(target))
                             await studio.Compress(target);
                     };

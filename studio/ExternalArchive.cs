@@ -6,18 +6,23 @@ using System.Threading.Tasks;
 namespace HoloStudio
 {
     /// <summary>
-    /// Extracts external archives with the tar.exe (libarchive) that ships with Windows.
-    /// libarchive refuses absolute paths and ".." entries and checks the stored checksums. The output always goes to
-    /// a staging folder first, so a failed or cancelled extraction leaves nothing behind.
+    /// Runs the compatibility engine. Older Windows builds can still use their system tar.exe.
     /// </summary>
     internal static class ExternalArchive
     {
+        private static readonly string[] Extensions = {
+            ".rar", ".r00", ".zip", ".zipx", ".7z", ".7z.001", ".zip.001", ".zst",
+            ".tar", ".gz", ".tgz", ".bz2", ".tbz", ".tbz2", ".xz", ".txz", ".lzma", ".lz4", ".z",
+            ".iso", ".img", ".dmg", ".vhd", ".vhdx", ".vmdk", ".vdi", ".qcow2", ".wim", ".esd",
+            ".cab", ".msi", ".nsis", ".deb", ".rpm", ".apk", ".jar", ".xpi", ".epub", ".docx", ".xlsx",
+            ".arj", ".lzh", ".lha", ".ace", ".uue", ".cpio", ".chm", ".xar"
+        };
+
+        internal static string Filter { get { return "*.holo;" + string.Join(";", Extensions.Select(extension => "*" + extension)); } }
+
         internal static bool Is(string path)
         {
-            return path.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Path.GetExtension(path), ".rar", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Path.GetExtension(path), ".7z", StringComparison.OrdinalIgnoreCase);
+            return Extensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
         }
 
         private static string Tool
@@ -30,8 +35,11 @@ namespace HoloStudio
         {
             if (!File.Exists(archive))
                 throw new IOException("O arquivo não existe mais: " + archive);
-            if (!File.Exists(Tool))
-                throw new IOException("Este Windows não tem o extrator do sistema (tar.exe).");
+            EngineReply compat = await engine.Run("compat", "extract", archive, output);
+            if (compat.ExitCode == 0)
+                return;
+            if (!compat.Error.Contains("archiveint.dll") || !File.Exists(Tool))
+                throw new IOException(Studio.Clean(compat.Error));
             if (string.Equals(Path.GetExtension(archive), ".rar", StringComparison.OrdinalIgnoreCase))
                 CheckComplete(archive);
             Directory.CreateDirectory(output);
@@ -67,7 +75,11 @@ namespace HoloStudio
             try {
                 string output = Path.Combine(staging, "output");
                 await Extract(engine, archive, output);
-                Directory.Move(output, destination);
+                string[] items = Directory.GetFileSystemEntries(output);
+                string root = items.Length == 1 && Directory.Exists(items[0]) &&
+                    string.Equals(Path.GetFileName(items[0]), Files.FolderStem(archive), StringComparison.OrdinalIgnoreCase)
+                    ? items[0] : output;
+                Directory.Move(root, destination);
             } finally { Files.DeleteStaging(staging); }
         }
 

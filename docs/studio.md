@@ -102,17 +102,11 @@ A montagem pelo Studio permanece somente leitura. Para abrir uma unidade graváv
 
 Ative **Ferramentas → Montar .holo por duplo clique**. Se o HOLO Studio for o aplicativo associado a `.holo` e o WinFsp estiver disponível, o duplo clique inicia a montagem e abre a unidade no Explorador. Sem WinFsp, o Studio abre o arquivo normalmente. Se o driver estiver instalado e a montagem falhar, a janela oferece abrir no Studio.
 
-### ZIP, 7Z, TAR.GZ e RAR
+### Abrir, testar e extrair ZIP, 7z, TAR.GZ e RAR
 
-O Studio oferece extração de `.zip`, `.7z` e `.tar.gz` pelo botão **Abrir**, por arrastar e soltar e pelo menu do Explorador. A extração usa o `tar.exe` do Windows e depende dos formatos aceitos por essa versão. Arquivos com senha e entradas com links ficam fora deste fluxo.
+Use **Abrir** ou arraste o arquivo para o Studio. O programa mostra as pastas e arquivos sem gravá-los no disco. Use **Verificar** para testar a leitura ou **Extrair** para restaurar tudo ou a seleção. Em **Extrair para nova pasta** no Explorer, uma única raiz que já tem o nome do pacote não gera uma pasta repetida.
 
-#### Arquivos .rar
-
-O HOLO extrai arquivos `.rar` para quem recebe esse formato, mas só compacta em `.holo`. A extração usa o `tar.exe` que acompanha o Windows 10 e o 11, então o Studio não traz código do RAR. Os rótulos dos comandos levam “com HOLO” para não se confundirem com os de outro programa instalado. No Studio, abrir ou arrastar um `.rar` extrai o conteúdo numa pasta nova ao lado dele e abre essa pasta.
-
-- Formatos lidos: RAR 5 e versões anteriores aceitas pelo extrator do Windows. A integridade é conferida pelas somas do próprio `.rar`. Um arquivo danificado não deixa saída parcial.
-- Ainda não são extraídos: arquivos com senha e arquivos divididos em volumes (`.part1.rar`, `.part2.rar`…). Nesses casos, o HOLO avisa e não extrai nada.
-- Um RAR 5 incompleto, cortado no download, é recusado antes da extração. O extrator do Windows não termina nesse caso.
+O Studio usa a camada de [compatibilidade externa](compatibilidade.md), que documenta os formatos, as senhas pela CLI e a exportação ZIP/7z.
 
 O instalador clássico registra o submenu **HOLO** em **Mostrar mais opções** no Windows 11. O atalho Shift+F10 também abre esse menu. O menu principal do Windows 11 usa a extensão separada em [studio/explorer-command](../studio/explorer-command). Ela fornece **Adicionar para o arquivo…** e **Adicionar para "Nome.holo"** para a seleção inteira. Registrar a extensão no menu principal exige a identidade de pacote do Windows. [Integração com o Explorador](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
 

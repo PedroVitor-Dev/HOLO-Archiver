@@ -176,7 +176,7 @@ namespace HoloStudio
             if (!File.Exists(full))
                 throw new IOException("O arquivo não existe mais: " + full);
             if (!string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase) && !ExternalArchive.Is(full))
-                throw new IOException("Selecione um arquivo .holo, .rar, .zip, .7z ou .tar.gz para extrair.");
+                throw new IOException("Selecione um arquivo compactado para extrair.");
             return full;
         }
 

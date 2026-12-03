@@ -162,7 +162,7 @@ namespace HoloStudio
                 Unmount(true);
                 return;
             }
-            if (busy || Archive == null)
+            if (busy || Archive == null || Archive.External)
                 return;
             if (!MountSession.WinFspInstalled) {
                 if (Unattended) {
@@ -232,33 +232,12 @@ namespace HoloStudio
             if (busy)
                 return;
             var dialog = new OpenFileDialog {
-                Filter = "Arquivos compactados (*.holo;*.rar;*.zip;*.7z;*.tar.gz)|*.holo;*.rar;*.zip;*.7z;*.tar.gz|Arquivos HOLO (*.holo)|*.holo",
-                CheckFileExists = true, Title = "Abrir arquivo HOLO ou RAR"
+                Filter = "Arquivos compactados|" + ExternalArchive.Filter + "|Todos os arquivos|*.*",
+                CheckFileExists = true, Title = "Abrir arquivo compactado"
             };
             if (dialog.ShowDialog(Window) != true)
                 return;
-            if (ExternalArchive.Is(dialog.FileName))
-                await ExtractExternal(dialog.FileName);
-            else
-                await OpenArchive(dialog.FileName);
-        }
-
-        /// <summary>Extracts an external archive into a new folder next to it.</summary>
-        internal async Task<bool> ExtractExternal(string path)
-        {
-            string archive = Path.GetFullPath(path);
-            string target = null;
-            bool done = await Operate("Extraindo " + Path.GetFileName(archive) + "…", async () => {
-                string parent = Path.GetDirectoryName(archive);
-                target = Files.Unique(parent, Files.FolderStem(archive), false);
-                await ExternalArchive.ExtractNew(engine, archive, target);
-            });
-            if (!done)
-                return false;
-            SetStatus(Path.GetFileName(archive) + " extraído na pasta nova " + target + ".", Tone.Success);
-            if (!Unattended)
-                Shell.OpenFolder(target);
-            return true;
+            await OpenArchive(dialog.FileName);
         }
 
         internal async Task Compress(string source)
@@ -351,7 +330,8 @@ namespace HoloStudio
                 try {
                     string output = Path.Combine(staging, "output");
                     if (selection == null) {
-                        await engine.Read(Paths.Reader("unpack-dir", Archive.File, output));
+                        await engine.Read(Archive.External ? new[] { "compat", "extract", Archive.File, output }
+                            : Paths.Reader("unpack-dir", Archive.File, output));
                         total = Archive.FileCount;
                     } else {
                         Directory.CreateDirectory(output);
@@ -377,7 +357,7 @@ namespace HoloStudio
                                 + files.Count.ToString("N0", Format.Culture) + ": " + file.Name, Tone.Busy);
                             string target = Path.Combine(output, Relative(file.Path, baseFolder));
                             Directory.CreateDirectory(Path.GetDirectoryName(target));
-                            await engine.Read(Paths.Reader("extract", Archive.File, file.Path, target));
+                            await engine.Read(ExtractArguments(file.Path, target));
                         }
                     }
                     if (exists)
@@ -402,10 +382,16 @@ namespace HoloStudio
             return relative.Replace('/', '\\');
         }
 
+        private string[] ExtractArguments(string entry, string output)
+        {
+            return Archive.External ? new[] { "compat", "extract-entry", Archive.File, entry, output }
+                : Paths.Reader("extract", Archive.File, entry, output);
+        }
+
         internal Task<bool> ExtractEntry(Item item, string output)
         {
             return Operate("Extraindo " + item.Name + "…", async () => {
-                await Files.WriteNew(engine, output, staging => Paths.Reader("extract", Archive.File, item.Path, staging), false);
+                await Files.WriteNew(engine, output, staging => ExtractArguments(item.Path, staging), false);
                 SetStatus("Entrada extraída e conferida.", Tone.Success);
             });
         }
@@ -417,6 +403,10 @@ namespace HoloStudio
                 return;
             if (item.IsDirectory) {
                 await Activate(item);
+                return;
+            }
+            if (Archive.External) {
+                await Extract();
                 return;
             }
             if (detailsPane.Visibility != Visibility.Visible) {
@@ -433,6 +423,10 @@ namespace HoloStudio
                 return false;
             string text = null;
             bool done = await Operate("Verificando a integridade de " + Archive.Name + "…", async () => {
+                if (Archive.External) {
+                    text = await engine.Read("compat", "test", Archive.File);
+                    return;
+                }
                 EngineReply reply = await engine.Run(Paths.Reader("verify", Archive.File));
                 text = (reply.Output + reply.Error).Trim();
                 if (reply.ExitCode != 0 && !text.Contains("archive\t"))
@@ -440,12 +434,12 @@ namespace HoloStudio
             });
             if (!done)
                 return false;
-            health = Health.Parse(text);
+            health = Archive.External ? null : Health.Parse(text);
             report = text;
             reportTitle = "RELATÓRIO DE VERIFICAÇÃO";
             rows.UnselectAll();
             UpdateDetails();
-            if (health.State == "Intact")
+            if (health == null || health.State == "Intact")
                 SetStatus("Verificação concluída: o arquivo está íntegro.", Tone.Success);
             else if (health.State == "Recovered")
                 SetStatus("A proteção corrigiu danos. Grave uma cópia com Reparar.", Tone.Warning);
@@ -458,7 +452,7 @@ namespace HoloStudio
 
         private async Task Heal()
         {
-            if (busy || Archive == null)
+            if (busy || Archive == null || Archive.External)
                 return;
             string output = SaveCopyAs(Files.FolderStem(Archive.File) + ".reparado.holo", "Salvar a cópia reparada");
             if (output == null || !await MakeCopy("heal", output) || Unattended)

@@ -114,6 +114,7 @@ O arquivo é gravado num temporário, sincronizado com o disco e só então reno
 
 **Medições e pesquisa**
 - [Desempenho contra o RAR](docs/desempenho-contra-rar.md) e [qualidade e desempenho](docs/stage-8-quality.md).
+- [Compatibilidade com arquivos externos](docs/compatibilidade.md), incluindo extração, teste, exportação ZIP/7z e volumes.
 - [Compactação estruturada](docs/structured-compression.md) e [esquemas irregulares e modo sólido](docs/schema-drift-and-solid.md).
 - [Viabilidade do modelo próprio](docs/model-evaluation.md), [experimentos](docs/stage-5-experiments.md) e [corpus](docs/stage-5-corpus-results.md) da Etapa 5.
 

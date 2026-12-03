@@ -14,6 +14,7 @@ namespace HoloStudio
         public string Path { get; set; }
         public bool IsDirectory { get; set; }
         public bool IsParent { get; set; }
+        internal bool External;
         public ulong Size { get; set; }
         public ulong Stored { get; set; }
         public string Hash { get; set; }
@@ -28,11 +29,11 @@ namespace HoloStudio
 
         public string SizeText { get { return IsParent ? "" : Format.Bytes(Size); } }
         public string SizeExact { get { return IsParent ? null : Format.Exact(Size); } }
-        public string StoredText { get { return IsParent ? "" : Format.Bytes(Stored); } }
+        public string StoredText { get { return IsParent || External ? "" : Format.Bytes(Stored); } }
         public string StoredHint
         {
             get {
-                if (IsParent)
+                if (IsParent || External)
                     return null;
                 if (!IsDirectory && Stored == 0 && Size > 0)
                     return "Conteúdo idêntico a blocos já guardados por outra entrada.";
@@ -103,6 +104,7 @@ namespace HoloStudio
     internal sealed class ArchiveIndex
     {
         internal string File;
+        internal bool External;
         internal string Format = "?";
         internal bool FolderSource = true;
         internal bool SemanticIndex;
@@ -118,9 +120,9 @@ namespace HoloStudio
 
         internal string Name { get { return System.IO.Path.GetFileName(File); } }
 
-        internal static ArchiveIndex Parse(string file, string output)
+        internal static ArchiveIndex Parse(string file, string output, bool external = false)
         {
-            var index = new ArchiveIndex { File = file };
+            var index = new ArchiveIndex { File = file, External = external };
             index.Children[""] = new List<Item>();
             index.Root = new FolderNode {
                 Name = index.Name, Path = "", Icon = Shell.Icon(file, false, false), IsExpanded = true
@@ -172,7 +174,7 @@ namespace HoloStudio
             if (!Children.TryGetValue(parent, out siblings))
                 throw new IOException("Resposta de listagem sem a pasta " + parent + ".");
             var item = new Item {
-                Name = name, Path = path, IsDirectory = directory, Size = size, Stored = stored, Hash = hash,
+                Name = name, Path = path, IsDirectory = directory, Size = size, Stored = stored, Hash = hash, External = External,
                 Icon = Shell.Icon(name, directory, false), TypeName = Shell.TypeName(name, directory)
             };
             siblings.Add(item);

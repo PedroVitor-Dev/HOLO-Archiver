@@ -253,3 +253,7 @@ Dados já comprimidos, como vídeo, fotos e pacotes ZIP, quase não diminuem: o 
 | v0.1 | — | `unpack` para arquivos únicos experimentais. |
 
 O formato atual preserva nomes portáveis, diretórios vazios e bytes de arquivos comuns. Os limites de nomes, tamanho do manifesto, tipos de entrada e ressincronização estão em [v0.2](format-v0.2.md), [v0.3](format-v0.3.md) [v0.4](format-v0.4.md) e [v0.5](format-v0.5.md).
+
+## Arquivos externos
+
+Use holo compat list, holo compat test e holo compat extract para pacotes externos. A CLI também oferece holo compat export e holo compat export-split para ZIP e 7z. A [documentação de compatibilidade](compatibilidade.md) reúne os comandos completos, os decodificadores disponíveis e a cobertura validada.

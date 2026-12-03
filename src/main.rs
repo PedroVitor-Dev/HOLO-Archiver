@@ -1,3 +1,5 @@
+mod compat;
+
 use std::env;
 use std::ffi::OsStr;
 use std::fs::File;
@@ -74,8 +76,9 @@ fn run() -> io::Result<()> {
     }
     let directory = directory.as_deref();
     match args.as_slice() {
+        [command, rest @ ..] if command == "compat" => compat::run(rest),
         [flag] if flag == "--help" || flag == "-h" => {
-            println!("{}", usage());
+            println!("{}\n{}", usage(), compat::USAGE);
             Ok(())
         }
         [flag] if flag == "--version" || flag == "-V" => {

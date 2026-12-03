@@ -241,9 +241,7 @@ namespace HoloStudio
                 // Leave the drop handler first: a dialog shown inside it would freeze the Explorer window.
                 Window.Dispatcher.BeginInvoke(new Action(async () => {
                     Window.Activate();
-                    if (ExternalArchive.Is(path) && File.Exists(path))
-                        await ExtractExternal(path);
-                    else if (IsArchive(path))
+                    if (IsArchive(path))
                         await OpenArchive(path);
                     else
                         await Compress(path);
@@ -314,7 +312,7 @@ namespace HoloStudio
 
         private static bool IsArchive(string path)
         {
-            return string.Equals(Path.GetExtension(path), ".holo", StringComparison.OrdinalIgnoreCase) && File.Exists(path);
+            return File.Exists(path) && (string.Equals(Path.GetExtension(path), ".holo", StringComparison.OrdinalIgnoreCase) || ExternalArchive.Is(path));
         }
 
         internal async Task<bool> OpenArchive(string path)
@@ -322,8 +320,9 @@ namespace HoloStudio
             string full = Path.GetFullPath(path);
             bool opened = await Operate("Abrindo " + Path.GetFileName(full) + "…", async () => {
                 await CheckProtocol();
-                string output = await engine.Read(Paths.Reader("list", full, "--long"));
-                ArchiveIndex index = ArchiveIndex.Parse(full, output);
+                bool external = !string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase);
+                string output = await engine.Read(external ? new[] { "compat", "list", full } : Paths.Reader("list", full, "--long"));
+                ArchiveIndex index = ArchiveIndex.Parse(full, output, external);
                 index.Root.Icon = Theme.Logo;
                 if (mounted != null && !string.Equals(mounted.Archive, index.File, StringComparison.OrdinalIgnoreCase))
                     Unmount(false);
@@ -621,7 +620,7 @@ namespace HoloStudio
         internal async Task<bool> Search()
         {
             string phrase = query.Text.Trim();
-            if (busy || Archive == null || phrase.Length == 0)
+            if (busy || Archive == null || Archive.External || phrase.Length == 0)
                 return false;
             bool concepts = semantic.IsChecked == true;
             string note = null;
@@ -704,7 +703,7 @@ namespace HoloStudio
         {
             previewTimer.Stop();
             Item item = SingleSelection();
-            if (item != null && !item.IsDirectory && item != previewed && detailsPane.Visibility == Visibility.Visible)
+            if (Archive != null && !Archive.External && item != null && !item.IsDirectory && item != previewed && detailsPane.Visibility == Visibility.Visible)
                 previewTimer.Start();
         }
 
@@ -722,6 +721,8 @@ namespace HoloStudio
 
         internal async Task<bool> LoadPreview(Item item)
         {
+            if (Archive == null || Archive.External)
+                return false;
             string kind = MediaKind(item.Name);
             if (kind != null && !item.IsHit)
                 return await LoadMedia(item, kind);
@@ -797,6 +798,15 @@ namespace HoloStudio
         {
             detailsIcon.Source = Theme.Logo;
             detailsName.Text = Archive.Name;
+            if (Archive.External) {
+                detailsKind.Text = Archive.Format;
+                AddFact("Contêiner", Format.Bytes(Archive.Bytes));
+                AddFact("Conteúdo", Format.Count(Archive.FolderCount, "pasta", "pastas") + ", "
+                    + Format.Count(Archive.FileCount, "arquivo", "arquivos"));
+                AddFact("Local", Path.GetDirectoryName(Archive.File));
+                ShowReport(reportTitle, report);
+                return;
+            }
             detailsKind.Text = "Arquivo HOLO · formato " + Archive.Format + (Archive.FolderSource ? " · pasta" : " · arquivo único");
             AddFact("Contêiner", Format.Bytes(Archive.Bytes), false, Format.Exact(Archive.Bytes));
             AddFact("Original", Format.Bytes(Archive.Original));
@@ -824,7 +834,8 @@ namespace HoloStudio
             detailsKind.Text = item.IsHit ? "Resultado" : Shell.TypeName("", true);
             AddFact("Conteúdo", Format.Count(item.Folders, "pasta", "pastas") + ", " + Format.Count(item.Files, "arquivo", "arquivos"));
             AddFact("Tamanho", SizeFact(item.Size));
-            AddFact("Comprimido", StoredFact(item.Stored, item.Size));
+            if (!Archive.External)
+                AddFact("Comprimido", StoredFact(item.Stored, item.Size));
             AddFact("Caminho", item.Path);
             ShowReport(null, null);
         }
@@ -844,6 +855,10 @@ namespace HoloStudio
             AddFact("Pasta", item.Folder);
             if (item.Hash != null)
                 AddFact("BLAKE3", item.Hash, true);
+            if (Archive.External) {
+                ShowReport(null, null);
+                return;
+            }
             previewTitle.Visibility = Visibility.Visible;
             previewArea.Visibility = Visibility.Visible;
             if (item != previewed) {
@@ -1040,23 +1055,24 @@ namespace HoloStudio
         private void SetActionState()
         {
             bool open = Archive != null, idle = !busy;
+            bool native = open && !Archive.External;
             Item single = SingleSelection();
             Enable("Compress", idle);
             Enable("Extract", idle && open);
             Enable("Verify", idle && open);
-            Enable("Heal", idle && open);
-            Enable("Salvage", idle && open);
-            Enable("View", idle && open && single != null);
-            Enable("Mount", idle && (open || mounted != null));
-            Enable("Index", idle && open);
+            Enable("Heal", idle && native);
+            Enable("Salvage", idle && native);
+            Enable("View", idle && native && single != null);
+            Enable("Mount", idle && (native || mounted != null));
+            Enable("Index", idle && native);
             Enable("Dictionaries", idle);
             Enable("Open", idle);
             Enable("Recent", idle && settings.Recent.Count > 0);
             Enable("Close", idle && open);
             Enable("Reveal", open);
-            Enable("Search", open);
+            Enable("Search", native);
             Enable("Refresh", idle && open);
-            query.IsEnabled = semantic.IsEnabled = open;
+            query.IsEnabled = semantic.IsEnabled = native;
             goUp.IsEnabled = open && (folder.Length > 0 || showingResults);
             cancel.IsEnabled = busy && !writes;
         }
