@@ -42,7 +42,7 @@ export const roadmap: RoadmapItem[] = [
     status: 'parcial',
     benefit: 'Guarde várias versões de uma pasta no mesmo arquivo e volte a qualquer uma.',
     how: 'Cada versão nova reaproveita os blocos iguais aos das anteriores e grava só o que mudou.',
-    note: 'O formato 0.8 grava gerações incrementais e recupera a última publicação completa após uma interrupção. A linha do tempo da cena representa a navegação por versões planejada.',
+    note: 'O formato 0.8 grava gerações incrementais. A captura explícita, o histórico por data e a restauração já foram implementados para uma próxima versão.',
     action: 'Escolha uma versão na linha do tempo',
   },
   {

@@ -1,6 +1,6 @@
 # Contrato de compatibilidade da série 1.x
 
-A 1.0.0 congelou o contêiner 0.5 e a cópia 0.6 com índice semântico opcional. A 1.1.0 acrescenta o contêiner [0.7](format-v0.7.md), com proteção escolhível e delta, que o `holo pack` grava por padrão. Toda versão a partir da 1.1 lê, verifica, repara e resgata 0.5, 0.6 e 0.7 como descrito nas especificações [0.5](format-v0.5.md), [0.6](format-v0.6.md) e [0.7](format-v0.7.md). A 1.0.x lê só 0.5 e 0.6. A 1.2.0 acrescenta o [contêiner 0.8](format-v0.8.md) para salvamentos incrementais. O comando pack continua gravando 0.7 por padrão. Correções da série 1.x preservam as especificações em disco. [ADR-008](decisions.md#adr-008--formato-estável-da-10)
+A 1.0.0 congelou o contêiner 0.5 e a cópia 0.6 com índice semântico opcional. A 1.1.0 acrescenta o contêiner [0.7](format-v0.7.md), com proteção escolhível e delta, que o `holo pack` grava por padrão. Toda versão a partir da 1.1 lê, verifica, repara e resgata 0.5, 0.6 e 0.7 como descrito nas especificações [0.5](format-v0.5.md), [0.6](format-v0.6.md) e [0.7](format-v0.7.md). A 1.0.x lê só 0.5 e 0.6. A 1.2.0 acrescenta o [contêiner 0.8](format-v0.8.md) para salvamentos incrementais. O comando pack continua gravando 0.7 por padrão. Correções da série 1.x preservam as especificações em disco. Arquivos 0.8 com o catálogo opcional de snapshots exigem um leitor que reconheça o catálogo. [Snapshots](snapshots.md) [ADR-008](decisions.md#adr-008--formato-estável-da-10)
 
 | Versão em disco | Escrita na 1.2 | Leitura |
 | --- | --- | --- |

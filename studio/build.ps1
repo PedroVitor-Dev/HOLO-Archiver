@@ -1,4 +1,4 @@
-param([switch]$StudioOnly)
+param([switch]$StudioOnly, [switch]$ExplorerDrop)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -42,6 +42,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Studio build failed.' }
     Copy-Item -LiteralPath (Join-Path $root 'target\release\holo.exe') -Destination $output -Force
 
+    if ($ExplorerDrop) {
+        $library = & (Join-Path $PSScriptRoot 'explorer-command/build.ps1') -BinaryOnly | Select-Object -Last 1
+        Copy-Item -LiteralPath $library -Destination $output -Force
+    }
+
     if ($StudioOnly) {
         Write-Output $exe
         return
@@ -54,8 +59,11 @@ try {
         @((Join-Path $output 'HoloStudio.exe'), 'HoloStudio.exe'), @((Join-Path $output 'holo.exe'), 'holo.exe'),
         @((Join-Path $root 'LICENSE'), 'LICENSE'), @((Join-Path $root 'docs\studio.md'), 'studio.md'),
         @((Join-Path $root 'docs\cli.md'), 'cli.md'), @((Join-Path $root 'docs\compatibilidade.md'), 'compatibilidade.md'),
-        @((Join-Path $root 'docs\format-v0.8.md'), 'format-v0.8.md')
+        @((Join-Path $root 'docs\format-v0.8.md'), 'format-v0.8.md'), @((Join-Path $root 'docs\snapshots.md'), 'snapshots.md')
     ) | ForEach-Object { '/resource:' + $_[0] + ',payload/' + $_[1] }
+    if ($ExplorerDrop) {
+        $payload += "/resource:$output\HoloExplorer.dll,payload/HoloExplorer.dll"
+    }
     & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /warnaserror "/out:$setup" "/win32icon:$icon" `
         @references "/resource:$PSScriptRoot\Theme.xaml,Theme.xaml" "/resource:$setupSources\SetupWindow.xaml,SetupWindow.xaml" `
         "/resource:$black,LogoBlack.png" "/resource:$white,LogoWhite.png" @payload `

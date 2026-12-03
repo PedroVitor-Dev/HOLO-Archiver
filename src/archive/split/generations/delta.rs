@@ -12,6 +12,8 @@ pub(super) struct Delta {
     groups: Table<Group>,
     locations: Table<(usize, usize)>,
     entries: Table<EntryEdit>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    snapshots: Vec<Snapshot>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -141,10 +143,12 @@ impl Delta {
                 Some(*location)
             })?,
             entries: Table::between(&old.entries, &new.manifest.entries, EntryEdit::between)?,
+            snapshots: new.snapshots.clone(),
         })
     }
 
     pub(super) fn apply(self, metadata: &mut Metadata) -> io::Result<()> {
+        metadata.snapshots = self.snapshots;
         metadata.manifest.folder = self.folder;
         metadata.manifest.dictionary = self.dictionary;
         self.chunks

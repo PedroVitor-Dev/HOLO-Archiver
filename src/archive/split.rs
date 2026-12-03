@@ -982,7 +982,7 @@ pub(super) struct Layout {
     pub index: Option<IndexDescriptor>,
     /// Whether each chunk serves as a delta base, so readers keep its content.
     pub bases: Vec<bool>,
-    generation: Option<generations::Layout>,
+    pub(super) generation: Option<generations::Layout>,
 }
 
 #[derive(Clone)]

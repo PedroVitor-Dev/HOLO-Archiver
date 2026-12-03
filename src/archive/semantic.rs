@@ -118,6 +118,11 @@ fn supported(path: &str) -> bool {
 impl<R: Read + Seek> Archive<R> {
     /// Build an indexed copy. Source text and embeddings are processed locally.
     pub fn write_semantic_index(&mut self, destination: &Path) -> io::Result<usize> {
+        if !self.snapshots().is_empty() {
+            return Err(invalid(
+                "indexing a file with snapshot history would discard its timeline",
+            ));
+        }
         require_new(destination)?;
         if self.shared.is_none() && self.split.is_none() {
             return Err(io::Error::new(

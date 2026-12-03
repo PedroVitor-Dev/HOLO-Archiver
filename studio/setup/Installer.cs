@@ -15,13 +15,17 @@ namespace HoloStudio
     {
         internal const string SelfName = "HoloStudioSetup.exe";
         private const string ProgId = "PedroVitor.HoloStudio";
+        private const string DropId = "{A98A9FBC-91E6-4CBD-A85B-9ABE8D539716}";
+        private const string DropClass = @"Software\Classes\CLSID\" + DropId;
+        private const string DropHandler = @"Software\Classes\" + ProgId + @"\shellex\DropHandler";
         private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HoloStudio";
         private const string MarkerName = ".holo-studio-install";
-        private static readonly string[] Payload = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md", "compatibilidade.md", "format-v0.8.md" };
-        private static readonly string[] Removable = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md", "compatibilidade.md", "format-v0.8.md", "setup.ps1", SelfName };
+        private static readonly string[] Payload = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md", "compatibilidade.md", "format-v0.8.md", "snapshots.md" };
+        private static readonly string[] Removable = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md", "compatibilidade.md", "format-v0.8.md", "snapshots.md", "setup.ps1", SelfName };
         private static readonly string[][] Verbs = {
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere", "Extrair aqui", "--explorer-extract-here" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo", "Extrair para nova pasta", "--explorer-extract-to" },
+            new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloSnapshot", "Adicionar snapshot…", "--snapshot-add" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount", "Montar como unidade", "--explorer-mount" },
             new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
             new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" },
@@ -111,6 +115,9 @@ namespace HoloStudio
             }
             RemoveKeys(Legacy);
             if (associate) Associate(); else RemoveAssociation();
+            string library = associate && explorerMenu ? CopyDropLibrary(assembly) : null;
+            ConfigureDrop(library);
+            RemoveOldDropLibraries(library);
             RemoveEmptyKeys();
             NotifyShell();
         }
@@ -139,7 +146,9 @@ namespace HoloStudio
             RemoveKeys(Verbs);
             RemoveKeys(PackMenus);
             RemoveKeys(Legacy);
+            ConfigureDrop(null);
             RemoveAssociation();
+            RemoveOldDropLibraries(null);
             RemoveEmptyKeys();
             Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
             string shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "HOLO Studio.lnk");
@@ -217,12 +226,62 @@ namespace HoloStudio
             using (RegistryKey key = parent.CreateSubKey(path)) {
                     key.SetValue("", label);
                     key.SetValue("Icon", "\"" + Exe + "\",0");
-                    key.SetValue("MultiSelectModel", "Player");
+                    key.SetValue("MultiSelectModel", mode == "--snapshot-add" ? "Single" : "Player");
                     if (path.Contains(@"\.gz\shell\"))
                         key.SetValue("AppliesTo", "System.FileName:~\"*.tar.gz\"");
                     using (RegistryKey command = key.CreateSubKey("command"))
                         command.SetValue("", "\"" + Exe + "\" " + mode + " \"%1\"");
                 }
+        }
+
+        private static string CopyDropLibrary(Assembly assembly)
+        {
+            var native = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+                "PROCESSOR_ARCHITECTURE", null) as string;
+            if (!string.Equals(native, "AMD64", StringComparison.OrdinalIgnoreCase))
+                return null;
+            using (Stream resource = assembly.GetManifestResourceStream("payload/HoloExplorer.dll")) {
+                if (resource == null)
+                    return null;
+                using (var data = new MemoryStream())
+                using (var sha = System.Security.Cryptography.SHA256.Create()) {
+                    resource.CopyTo(data);
+                    byte[] bytes = data.ToArray();
+                    string key = BitConverter.ToString(sha.ComputeHash(bytes), 0, 16).Replace("-", "").ToLowerInvariant();
+                    string target = Path.Combine(Root, "HoloExplorer." + key + ".dll");
+                    if (!File.Exists(target)) {
+                        File.WriteAllBytes(target + ".new", bytes);
+                        Replace(target + ".new", target);
+                    }
+                    return target;
+                }
+            }
+        }
+
+        private static void ConfigureDrop(string library)
+        {
+            if (library == null) {
+                Registry.CurrentUser.DeleteSubKeyTree(DropHandler, false);
+                Registry.CurrentUser.DeleteSubKeyTree(DropClass, false);
+                return;
+            }
+            using (RegistryKey server = Registry.CurrentUser.CreateSubKey(DropClass + @"\InprocServer32")) {
+                server.SetValue("", library);
+                server.SetValue("ThreadingModel", "Apartment");
+            }
+            using (RegistryKey handler = Registry.CurrentUser.CreateSubKey(DropHandler))
+                handler.SetValue("", DropId);
+        }
+
+        private static void RemoveOldDropLibraries(string keep)
+        {
+            foreach (string path in Directory.GetFiles(Root, "HoloExplorer.*.dll")) {
+                if (string.Equals(path, keep, StringComparison.OrdinalIgnoreCase)
+                    || !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(path), @"^HoloExplorer\.[a-f0-9]{32}\.dll$"))
+                    continue;
+                // Explorer may still have an older handler loaded when updating or uninstalling.
+                try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
         }
 
         private static void Associate()

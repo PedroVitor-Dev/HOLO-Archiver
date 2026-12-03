@@ -147,6 +147,9 @@
           <MenuItem Name="MenuSearch" Header="_Buscar no conteúdo" InputGestureText="Ctrl+F"/>
         </MenuItem>
         <MenuItem Header="_Ferramentas">
+          <MenuItem Name="MenuSnapshotAdd" Header="_Adicionar snapshot…"/>
+          <MenuItem Name="MenuSnapshots" Header="_Histórico de snapshots…"/>
+          <Separator/>
           <MenuItem Name="MenuIndex" Header="Gravar cópia com _índice semântico…"/>
           <MenuItem Name="MenuMountOnOpen" Header="Montar .holo por _duplo clique"/>
           <MenuItem Name="MenuDictionaries" Header="_Dicionários…"/>

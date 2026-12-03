@@ -61,6 +61,7 @@ jobs:
             'Software\Classes\Directory\shell\PedroVitor.Holo\shell\02Quick' = @('Adicionar para .holo', '--explorer-pack')
             'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui', '--explorer-extract-here')
             'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo' = @('Extrair para nova pasta', '--explorer-extract-to')
+            'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloSnapshot' = @('Adicionar snapshot…', '--snapshot-add')
             'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount' = @('Montar como unidade', '--explorer-mount')
             'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
             'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
@@ -79,6 +80,11 @@ jobs:
             if ((Get-Item -LiteralPath $uninstall).GetValue('DisplayVersion') -cne $version) {
               throw 'The installer registered another version.'
             }
+            $dropId = '{A98A9FBC-91E6-4CBD-A85B-9ABE8D539716}'
+            $drop = Get-Item -LiteralPath 'HKCU:\Software\Classes\PedroVitor.HoloStudio\shellex\DropHandler'
+            $dropServer = Get-Item -LiteralPath "HKCU:\Software\Classes\CLSID\$dropId\InprocServer32"
+            if ($drop.GetValue('') -cne $dropId -or $dropServer.GetValue('ThreadingModel') -cne 'Apartment' -or
+                !(Test-Path -LiteralPath ($dropServer.GetValue('')) -PathType Leaf)) { throw 'Explorer drop handler is missing.' }
             $marker = Join-Path (Split-Path -Parent $exe) 'user-data.test'
             Set-Content -LiteralPath $marker -Value 'preserve this' -NoNewline
             & (Join-Path $package 'setup.ps1') -Associate -ExplorerMenu | Out-Null
@@ -93,7 +99,8 @@ jobs:
                 if ($verb.Contains('\.gz\shell\') -and $key.GetValue('AppliesTo') -cne 'System.FileName:~"*.tar.gz"') {
                   throw "TAR.GZ command lacks its filename filter: $verb"
                 }
-                if ($key.GetValue('MultiSelectModel') -cne 'Player') { throw "Explorer command rejects a selection: $verb" }
+                $selectionMode = if ($verbs[$verb][1] -eq '--snapshot-add') { 'Single' } else { 'Player' }
+                if ($key.GetValue('MultiSelectModel') -cne $selectionMode) { throw "Invalid Explorer selection mode: $verb" }
                 $commandKey = $key.OpenSubKey('command')
                 try {
                   if ($commandKey.GetValue('') -ne ('"' + $exe + '" ' + $verbs[$verb][1] + ' "%1"')) {

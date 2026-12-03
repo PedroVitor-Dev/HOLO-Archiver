@@ -5,6 +5,7 @@
 #include <shlwapi.h>
 #include <wrl.h>
 
+#include <atomic>
 #include <string>
 
 using Microsoft::WRL::ComPtr;
@@ -16,7 +17,14 @@ using Microsoft::WRL::ClassicCom;
 namespace {
 const CLSID OptionsId = {0x8d46c06b, 0xbc34, 0x477a, {0x9f, 0x06, 0x1f, 0xf7, 0xfe, 0xd7, 0x06, 0x3e}};
 const CLSID QuickId = {0x7bef9517, 0x8bd2, 0x4b8c, {0xab, 0xe4, 0xa5, 0xd7, 0x3f, 0x10, 0x9a, 0x7b}};
+const CLSID SnapshotDropId = {0xa98a9fbc, 0x91e6, 0x4cbd, {0xa8, 0x5b, 0x9a, 0xbe, 0x8d, 0x53, 0x97, 0x16}};
 HMODULE module;
+std::atomic_long resident{0};
+
+struct Lifetime {
+    Lifetime() { ++resident; }
+    ~Lifetime() { --resident; }
+};
 
 struct ShellPath {
     PWSTR value = nullptr;
@@ -26,11 +34,15 @@ struct ShellPath {
     ShellPath& operator=(const ShellPath&) = delete;
 };
 
-std::wstring StudioPath()
+std::wstring StudioPath(bool classic = false)
 {
     std::wstring path(32768, L'\0');
     UINT32 length = static_cast<UINT32>(path.size());
-    if (GetCurrentPackagePath2(PackagePathType_EffectiveExternal, &length, path.data()) == ERROR_SUCCESS) {
+    using PackagePath = decltype(&GetCurrentPackagePath2);
+    // The classic drop handler also loads in Windows builds without the newer API.
+#pragma warning(suppress: 4191)
+    auto packagePath = reinterpret_cast<PackagePath>(GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "GetCurrentPackagePath2"));
+    if (!classic && packagePath && packagePath(PackagePathType_EffectiveExternal, &length, path.data()) == ERROR_SUCCESS) {
         path.resize(length - 1);
     } else {
         DWORD count = GetModuleFileNameW(module, path.data(), static_cast<DWORD>(path.size()));
@@ -51,6 +63,19 @@ void AppendPath(std::wstring& command, const std::wstring& path)
     for (size_t end = path.size(); end && path[end - 1] == L'\\'; --end)
         command += L'\\';
     command += L'"';
+}
+
+HRESULT StartStudio(const std::wstring& studio, std::wstring& command)
+{
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(studio.c_str(), command.data(), nullptr, nullptr, FALSE, 0,
+                        nullptr, nullptr, &startup, &process))
+        return HRESULT_FROM_WIN32(GetLastError());
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return S_OK;
 }
 
 std::wstring QuickTitle(IShellItemArray* items)
@@ -88,7 +113,7 @@ std::wstring QuickTitle(IShellItemArray* items)
     return L"Adicionar para \"" + name + L".holo\"";
 }
 
-class Command final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IExplorerCommand> {
+class Command final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IExplorerCommand>, private Lifetime {
 public:
     explicit Command(bool quick) : quick_(quick) {}
 
@@ -156,15 +181,7 @@ public:
                 if (command.size() >= 32767)
                     return HRESULT_FROM_WIN32(ERROR_FILENAME_EXCED_RANGE);
             }
-            STARTUPINFOW startup{};
-            startup.cb = sizeof(startup);
-            PROCESS_INFORMATION process{};
-            if (!CreateProcessW(studio.c_str(), command.data(), nullptr, nullptr, FALSE, 0,
-                                nullptr, nullptr, &startup, &process))
-                return HRESULT_FROM_WIN32(GetLastError());
-            CloseHandle(process.hThread);
-            CloseHandle(process.hProcess);
-            return S_OK;
+            return StartStudio(studio, command);
         } catch (...) { return E_OUTOFMEMORY; }
     }
 
@@ -184,23 +201,129 @@ private:
     const bool quick_;
 };
 
-class Factory final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IClassFactory> {
+class SnapshotDrop final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IPersistFile, IDropTarget>,
+                           private Lifetime {
 public:
-    explicit Factory(bool quick) : quick_(quick) {}
+    IFACEMETHODIMP GetClassID(CLSID* id) noexcept override
+    {
+        *id = SnapshotDropId;
+        return S_OK;
+    }
+
+    IFACEMETHODIMP IsDirty() noexcept override { return S_FALSE; }
+
+    IFACEMETHODIMP Load(LPCOLESTR filename, DWORD) noexcept override
+    {
+        try {
+            archive_.clear();
+            if (!filename || PathIsRelativeW(filename) || _wcsicmp(PathFindExtensionW(filename), L".holo"))
+                return E_INVALIDARG;
+            archive_ = filename;
+            return S_OK;
+        } catch (...) { return E_OUTOFMEMORY; }
+    }
+
+    IFACEMETHODIMP Save(LPCOLESTR, BOOL) noexcept override { return E_NOTIMPL; }
+    IFACEMETHODIMP SaveCompleted(LPCOLESTR) noexcept override { return E_NOTIMPL; }
+
+    IFACEMETHODIMP GetCurFile(LPOLESTR* filename) noexcept override
+    {
+        return SHStrDupW(archive_.c_str(), filename);
+    }
+
+    IFACEMETHODIMP DragEnter(IDataObject* data, DWORD, POINTL, DWORD* effect) noexcept override
+    {
+        ComPtr<IShellItem> item;
+        eligible_ = !archive_.empty() && FirstFolder(data, item);
+        return DragOver(0, {}, effect);
+    }
+
+    IFACEMETHODIMP DragOver(DWORD, POINTL, DWORD* effect) noexcept override
+    {
+        *effect = eligible_ ? (*effect & DROPEFFECT_COPY) : DROPEFFECT_NONE;
+        return S_OK;
+    }
+
+    IFACEMETHODIMP DragLeave() noexcept override
+    {
+        eligible_ = false;
+        return S_OK;
+    }
+
+    IFACEMETHODIMP Drop(IDataObject* data, DWORD, POINTL, DWORD* effect) noexcept override
+    {
+        const auto allowed = *effect;
+        *effect = DROPEFFECT_NONE;
+        eligible_ = false;
+        try {
+            ComPtr<IShellItem> item;
+            if (!(allowed & DROPEFFECT_COPY) || archive_.empty() || !FirstFolder(data, item))
+                return S_OK;
+            ShellPath folder;
+            HRESULT result = item->GetDisplayName(SIGDN_FILESYSPATH, &folder.value);
+            if (FAILED(result))
+                return result;
+            auto studio = StudioPath(true);
+            if (studio.empty())
+                return E_FAIL;
+            std::wstring command;
+            AppendPath(command, studio);
+            command.erase(0, 1);
+            command += L" --snapshot-drop";
+            AppendPath(command, archive_);
+            AppendPath(command, folder.value);
+            if (command.size() >= 32767)
+                return HRESULT_FROM_WIN32(ERROR_FILENAME_EXCED_RANGE);
+            result = StartStudio(studio, command);
+            if (SUCCEEDED(result))
+                *effect = DROPEFFECT_COPY;
+            return result;
+        } catch (...) { return E_OUTOFMEMORY; }
+    }
+
+private:
+    static bool FirstFolder(IDataObject* data, ComPtr<IShellItem>& item) noexcept
+    {
+        ComPtr<IShellItemArray> items;
+        DWORD count = 0;
+        SFGAOF flags = 0;
+        constexpr SFGAOF wanted = SFGAO_FILESYSTEM | SFGAO_FOLDER | SFGAO_STREAM;
+        return data && SUCCEEDED(SHCreateShellItemArrayFromDataObject(data, IID_PPV_ARGS(&items)))
+            && SUCCEEDED(items->GetCount(&count)) && count == 1
+            && SUCCEEDED(items->GetItemAt(0, &item))
+            && SUCCEEDED(item->GetAttributes(wanted, &flags))
+            && flags == (SFGAO_FILESYSTEM | SFGAO_FOLDER);
+    }
+
+    std::wstring archive_;
+    bool eligible_ = false;
+};
+
+class Factory final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IClassFactory>, private Lifetime {
+public:
+    explicit Factory(REFCLSID clsid) : clsid_(clsid) {}
 
     IFACEMETHODIMP CreateInstance(IUnknown* outer, REFIID iid, void** instance) noexcept override
     {
         *instance = nullptr;
         if (outer)
             return CLASS_E_NOAGGREGATION;
-        auto command = Make<Command>(quick_);
+        if (clsid_ == SnapshotDropId) {
+            auto drop = Make<SnapshotDrop>();
+            return drop ? drop.CopyTo(iid, instance) : E_OUTOFMEMORY;
+        }
+        auto command = Make<Command>(clsid_ == QuickId);
         return command ? command.CopyTo(iid, instance) : E_OUTOFMEMORY;
     }
 
-    IFACEMETHODIMP LockServer(BOOL) noexcept override { return S_OK; }
+    IFACEMETHODIMP LockServer(BOOL locked) noexcept override {
+        if (locked) ++resident;
+        else --resident;
+        return S_OK;
+    }
 
 private:
-    const bool quick_;
+    const CLSID clsid_;
 };
 }
 
@@ -214,8 +337,13 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
 extern "C" HRESULT WINAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** instance)
 {
     *instance = nullptr;
-    if (clsid != QuickId && clsid != OptionsId)
+    if (clsid != QuickId && clsid != OptionsId && clsid != SnapshotDropId)
         return CLASS_E_CLASSNOTAVAILABLE;
-    auto factory = Make<Factory>(clsid == QuickId);
+    auto factory = Make<Factory>(clsid);
     return factory ? factory.CopyTo(iid, instance) : E_OUTOFMEMORY;
+}
+
+extern "C" HRESULT WINAPI DllCanUnloadNow()
+{
+    return resident.load() == 0 ? S_OK : S_FALSE;
 }

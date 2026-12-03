@@ -175,6 +175,11 @@ impl<R: Read + Seek> Archive<R> {
     }
 
     pub fn heal(&mut self, destination: &Path) -> io::Result<()> {
+        if !self.snapshots().is_empty() {
+            return Err(invalid(
+                "healing a file with snapshot history would discard its timeline; restore a snapshot into a new folder",
+            ));
+        }
         require_new(destination)?;
         self.check_dictionary()?;
         let mut staging = tempfile::NamedTempFile::new_in(parent(destination))?;

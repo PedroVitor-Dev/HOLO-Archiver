@@ -111,7 +111,7 @@ namespace HoloStudio
         internal ulong Bytes;
         internal string Protection;
         internal string DictionaryStatus;
-        internal int FileCount, FolderCount;
+        internal int FileCount, FolderCount, SnapshotCount;
         internal ulong Original, Stored;
         internal readonly Dictionary<string, Item> Entries = new Dictionary<string, Item>(StringComparer.Ordinal);
         internal readonly Dictionary<string, List<Item>> Children = new Dictionary<string, List<Item>>(StringComparer.Ordinal);
@@ -137,12 +137,15 @@ namespace HoloStudio
                             continue;
                         string key = field.Substring(0, split), value = field.Substring(split + 1);
                         ulong bytes;
+                        int snapshots;
                         if (key == "format") index.Format = value;
                         else if (key == "source") index.FolderSource = value != "file";
                         else if (key == "index") index.SemanticIndex = value == "yes";
                         else if (key == "bytes" && ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out bytes))
                             index.Bytes = bytes;
                         else if (key == "protection") index.Protection = value;
+                        else if (key == "snapshots" && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out snapshots))
+                            index.SnapshotCount = snapshots;
                     }
                     continue;
                 }

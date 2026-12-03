@@ -7,6 +7,9 @@ $classes = 'HKCU:\Software\Classes'
 $registered = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HoloStudio'
 $extension = Join-Path $classes '.holo\OpenWithProgids'
 $fileClass = Join-Path $classes $progId
+$dropId = '{A98A9FBC-91E6-4CBD-A85B-9ABE8D539716}'
+$dropClass = "Software\Classes\CLSID\$dropId"
+$dropHandler = "Software\Classes\$progId\shellex\DropHandler"
 if (!$InstallRoot) {
     $InstallRoot = Join-Path $env:LOCALAPPDATA 'Programs\HOLO Studio'
 } elseif (!$NoRegistration) {
@@ -15,12 +18,13 @@ if (!$InstallRoot) {
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
 $exe = Join-Path $InstallRoot 'HoloStudio.exe'
 $marker = Join-Path $InstallRoot '.holo-studio-install'
-$files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'studio.md', 'cli.md', 'compatibilidade.md', 'format-v0.8.md')
+$files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'studio.md', 'cli.md', 'compatibilidade.md', 'format-v0.8.md', 'snapshots.md')
 
 # Classic Explorer menu commands. They accept a selection and never replace existing files.
 $verbs = [ordered]@{
     'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui', '--explorer-extract-here')
     'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo' = @('Extrair para nova pasta', '--explorer-extract-to')
+    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloSnapshot' = @('Adicionar snapshot…', '--snapshot-add')
     'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount' = @('Montar como unidade', '--explorer-mount')
     'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
     'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
@@ -85,12 +89,36 @@ function Add-ExplorerMenu {
         try {
             $key.SetValue('', $verbs[$path][0])
             $key.SetValue('Icon', ('"' + $exe + '",0'))
-            $key.SetValue('MultiSelectModel', 'Player')
+            $key.SetValue('MultiSelectModel', $(if ($verbs[$path][1] -eq '--snapshot-add') { 'Single' } else { 'Player' }))
             if ($path.Contains('\.gz\shell\')) { $key.SetValue('AppliesTo', 'System.FileName:~"*.tar.gz"') }
             $command = $key.CreateSubKey('command')
             try { $command.SetValue('', ('"' + $exe + '" ' + $verbs[$path][1] + ' "%1"')) }
             finally { $command.Dispose() }
         } finally { $key.Dispose() }
+    }
+}
+
+function Set-ExplorerDrop([string]$Library) {
+    $registry = [Microsoft.Win32.Registry]::CurrentUser
+    if (!$Library) {
+        $registry.DeleteSubKeyTree($dropHandler, $false)
+        $registry.DeleteSubKeyTree($dropClass, $false)
+        return
+    }
+    $server = $registry.CreateSubKey("$dropClass\InprocServer32")
+    try {
+        $server.SetValue('', $Library)
+        $server.SetValue('ThreadingModel', 'Apartment')
+    } finally { $server.Dispose() }
+    $handler = $registry.CreateSubKey($dropHandler)
+    try { $handler.SetValue('', $dropId) } finally { $handler.Dispose() }
+}
+
+function Remove-OldDropLibraries([string]$Keep) {
+    foreach ($file in (Get-ChildItem -LiteralPath $InstallRoot -File -Filter 'HoloExplorer.*.dll')) {
+        if ($file.FullName -ne $Keep -and $file.Name -cmatch '^HoloExplorer\.[a-f0-9]{32}\.dll$') {
+            Remove-Item -LiteralPath $file.FullName -ErrorAction SilentlyContinue
+        }
     }
 }
 
@@ -122,6 +150,8 @@ if ($Uninstall) {
     }
     Remove-Item -LiteralPath $marker
     if (!$NoRegistration) {
+        Set-ExplorerDrop
+        Remove-OldDropLibraries
         Remove-Association
         Remove-Verbs (@($verbs.Keys) + $packMenus + $legacyVerbs)
         Remove-EmptyKeys
@@ -195,6 +225,20 @@ if (!$NoRegistration) {
         New-Item -Path $extension -Force | Out-Null
         New-ItemProperty -Path $extension -Name $progId -PropertyType String -Value '' -Force | Out-Null
     }
-    if ($ExplorerMenu -or $Associate) { Update-Shell }
+    $library = $null
+    $sourceLibrary = Join-Path $PSScriptRoot 'HoloExplorer.dll'
+    $native = [Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
+        'PROCESSOR_ARCHITECTURE', $null)
+    if ($ExplorerMenu -and $Associate -and $native -eq 'AMD64' -and (Test-Path -LiteralPath $sourceLibrary -PathType Leaf)) {
+        $hash = (Get-FileHash -LiteralPath $sourceLibrary -Algorithm SHA256).Hash.Substring(0,32).ToLowerInvariant()
+        $library = Join-Path $InstallRoot "HoloExplorer.$hash.dll"
+        if (!(Test-Path -LiteralPath $library -PathType Leaf)) {
+            Copy-Item -LiteralPath $sourceLibrary -Destination "$library.new" -Force
+            Move-Item -LiteralPath "$library.new" -Destination $library
+        }
+    }
+    Set-ExplorerDrop $library
+    Remove-OldDropLibraries $library
+    Update-Shell
 }
 Write-Output $exe

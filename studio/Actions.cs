@@ -66,6 +66,8 @@ namespace HoloStudio
                 return Done;
             });
             Command("Index", "MenuIndex", "G.SparkleSmall", "G.Sparkle", Index);
+            Command("SnapshotAdd", "MenuSnapshotAdd", null, null, PickSnapshotFolder);
+            Command("Snapshots", "MenuSnapshots", null, null, ShowSnapshots);
             Command("Dictionaries", "MenuDictionaries", "G.Book", "G.BookLines", Dictionaries);
             Command("MountOnOpen", "MenuMountOnOpen", null, null, () => {
                 settings.MountOnOpen = !settings.MountOnOpen;
@@ -452,7 +454,7 @@ namespace HoloStudio
 
         private async Task Heal()
         {
-            if (busy || Archive == null || Archive.External)
+            if (busy || Archive == null || Archive.External || Archive.SnapshotCount > 0)
                 return;
             string output = SaveCopyAs(Files.FolderStem(Archive.File) + ".reparado.holo", "Salvar a cópia reparada");
             if (output == null || !await MakeCopy("heal", output) || Unattended)

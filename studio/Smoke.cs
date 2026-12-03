@@ -173,6 +173,37 @@ namespace HoloStudio
             if (!await studio.SalvageTo(rescued) || File.ReadAllText(Path.Combine(rescued, "Equipe", "notas.txt")) != text)
                 throw Failure(studio, "resgatar");
 
+            string timeline = Path.Combine(root, "Historico.holo");
+            File.Copy(archivePath, timeline);
+            if (!await studio.OpenArchive(timeline))
+                throw Failure(studio, "abrir o histórico");
+            File.WriteAllText(Path.Combine(input, "leia-me.txt"), "Nova versão");
+            if (!await studio.AddSnapshot(input) || studio.Archive.SnapshotCount != 2)
+                throw Failure(studio, "adicionar snapshot");
+            List<SnapshotItem> history = await studio.ReadSnapshots();
+            if (history == null || history.Count != 2 || history[0].Id != 2 || history[1].Id != 1)
+                throw Failure(studio, "listar snapshots");
+            bool shown = false;
+            Action<string, Window> inspect = (resource, dialog) => {
+                if (resource != "SnapshotsDialog.xaml")
+                    return;
+                dialog.ContentRendered += (sender, args) => {
+                    var list = Prompt.Find<System.Windows.Controls.ListView>(dialog, "Snapshots");
+                    shown = list.Items.Count == 2 && ((SnapshotItem)list.Items[0]).Id == 2;
+                    dialog.Close();
+                };
+            };
+            Theme.WindowCreated += inspect;
+            try { await studio.ShowSnapshots(); }
+            finally { Theme.WindowCreated -= inspect; }
+            if (!shown)
+                throw Failure(studio, "mostrar a linha do tempo");
+            string restored = Path.Combine(root, "Snapshot original");
+            if (!await studio.RestoreSnapshot(1, restored)
+                || File.ReadAllText(Path.Combine(restored, "leia-me.txt")) != "HOLO Studio")
+                throw Failure(studio, "restaurar snapshot");
+            File.WriteAllText(Path.Combine(input, "leia-me.txt"), "HOLO Studio");
+
             string media = Path.Combine(root, "Midia");
             Directory.CreateDirectory(media);
             var pixels = BitmapSource.Create(4, 4, 96, 96, PixelFormats.Bgr24, null, new byte[4 * 4 * 3], 12);

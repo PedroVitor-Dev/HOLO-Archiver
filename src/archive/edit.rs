@@ -136,7 +136,7 @@ fn edit_entry(
     Ok(())
 }
 
-fn edit_protection(reader: &Archive<File>) -> io::Result<split::Protection> {
+pub(super) fn edit_protection(reader: &Archive<File>) -> io::Result<split::Protection> {
     if reader.has_semantic_index() {
         return Err(io::Error::new(
             ErrorKind::Unsupported,
@@ -245,7 +245,7 @@ fn publish(mut staging: tempfile::NamedTempFile, destination: &Path) -> io::Resu
     Err(error)
 }
 
-fn regular_file(path: &Path) -> io::Result<fs::Metadata> {
+pub(super) fn regular_file(path: &Path) -> io::Result<fs::Metadata> {
     let metadata = fs::symlink_metadata(path)?;
     let link = metadata.file_type().is_symlink();
     #[cfg(windows)]
@@ -261,7 +261,7 @@ fn regular_file(path: &Path) -> io::Result<fs::Metadata> {
     Ok(metadata)
 }
 
-fn canonical_archive_path(path: &Path) -> io::Result<PathBuf> {
+pub(super) fn canonical_archive_path(path: &Path) -> io::Result<PathBuf> {
     let canonical = path.canonicalize();
     #[cfg(windows)]
     if canonical.as_ref().is_err_and(|error| {
@@ -293,7 +293,7 @@ fn unchanged(expected: &fs::Metadata, actual: &fs::Metadata) -> io::Result<()> {
     Ok(())
 }
 
-fn lock_archive(archive: &Path) -> io::Result<File> {
+pub(super) fn lock_archive(archive: &Path) -> io::Result<File> {
     let mut path = archive.as_os_str().to_owned();
     path.push(".write.lock");
     let path = std::path::PathBuf::from(path);

@@ -2,6 +2,10 @@
 
 A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêineres 0.5 e 0.6 como estão especificados. As versões anteriores são marcos experimentais registrados no repositório. [Contrato de compatibilidade](docs/release-format.md)
 
+## Não lançado
+
+- **Snapshots incrementais.** Adicione a pasta atualizada a um HOLO 0.7 ou 0.8, consulte as capturas por data e restaure qualquer versão em uma pasta nova. Solte a pasta na janela do Studio ou no ícone do `.holo` associado ao HOLO no Explorer x64. O histórico fica em Ferramentas. A CLI usa os comandos snapshot add, list, verify e restore. [Manual de snapshots](docs/snapshots.md)
+
 ## 1.2.0
 
 - **Abra arquivos de outros compactadores.** O Studio navega, testa e extrai ZIP, 7z, RAR e TAR.GZ, inteiros ou por seleção. Na extração pelo Explorer, uma pasta raiz com o mesmo nome do pacote é aproveitada sem criar outra com o mesmo nome. [Guia de compatibilidade](https://github.com/PedroVitor-Dev/HOLO-Archiver/blob/v1.2.0/docs/compatibilidade.md)

@@ -292,51 +292,28 @@ impl Writer<'_> {
     }
 
     fn walk(&mut self, dir: &Path, prefix: &str, before: &Metadata) -> io::Result<()> {
-        let scan = profile::scope(Phase::Scan);
-        let mut children = Vec::new();
-        for child in fs::read_dir(dir)? {
-            self.discovered += 1;
-            if self.discovered > self.limits.0 {
-                return Err(invalid("too many archive entries"));
-            }
-            let child = child?;
-            // The listing already knows the entry type, so regular files skip a path query.
-            let regular = child.file_type()?.is_file();
-            let name = child
-                .file_name()
-                .into_string()
-                .map_err(|_| invalid("source filename must be valid UTF-8"))?;
-            children.push((name, regular));
-        }
-        children.sort_unstable();
-        drop(scan);
-        for (name, regular) in children {
-            let path = dir.join(&name);
-            let relative = if prefix.is_empty() {
-                name
-            } else {
-                format!("{prefix}/{name}")
-            };
-            check_path(&relative)?;
-            if !regular {
-                let meta = profile::time(Phase::Scan, || checked_metadata(&path))?;
-                if meta.is_dir() {
-                    self.manifest.entries.push(Entry {
-                        path: relative.clone(),
-                        file: None,
-                    });
-                    self.walk(&path, &relative, &meta)?;
-                    continue;
-                }
-            }
-            let file = self.read_file(&path, &relative)?;
-            self.manifest.entries.push(Entry {
-                path: relative,
-                file: Some(file),
-            });
-        }
-        let _scan = profile::scope(Phase::Scan);
-        unchanged(before, &checked_metadata(dir)?)
+        let mut discovered = self.discovered;
+        let result = walk_source(
+            dir,
+            prefix,
+            before,
+            &mut discovered,
+            self.limits.0,
+            &mut |path, relative, directory| {
+                let file = if directory {
+                    None
+                } else {
+                    Some(self.read_file(path, &relative)?)
+                };
+                self.manifest.entries.push(Entry {
+                    path: relative,
+                    file,
+                });
+                Ok(())
+            },
+        );
+        self.discovered = discovered;
+        result
     }
 
     fn read_file(&mut self, path: &Path, relative: &str) -> io::Result<ArchivedFile> {
@@ -554,7 +531,54 @@ impl Writer<'_> {
 }
 
 /// Open a source file without following links, with the metadata it had when opened.
-fn open_source(path: &Path) -> io::Result<(File, Metadata)> {
+pub(super) fn walk_source(
+    dir: &Path,
+    prefix: &str,
+    before: &Metadata,
+    discovered: &mut usize,
+    limit: usize,
+    visit: &mut impl FnMut(&Path, String, bool) -> io::Result<()>,
+) -> io::Result<()> {
+    let scan = profile::scope(Phase::Scan);
+    let mut children = Vec::new();
+    for child in fs::read_dir(dir)? {
+        *discovered += 1;
+        if *discovered > limit {
+            return Err(invalid("too many archive entries"));
+        }
+        let child = child?;
+        let regular = child.file_type()?.is_file();
+        let name = child
+            .file_name()
+            .into_string()
+            .map_err(|_| invalid("source filename must be valid UTF-8"))?;
+        children.push((name, regular));
+    }
+    children.sort_unstable();
+    drop(scan);
+    for (name, regular) in children {
+        let path = dir.join(&name);
+        let relative = if prefix.is_empty() {
+            name
+        } else {
+            format!("{prefix}/{name}")
+        };
+        check_path(&relative)?;
+        if !regular {
+            let meta = profile::time(Phase::Scan, || checked_metadata(&path))?;
+            if meta.is_dir() {
+                visit(&path, relative.clone(), true)?;
+                walk_source(&path, &relative, &meta, discovered, limit, visit)?;
+                continue;
+            }
+        }
+        visit(&path, relative, false)?;
+    }
+    let _scan = profile::scope(Phase::Scan);
+    unchanged(before, &checked_metadata(dir)?)
+}
+
+pub(super) fn open_source(path: &Path) -> io::Result<(File, Metadata)> {
     #[cfg(windows)]
     {
         // Opening the entry itself replaces a separate query by path, which costs a full open
@@ -581,7 +605,7 @@ fn open_source(path: &Path) -> io::Result<(File, Metadata)> {
     }
 }
 
-fn checked_metadata(path: &Path) -> io::Result<Metadata> {
+pub(super) fn checked_metadata(path: &Path) -> io::Result<Metadata> {
     supported(path, fs::symlink_metadata(path)?)
 }
 
@@ -603,7 +627,7 @@ fn supported(path: &Path, metadata: Metadata) -> io::Result<Metadata> {
     Ok(metadata)
 }
 
-fn unchanged(before: &Metadata, after: &Metadata) -> io::Result<()> {
+pub(super) fn unchanged(before: &Metadata, after: &Metadata) -> io::Result<()> {
     if before.is_file() != after.is_file()
         || before.is_dir() != after.is_dir()
         || before.len() != after.len()

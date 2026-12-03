@@ -9,6 +9,7 @@ mod recovery;
 mod search;
 mod semantic;
 mod shared;
+mod snapshots;
 mod split;
 mod writer;
 
@@ -37,6 +38,7 @@ pub use random::RandomReader;
 pub use recovery::{FileHealth, NamedGroup, SalvageReport, Verification};
 pub use search::{TextHit, TextSearch};
 pub use semantic::SemanticHit;
+pub use snapshots::{Snapshot, SnapshotAdded, add_snapshot, open_snapshot};
 pub use split::Protection;
 pub use writer::{
     Container, PackOptions, PackStats, pack_items_with_options, pack_path,

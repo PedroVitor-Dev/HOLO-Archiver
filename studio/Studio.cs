@@ -243,6 +243,8 @@ namespace HoloStudio
                     Window.Activate();
                     if (IsArchive(path))
                         await OpenArchive(path);
+                    else if (CanAddSnapshot && Directory.Exists(path))
+                        await OfferSnapshot(path, true);
                     else
                         await Compress(path);
                 }));
@@ -1060,11 +1062,13 @@ namespace HoloStudio
             Enable("Compress", idle);
             Enable("Extract", idle && open);
             Enable("Verify", idle && open);
-            Enable("Heal", idle && native);
+            Enable("Heal", idle && native && Archive.SnapshotCount == 0);
+            Enable("SnapshotAdd", idle && CanAddSnapshot);
+            Enable("Snapshots", idle && CanAddSnapshot);
             Enable("Salvage", idle && native);
             Enable("View", idle && native && single != null);
             Enable("Mount", idle && (native || mounted != null));
-            Enable("Index", idle && native);
+            Enable("Index", idle && native && Archive.SnapshotCount == 0);
             Enable("Dictionaries", idle);
             Enable("Open", idle);
             Enable("Recent", idle && settings.Recent.Count > 0);
@@ -1107,6 +1111,7 @@ namespace HoloStudio
             dropText.Text = busy ? "Aguarde a operação atual terminar"
                 : path == null ? "Arraste um item por vez"
                 : IsArchive(path) ? "Solte para abrir " + Path.GetFileName(path)
+                : CanAddSnapshot && Directory.Exists(path) ? "Solte para adicionar um snapshot a " + Archive.Name
                 : "Solte para compactar " + Path.GetFileName(path.TrimEnd('\\'));
             dropOverlay.Visibility = Visibility.Visible;
         }

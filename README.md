@@ -106,6 +106,7 @@ O arquivo é gravado num temporário, sincronizado com o disco e só então reno
 **Para usar**
 - [HOLO Studio](docs/studio.md): janela, atalhos, comandos do Explorador, formatos externos e instalação.
 - [Manual da CLI](docs/cli.md): todos os comandos, opções e códigos de saída.
+- [Snapshots incrementais](docs/snapshots.md): como capturar, listar e restaurar versões de uma pasta no mesmo arquivo.
 - [Compatibilidade com arquivos externos](docs/compatibilidade.md): formatos, exportação, senhas e volumes.
 - [Histórico de mudanças](CHANGELOG.md): o que mudou em cada versão.
 

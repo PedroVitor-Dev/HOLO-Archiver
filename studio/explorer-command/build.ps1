@@ -1,4 +1,4 @@
-param([string]$Publisher = 'CN=HOLO Archiver')
+param([string]$Publisher = 'CN=HOLO Archiver', [switch]$BinaryOnly)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -14,10 +14,15 @@ $source = Join-Path $PSScriptRoot 'Commands.cpp'
 Push-Location $target
 try {
     & $devShell -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
-    & cl.exe /nologo /LD /MT /EHsc /W4 /WX /utf-8 /std:c++17 "/Fo$target\Commands.obj" $source "/Fe$layout\HoloExplorer.dll" /link /incremental:no /export:DllGetClassObject,PRIVATE "/implib:$target\HoloExplorer.lib" shlwapi.lib ole32.lib OneCoreUAP.lib
+    & cl.exe /nologo /LD /MT /EHsc /W4 /WX /utf-8 /std:c++17 "/Fo$target\Commands.obj" $source "/Fe$layout\HoloExplorer.dll" /link /incremental:no /export:DllGetClassObject,PRIVATE /export:DllCanUnloadNow,PRIVATE "/implib:$target\HoloExplorer.lib" shlwapi.lib shell32.lib ole32.lib
     if ($LASTEXITCODE -ne 0) { throw 'HoloExplorer.dll build failed.' }
 } finally {
     Pop-Location
+}
+
+if ($BinaryOnly) {
+    Write-Output (Join-Path $layout 'HoloExplorer.dll')
+    return
 }
 
 [xml]$manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AppxManifest.xml') -Raw

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::*;
 use crate::archive::codec::{BlockEncoder, Coding, packed_signature};
+use crate::archive::snapshots::Snapshot;
 
 mod delta;
 
@@ -67,10 +68,17 @@ struct Base {
 }
 
 #[derive(Clone)]
-pub(super) struct Layout {
+pub(in crate::archive) struct Layout {
     base: Arc<Base>,
     pub(super) groups: Vec<Group>,
     depth: usize,
+    pub(in crate::archive) snapshots: Arc<[Snapshot]>,
+}
+
+impl Layout {
+    pub(in crate::archive) fn base_end(&self) -> usize {
+        self.base.end
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -79,6 +87,8 @@ struct Metadata {
     manifest: Manifest,
     groups: Vec<Group>,
     locations: Vec<(usize, usize)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    snapshots: Vec<Snapshot>,
 }
 
 #[derive(Clone, Copy)]
@@ -206,6 +216,45 @@ pub(in crate::archive) fn open(
         }
         return Ok(None);
     };
+    open_footer(source, end, upgraded, footer, committed_end).map(Some)
+}
+
+pub(in crate::archive) fn open_snapshot(
+    source: &mut (impl Read + Seek),
+    physical_end: u64,
+    requested_end: u64,
+    base_end: usize,
+) -> io::Result<(Opened, u64)> {
+    let end =
+        usize::try_from(requested_end).map_err(|_| invalid("snapshot exceeds the format limit"))?;
+    if requested_end > physical_end {
+        return Err(invalid("snapshot is outside the archive"));
+    }
+    if end == base_end && base_end > HEADER_LEN {
+        return super::open(source, requested_end).map(|opened| (opened, requested_end));
+    }
+    for distance in [FOOTER, 2 * FOOTER] {
+        if let Some(position) = end.checked_sub(distance) {
+            let bytes = read_at(source, end, position as i64, FOOTER)?;
+            if let Some(footer) = Footer::parse(&bytes, position)
+                && footer.base_end == base_end
+            {
+                return open_footer(source, end, true, footer, position + FOOTER);
+            }
+        }
+    }
+    Err(invalid(
+        "both publication records for this snapshot are damaged",
+    ))
+}
+
+fn open_footer(
+    source: &mut (impl Read + Seek),
+    end: usize,
+    upgraded: bool,
+    footer: Footer,
+    committed_end: usize,
+) -> io::Result<(Opened, u64)> {
     let (metadata, depth, intact_copies) = read_manifest(source, end, footer)?;
     let (base, base_intact) = if footer.base_end == HEADER_LEN {
         (standalone_base(footer.protection), upgraded)
@@ -237,7 +286,7 @@ pub(in crate::archive) fn open(
         opened.metadata.error =
             Some("a generation publication record is missing or damaged".into());
     }
-    Ok(Some((opened, committed_end as u64)))
+    Ok((opened, committed_end as u64))
 }
 
 fn read_manifest(
@@ -338,7 +387,9 @@ fn validate(
         manifest,
         groups,
         locations,
+        snapshots,
     } = metadata;
+    super::super::snapshots::validate_catalog(&snapshots, base.end, meta_start)?;
     if manifest.chunks.len() != locations.len()
         || manifest.chunks.len() > MAX_CHUNKS
         || manifest.entries.len() > MAX_ENTRIES
@@ -479,6 +530,7 @@ fn validate(
                 base,
                 groups,
                 depth: 0,
+                snapshots: snapshots.into(),
             }),
         },
         manifest,
@@ -511,6 +563,7 @@ pub(in crate::archive) struct Writer<'a> {
     pending_id: Option<usize>,
     refs: usize,
     append_start: Option<u64>,
+    snapshots: Vec<Snapshot>,
 }
 
 impl<'a> Writer<'a> {
@@ -557,6 +610,12 @@ impl<'a> Writer<'a> {
             .and_then(|(_, layout)| layout.generation.as_ref())
             .map_or_else(Vec::new, |generation| generation.groups.clone());
         let imported_groups = (0..groups.len()).map(|id| (id, id)).collect();
+        let mut snapshots = old
+            .and_then(|(_, layout)| layout.generation.as_ref())
+            .map_or_else(Vec::new, |layout| layout.snapshots.to_vec());
+        if let Some(last) = snapshots.last_mut().filter(|last| last.end == 0) {
+            last.end = append_start.expect("snapshot publication endpoint");
+        }
         Ok(Self {
             file,
             old,
@@ -579,6 +638,7 @@ impl<'a> Writer<'a> {
             pending_id: None,
             refs: 0,
             append_start,
+            snapshots,
         })
     }
 
@@ -783,6 +843,42 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
+    pub(in crate::archive) fn snapshot_block(
+        &mut self,
+        path: &str,
+        bytes: &[u8],
+        previous: &HashMap<blake3::Hash, usize>,
+        file: &mut ArchivedFile,
+    ) -> io::Result<()> {
+        let hash = blake3::hash(bytes);
+        let id = if let Some(&id) = self.hashes.get(&hash) {
+            id
+        } else if let Some(&id) = previous.get(&hash) {
+            self.import(id)?
+        } else {
+            self.encode(path, bytes)?
+        };
+        self.reference(id, &mut file.chunks)
+    }
+
+    pub(in crate::archive) fn mark_snapshot(&mut self, timestamp: u64) -> io::Result<usize> {
+        let end = self.append_start.expect("append-only snapshot");
+        if self.snapshots.is_empty() {
+            self.snapshots.push(Snapshot {
+                end,
+                timestamp: None,
+            });
+        }
+        if self.snapshots.len() >= super::super::snapshots::MAX_SNAPSHOTS {
+            return Err(invalid("snapshot catalog exceeds the format limit"));
+        }
+        self.snapshots.push(Snapshot {
+            end: 0,
+            timestamp: Some(timestamp),
+        });
+        Ok(self.snapshots.len())
+    }
+
     pub(in crate::archive) fn entry(
         &mut self,
         path: String,
@@ -811,6 +907,7 @@ impl<'a> Writer<'a> {
             manifest: self.manifest,
             groups: self.groups,
             locations: self.locations,
+            snapshots: self.snapshots,
         };
         let patch = self
             .old
@@ -973,6 +1070,31 @@ mod tests {
         let mut byte = [0];
         assert_eq!(cursor.read_range("file.bin", offset, &mut byte)?, 1);
         Ok(byte[0])
+    }
+
+    #[test]
+    fn a_removed_entry_is_still_repaired_in_its_historical_snapshot() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let (bytes, path) = fixture(root.path(), Container::V08(Protection::Normal))?;
+        let mut old = Archive::open(File::open(&path)?)?;
+        let offset = old.split.as_ref().unwrap().regions.groups[0].source.start as u64;
+        let folder = root.path().join("updated");
+        fs::create_dir(&folder)?;
+        fs::write(folder.join("new.txt"), b"replacement folder")?;
+        crate::archive::add_snapshot(&path, &folder, None)?;
+        let mut file = File::options().read(true).write(true).open(&path)?;
+        file.seek(SeekFrom::Start(offset))?;
+        let mut byte = [0];
+        file.read_exact(&mut byte)?;
+        file.seek(SeekFrom::Start(offset))?;
+        file.write_all(&[byte[0] ^ 0xff])?;
+        file.sync_all()?;
+        old = crate::archive::open_snapshot(&path, 1, None)?;
+        assert_eq!(old.verify()?.state(), GroupState::Recovered);
+        let restored = root.path().join("restored");
+        old.extract_directory(&restored)?;
+        assert_eq!(fs::read(restored.join("file.bin"))?, bytes);
+        Ok(())
     }
 
     #[test]

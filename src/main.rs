@@ -10,8 +10,8 @@ use std::time::Instant;
 
 use holo_archiver::archive::{
     Archive, Container, Dictionary, Domain, GroupState, HEADER, PackOptions, Protection,
-    pack_items_with_options, pack_path_with_options, patch_entry, replace_entry,
-    write_recovered_bytes,
+    add_snapshot, open_snapshot, pack_items_with_options, pack_path_with_options, patch_entry,
+    replace_entry, write_recovered_bytes,
 };
 use holo_archiver::{MAX_ARCHIVE, profile, unpack};
 
@@ -68,6 +68,7 @@ fn run() -> io::Result<()> {
                     | "mount"
                     | "replace-entry"
                     | "patch-entry"
+                    | "snapshot"
             )
         )
     {
@@ -127,6 +128,41 @@ fn run() -> io::Result<()> {
             print_dictionary(&Dictionary::open(Path::new(package))?);
             Ok(())
         }
+        [command, operation, input, rest @ ..] if command == "snapshot" => {
+            match (operation.to_str(), rest) {
+                (Some("add"), [folder]) => {
+                    let result = add_snapshot(Path::new(input), Path::new(folder), directory)?;
+                    println!("snapshot\t{}\t{}", result.id, result.appended_bytes);
+                    Ok(())
+                }
+                (Some("list"), []) => {
+                    let archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
+                    let mut out = io::stdout().lock();
+                    for (index, snapshot) in archive.snapshots().iter().enumerate() {
+                        let date = snapshot
+                            .timestamp
+                            .map_or_else(|| "-".to_owned(), |date| date.to_string());
+                        writeln!(out, "snapshot\t{}\t{date}", index + 1)?;
+                    }
+                    Ok(())
+                }
+                (Some("restore"), [id, destination]) => open_snapshot(
+                    Path::new(input),
+                    utf8(id)?.parse().map_err(io::Error::other)?,
+                    directory,
+                )?
+                .extract_directory(Path::new(destination)),
+                (Some("verify"), [id]) => {
+                    let archive = open_snapshot(
+                        Path::new(input),
+                        utf8(id)?.parse().map_err(io::Error::other)?,
+                        directory,
+                    )?;
+                    verify_archive(archive)
+                }
+                _ => Err(io::Error::new(io::ErrorKind::InvalidInput, usage())),
+            }
+        }
         [command, archive, entry, offset, source] if command == "patch-entry" => {
             let offset = utf8(offset)?.parse().map_err(io::Error::other)?;
             patch_entry(
@@ -175,9 +211,14 @@ fn run() -> io::Result<()> {
             let bytes = file.metadata()?.len();
             let mut archive = Archive::open_with_dictionary_dir(file, directory)?;
             let mut stdout = io::stdout().lock();
+            let history = if archive.snapshots().is_empty() {
+                String::new()
+            } else {
+                format!("\tsnapshots={}", archive.snapshots().len())
+            };
             writeln!(
                 stdout,
-                "archive\tformat=0.{}\tsource={}\tindex={}\tbytes={bytes}\tprotection={}",
+                "archive\tformat=0.{}\tsource={}\tindex={}\tbytes={bytes}\tprotection={}{history}",
                 archive.format_version(),
                 if archive.is_folder() {
                     "folder"
@@ -257,50 +298,9 @@ fn run() -> io::Result<()> {
             let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
             print_exact_search(&mut archive, utf8(query)?)
         }
-        [command, input] if command == "verify" => {
-            let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
-            print_dependency(&mut archive);
-            let report = archive.verify()?;
-            println!(
-                "header\t{}",
-                if report.header_intact {
-                    "intact"
-                } else {
-                    "damaged"
-                }
-            );
-            for group in &report.groups {
-                let health = group.health;
-                println!(
-                    "group\t{}\t{:?}\tvalid={}/{}\tmissing={}\tduplicates={}\t{}",
-                    group.name,
-                    health.state,
-                    health.valid,
-                    health.expected,
-                    health.missing(),
-                    health.duplicates,
-                    group.error.as_deref().unwrap_or(""),
-                );
-            }
-            for file in &report.files {
-                println!(
-                    "file\t{:?}\t{}\t{:?}\t{}",
-                    file.state,
-                    file.path,
-                    file.missing_chunks,
-                    file.error.as_deref().unwrap_or("")
-                );
-            }
-            let state = report.state();
-            println!("archive\t{state:?}");
-            if state == GroupState::Missing {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "archive contains missing data",
-                ));
-            }
-            Ok(())
-        }
+        [command, input] if command == "verify" => verify_archive(
+            Archive::open_with_dictionary_dir(open_input(input)?, directory)?,
+        ),
         [command, input, output] if command == "heal" => {
             Archive::open_with_dictionary_dir(open_input(input)?, directory)?
                 .heal(Path::new(output))?;
@@ -374,6 +374,50 @@ fn utf8(value: &OsStr) -> io::Result<&str> {
             "dictionary metadata must be UTF-8",
         )
     })
+}
+
+fn verify_archive(mut archive: Archive<File>) -> io::Result<()> {
+    print_dependency(&mut archive);
+    let report = archive.verify()?;
+    println!(
+        "header\t{}",
+        if report.header_intact {
+            "intact"
+        } else {
+            "damaged"
+        }
+    );
+    for group in &report.groups {
+        let health = group.health;
+        println!(
+            "group\t{}\t{:?}\tvalid={}/{}\tmissing={}\tduplicates={}\t{}",
+            group.name,
+            health.state,
+            health.valid,
+            health.expected,
+            health.missing(),
+            health.duplicates,
+            group.error.as_deref().unwrap_or(""),
+        );
+    }
+    for file in &report.files {
+        println!(
+            "file\t{:?}\t{}\t{:?}\t{}",
+            file.state,
+            file.path,
+            file.missing_chunks,
+            file.error.as_deref().unwrap_or("")
+        );
+    }
+    let state = report.state();
+    println!("archive\t{state:?}");
+    if state == GroupState::Missing {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "archive contains missing data",
+        ));
+    }
+    Ok(())
 }
 
 fn run_pack(inputs: &[&Path], output: &Path, mut options: &[std::ffi::OsString]) -> io::Result<()> {
@@ -504,5 +548,5 @@ fn print_exact_search(archive: &mut Archive<File>, query: &str) -> io::Result<()
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.8 | 0.7 | 0.5] [--protection normal | high | none]\n  holo pack-items OUTPUT.holo ITEM ITEM... [pack options]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo mount INPUT.holo [DRIVE_OR_DIRECTORY] [--write]\n  holo replace-entry ARCHIVE.holo ENTRY REPLACEMENT_FILE\n  holo patch-entry ARCHIVE.holo ENTRY OFFSET PATCH_FILE\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.8 | 0.7 | 0.5] [--protection normal | high | none]\n  holo pack-items OUTPUT.holo ITEM ITEM... [pack options]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo mount INPUT.holo [DRIVE_OR_DIRECTORY] [--write]\n  holo snapshot add ARCHIVE.holo FOLDER\n  holo snapshot list ARCHIVE.holo\n  holo snapshot restore ARCHIVE.holo ID NEW_DIRECTORY\n  holo snapshot verify ARCHIVE.holo ID\n  holo replace-entry ARCHIVE.holo ENTRY REPLACEMENT_FILE\n  holo patch-entry ARCHIVE.holo ENTRY OFFSET PATCH_FILE\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
 }

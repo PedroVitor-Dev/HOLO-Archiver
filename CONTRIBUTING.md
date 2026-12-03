@@ -55,7 +55,7 @@ A primeira compilação baixa as dependências. Depois disso, o `holo` funciona 
 
 **HOLO Studio (somente Windows)**
 
-O Studio usa WPF no .NET Framework 4.8 e compila com o `csc.exe` que já vem com o Windows. O Visual Studio é opcional para o Studio. Para compilar a extensão nativa do menu principal do Windows 11, use o Visual Studio C++ Build Tools e o Windows SDK. [Extensão do Explorer](studio/explorer-command/README.md)
+O Studio usa WPF no .NET Framework 4.8 e compila com o `csc.exe` que já vem com o Windows. O Visual Studio é opcional para o Studio. Para compilar a extensão nativa do Explorer incluída nos pacotes, instale o Visual Studio C++ Build Tools e o Windows SDK. Use `studio/package.ps1 -SkipExplorerDrop` para gerar um pacote de desenvolvimento sem a extensão. [Extensão do Explorer](studio/explorer-command/README.md)
 
 ```powershell
 ./studio/build.ps1        # compila o motor e o Studio em target/studio

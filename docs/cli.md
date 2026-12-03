@@ -135,6 +135,10 @@ holo mount Fotos.holo holo-montado
 - **macOS.** Instale o macFUSE e compile a CLI com `cargo build --release --locked --features macfuse`. O pacote macOS padrão continua sem essa opção enquanto a variante com macFUSE aguarda validação nativa. [macFUSE](https://github.com/macfuse/macfuse)
 - **Sessão.** Pressione Ctrl+C no terminal para desmontar. Em execução automatizada, uma linha ou o EOF na entrada padrão também solicita a desmontagem. Diferentemente do Windows, os caminhos Unix preservam a distinção entre maiúsculas e minúsculas.
 
+## Capturar e restaurar snapshots
+
+Use `holo snapshot add projeto.holo Projeto` para guardar uma versão de uma pasta em um .holo 0.7 ou 0.8. `holo snapshot list projeto.holo` mostra os números e datas. `holo snapshot restore projeto.holo 1 Projeto-original` restaura a versão inicial. `holo snapshot verify projeto.holo 1` verifica a captura indicada. [Fluxo completo de snapshots](snapshots.md)
+
 ## Editar pela unidade
 
 No Windows, use uma letra livre ou omita a letra para deixar o HOLO escolher.

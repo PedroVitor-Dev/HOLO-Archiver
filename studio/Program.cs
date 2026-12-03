@@ -60,6 +60,18 @@ namespace HoloStudio
                 if (args.Length == 2 && args[0] == "--compress") {
                     string source = Path.GetFullPath(args[1]);
                     studio.Window.Loaded += async (sender, e) => await studio.Compress(source);
+                } else if (args.Length == 3 && args[0] == "--snapshot-drop") {
+                    string archive = Path.GetFullPath(args[1]), folder = Path.GetFullPath(args[2]);
+                    studio.Window.Loaded += async (sender, e) => {
+                        if (await studio.OpenArchive(archive))
+                            await studio.OfferSnapshot(folder, true);
+                    };
+                } else if (args.Length == 2 && args[0] == "--snapshot-add") {
+                    string target = Path.GetFullPath(args[1]);
+                    studio.Window.Loaded += async (sender, e) => {
+                        if (await studio.OpenArchive(target))
+                            await studio.PickSnapshotFolder();
+                    };
                 } else if (args.Length == 2 && args[0] == "--open") {
                     string target = Path.GetFullPath(args[1]);
                     studio.Window.Loaded += async (sender, e) => await studio.OpenArchive(target);

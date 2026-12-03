@@ -26,6 +26,14 @@ Na extração, o HOLO verifica o BLAKE3 de cada bloco e usa a ordem autenticada 
 
 A opção 0.8 usa blocos de entrada de até 64 KiB em posições fixas na criação. O formato padrão do comando `pack` continua em 0.7. A edição montada aceita arquivos 0.7 e 0.8 sem índice semântico. Em contêineres 0.8, `patch-entry` e `replace-entry` também confirmam por acréscimo. [Comandos de montagem e edição](cli.md#editar-pela-unidade)
 
+## Catálogo de snapshots
+
+Uma atualização completa ou parcial do manifesto pode incluir o campo opcional snapshots. O catálogo identifica a versão anterior à primeira captura e as capturas explícitas em ordem de publicação. Cada registro guarda a data UTC em segundos Unix e o fim lógico da sua publicação. Um fim igual a zero aponta para a própria geração que contém esse catálogo. A versão inicial usa data nula.
+
+A próxima gravação substitui a referência zero pelo fim da geração que ela representa. Os registros antigos continuam em seus deslocamentos originais e o novo manifesto carrega o catálogo. A abertura de uma captura histórica exige um dos registros de publicação dessa captura. Um 0.7 convertido pode usar os metadados da base para restaurar a versão inicial. A abertura histórica recusa o pedido se ambos os registros da geração escolhida estiverem danificados.
+
+O campo fica ausente em arquivos sem snapshots. O catálogo exige um leitor atualizado. [Usar snapshots](snapshots.md)
+
 ## Medição no WinFsp
 
 Um arquivo de origem incompressível de 50 GiB gerou um `.holo` sem dados esparsos. A medição usou `--format 0.8 --protection none --no-structured`. A unidade estava aberta e já havia lido um byte no ponto de gravação. Foi alterado um byte a 25 GiB mais 12.346 bytes, com confirmação explícita via `FlushFileBuffers`.
