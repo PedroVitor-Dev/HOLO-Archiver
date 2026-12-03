@@ -22,12 +22,13 @@
 ## What it does
 
 - **Damage recovery.** Every group of up to 2 MiB carries RaptorQ repair symbols. The default *normal* protection rebuilds about 10% of each group, and *high* about 33%. Metadata is stored twice. `heal` writes a repaired copy, and `salvage` exports every file that is still intact.
-- **Verified integrity.** BLAKE3 hashes cover every chunk and file. HOLO returns the original bytes or reports a problem. It never hands back corrupted data as if it were valid.
+- **Verified integrity.** HOLO verifies every native archive chunk with BLAKE3. HOLO returns the original bytes or reports a problem. It never hands back corrupted data as if it were valid.
 - **Browse without extracting.** The HOLO Studio for Windows shows an archive as a folder, with a tree, columns and previews of text, photos, video and audio. It reads only the chunks it needs.
-- **Mount as a drive.** On Windows, an archive becomes a read-only drive such as `H:`, so videos, documents and SQLite databases open straight from it. Requires [WinFsp](https://winfsp.dev/rel/).
+- **Mount as a drive.** Open videos, documents and SQLite databases directly from a mounted archive. The Windows Studio uses WinFsp. The CLI provides [writable mounts](docs/cli.md#editar-pela-unidade) with WinFsp or FUSE.
 - **Search inside archives.** Exact text search, plus offline semantic search with an optional index stored in the archive.
 - **Adaptive compression.** Content-defined chunking (FastCDC), deduplication, deltas between similar chunks, Zstd with dictionaries and an arithmetic coder with a statistical predictor. The best route is chosen for each chunk.
-- **Windows integration.** Compress and extract from the Explorer context menu. HOLO also extracts `.rar` files, and its installer needs no administrator rights.
+- **External archives.** Browse, test and extract ZIP, 7z, RAR and TAR.GZ in Studio. The CLI exports ZIP and 7z, including split volumes. [Format coverage](docs/compatibilidade.md)
+- **Windows integration.** The HOLO submenu gives you a compression dialog and a quick action for the entire selection. On Windows 11, find it under **Show more options**.
 
 **About size:** RAR still produces smaller archives in most of our benchmark families today. The goal is to be at least 25% smaller on text, code and logs with protection included. All measurements, including the losses, are public in [Desempenho contra o RAR](docs/desempenho-contra-rar.md).
 
@@ -41,6 +42,8 @@ holo list documents.holo --long           # list without extracting
 holo search documents.holo "invoice"      # search inside the archive
 holo verify documents.holo                # check integrity
 holo heal documents.holo repaired.holo    # write a repaired copy
+holo compat test received.zip             # test an external archive
+holo compat export zip Documents docs.zip # create an interoperable archive
 ```
 
 To build from source, install [Rust](https://rustup.rs) and run `cargo build --locked --release`.

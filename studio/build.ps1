@@ -52,7 +52,9 @@ try {
     $setup = Join-Path $output 'HOLO-Studio-Setup.exe'
     $payload = @(
         @((Join-Path $output 'HoloStudio.exe'), 'HoloStudio.exe'), @((Join-Path $output 'holo.exe'), 'holo.exe'),
-        @((Join-Path $root 'LICENSE'), 'LICENSE'), @((Join-Path $root 'docs\studio.md'), 'studio.md')
+        @((Join-Path $root 'LICENSE'), 'LICENSE'), @((Join-Path $root 'docs\studio.md'), 'studio.md'),
+        @((Join-Path $root 'docs\cli.md'), 'cli.md'), @((Join-Path $root 'docs\compatibilidade.md'), 'compatibilidade.md'),
+        @((Join-Path $root 'docs\format-v0.8.md'), 'format-v0.8.md')
     ) | ForEach-Object { '/resource:' + $_[0] + ',payload/' + $_[1] }
     & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /warnaserror "/out:$setup" "/win32icon:$icon" `
         @references "/resource:$PSScriptRoot\Theme.xaml,Theme.xaml" "/resource:$setupSources\SetupWindow.xaml,SetupWindow.xaml" `

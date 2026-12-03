@@ -44,7 +44,7 @@ O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e 
 
 **Montar** mostra o `.holo` aberto como uma unidade do Windows, como `H:`, e abre essa unidade no Explorador. Os arquivos ficam disponíveis sem extrair nada. Um vídeo toca, um documento abre e um banco SQLite responde consultas direto do `.holo`, e o HOLO lê só os blocos que cada programa pede. O botão vira **Desmontar** enquanto a unidade existe. Fechar o arquivo, abrir outro ou fechar o Studio também desmonta.
 
-- **Somente leitura.** Criar, alterar, renomear ou apagar itens na unidade é recusado com "acesso negado". O `.holo` nunca é alterado.
+- **Somente leitura.** Criar, alterar, renomear ou apagar itens na unidade é recusado com "acesso negado". A montagem iniciada pelo Studio preserva o arquivo. A CLI oferece o modo gravável.
 - **Danos.** A proteção corrige blocos danificados durante a leitura. Se o dano passar do limite, só a leitura do trecho afetado falha, com erro de E/S. A unidade nunca entrega bytes diferentes dos originais.
 - **WinFsp.** A montagem usa o [WinFsp](https://winfsp.dev/rel/), gratuito e de código aberto. Ele é instalado uma vez e pede permissão de administrador. Sem ele, o Studio explica como instalar e o resto do HOLO funciona normalmente.
 
@@ -82,7 +82,7 @@ O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de
 | **Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
 | **Montar como unidade** | Arquivos `.holo` | Mostra o arquivo como uma unidade somente leitura, como `H:`, enquanto a janela do HOLO estiver aberta. Requer o WinFsp. [Montar como unidade](#montar-como-unidade) |
 | **Extrair aqui com HOLO** | RAR, ZIP, 7Z e TAR.GZ | Um arquivo com um único item coloca esse item ao lado dele. Com vários itens, cria uma pasta com o nome do arquivo. |
-| **Extrair com HOLO para nova pasta** | RAR, ZIP, 7Z e TAR.GZ | Sempre cria uma pasta nova com o nome do arquivo. |
+| **Extrair com HOLO para nova pasta** | RAR, ZIP, 7Z e TAR.GZ | Cria uma pasta nova com o nome do arquivo. Uma raiz com esse mesmo nome é promovida para evitar níveis repetidos. |
 
 - Os comandos nunca substituem arquivos. Quando **Extrair aqui** encontra um nome já usado, uma janela do HOLO pergunta se deve manter os dois, com um nome numerado, ou cancelar.
 - Uma janela pequena de progresso só aparece quando a operação demora. **Cancelar** interrompe o trabalho sem deixar saída parcial. Um erro mostra a mensagem e oferece abrir o arquivo no Studio para verificar ou reparar.
@@ -90,7 +90,7 @@ O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de
 
 ### Prova de leitura de 50 GiB
 
-Em Windows com WinFsp, um arquivo esparso de 50 GiB lógicos gerou um `.holo` de 9.655 bytes. A unidade ficou pronta em 44 ms nessa execução. O teste leu marcadores em três posições, incluindo além de 25 GiB e perto do fim, conferiu o EOF, desmontou e verificou que o SHA-256 do contêiner permaneceu igual. Essa amostra mede endereçamento e montagem sob demanda. O teste com um contêiner físico de 50 GB continua pendente.
+Em Windows com WinFsp, um arquivo esparso de 50 GiB lógicos gerou um `.holo` de 9.655 bytes. A unidade ficou pronta em 44 ms nessa execução. O teste leu marcadores em três posições, incluindo além de 25 GiB e perto do fim, conferiu o EOF, desmontou e verificou que o SHA-256 do contêiner permaneceu igual. Essa amostra mede endereçamento e montagem sob demanda. O teste em um contêiner físico de 50 GiB mediu a edição de um byte e registrou cerca de 66 KiB de crescimento. [Medição no WinFsp](format-v0.8.md#medição-no-winfsp)
 
 ```powershell
 .\studio\mount-large-smoke.ps1 -Holo .\target\release\holo.exe -Work .\target\mount-50g
@@ -106,9 +106,9 @@ Ative **Ferramentas → Montar .holo por duplo clique**. Se o HOLO Studio for o 
 
 Use **Abrir** ou arraste o arquivo para o Studio. O programa mostra as pastas e arquivos sem gravá-los no disco. Use **Verificar** para testar a leitura ou **Extrair** para restaurar tudo ou a seleção. Em **Extrair para nova pasta** no Explorer, uma única raiz que já tem o nome do pacote não gera uma pasta repetida.
 
-O Studio usa a camada de [compatibilidade externa](compatibilidade.md), que documenta os formatos, as senhas pela CLI e a exportação ZIP/7z.
+O Studio usa a camada de [compatibilidade externa](compatibilidade.md), que documenta os formatos, as senhas pela CLI e a exportação ZIP/7z. A navegação depende da biblioteca libarchive do Windows ou de um 7-Zip configurado. Em versões antigas do Windows, a extração pelo Explorador ainda pode usar o tar.exe do sistema.
 
-O instalador clássico registra o submenu **HOLO** em **Mostrar mais opções** no Windows 11. O atalho Shift+F10 também abre esse menu. O menu principal do Windows 11 usa a extensão separada em [studio/explorer-command](../studio/explorer-command). Ela fornece **Adicionar para o arquivo…** e **Adicionar para "Nome.holo"** para a seleção inteira. Registrar a extensão no menu principal exige a identidade de pacote do Windows. [Integração com o Explorador](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
+O instalador clássico registra o submenu **HOLO** em **Mostrar mais opções** no Windows 11. O atalho Shift+F10 também abre esse menu. O menu principal do Windows 11 usa a extensão separada em [studio/explorer-command](https://github.com/PedroVitor-Dev/HOLO-Archiver/tree/main/studio/explorer-command). Ela fornece **Adicionar para o arquivo…** e **Adicionar para "Nome.holo"** para a seleção inteira. Registrar a extensão no menu principal exige a identidade de pacote do Windows. [Integração com o Explorador](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
 
 ![Pergunta do HOLO quando Extrair aqui encontra um nome já usado](images/explorer-conflito.png)
 

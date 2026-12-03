@@ -29,20 +29,28 @@ const callouts = [
 
 const extras = [
   {
-    title: 'No menu do Explorador',
-    text: 'Compactar com HOLO, Extrair aqui e Extrair para nova pasta, sem abrir o Studio.',
+    title: 'ZIP, 7z, RAR e TAR.GZ',
+    text: 'Navegue pelas pastas, teste a integridade e extraia o pacote inteiro ou só a seleção.',
+    href: links.formats,
+    label: 'Consultar formatos e requisitos',
   },
   {
-    title: 'Na linha de comando',
-    text: 'pack, list, extract, verify, heal, salvage, index e search, no Windows, no Linux e no macOS.',
+    title: 'Menu HOLO no Explorador',
+    text: 'Escolha o destino e a proteção ou crie o .holo direto com os itens selecionados. No Windows 11, use Mostrar mais opções.',
+    href: links.studioGuide + '#usar-pelo-explorador-de-arquivos',
+    label: 'Ver comandos do Explorador',
   },
   {
-    title: 'Sem administrador',
-    text: 'O instalador do Studio instala por usuário e desinstala pela lista de aplicativos do Windows.',
+    title: 'ZIP e 7z em volumes',
+    text: 'Exporte pacotes pela CLI com o 7-Zip. Escolha o limite de cada volume quando precisar dividir um arquivo.',
+    href: links.formats + '#uso',
+    label: 'Ver exemplos de exportação',
   },
   {
-    title: 'Aberto e offline',
-    text: 'Nada sai do seu computador. O código é aberto, sob a AGPL-3.0, e o formato é documentado byte a byte.',
+    title: 'Salvar pela unidade',
+    text: 'Na montagem gravável pela CLI, o HOLO acrescenta os blocos alterados e recalcula a proteção dos grupos afetados.',
+    href: links.incrementalFormat,
+    label: 'Ver como funciona a edição',
   },
 ];
 ---
@@ -51,8 +59,8 @@ const extras = [
   <div class="wrap">
     <h2 id="recursos-title" class="section-title">O arquivo abre como uma pasta.</h2>
     <p class="section-lead">
-      O HOLO Studio lê só os blocos de que precisa. Você navega, busca e vê o que está dentro sem extrair o arquivo
-      inteiro.
+      A partir da 1.2.0, você pode abrir pacotes de outros compactadores no Studio. Em um .holo, também pode buscar no
+      conteúdo e visualizar texto, imagens, áudio e vídeo sem extrair o arquivo inteiro.
     </p>
 
     <figure class="capture">
@@ -150,6 +158,7 @@ const extras = [
           <li>
             <h3>{extra.title}</h3>
             <p>{extra.text}</p>
+            <p><a href={extra.href}>{extra.label}</a></p>
           </li>
         ))
       }
@@ -374,6 +383,8 @@ const extras = [
     font-size: 1.0625rem;
     font-weight: 650;
   }
+
+  .extras a { text-underline-offset: 0.2em; }
 
   .extras p {
     margin-top: 8px;

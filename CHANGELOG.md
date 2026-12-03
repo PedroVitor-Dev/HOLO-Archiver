@@ -2,18 +2,14 @@
 
 A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêineres 0.5 e 0.6 como estão especificados. As versões anteriores são marcos experimentais registrados no repositório. [Contrato de compatibilidade](docs/release-format.md)
 
-## Em desenvolvimento
+## 1.2.0
 
-- Extração de ZIP, 7Z e TAR.GZ no Studio e no Explorador.
-- Opção para montar um arquivo .holo por duplo clique no Windows, via WinFsp.
-- Montagem somente leitura via FUSE no Linux e opção de build com macFUSE no macOS.
-
-## Não lançado
-
-- Licença: o HOLO passa da GPL-3.0-only para a [AGPL-3.0-only](LICENSE), que o instalador e a janela Sobre do Studio também mostram. A 1.1.2 e as versões anteriores continuam sob a GPL-3.0-only.
-- Site de apresentação e download, com uma demonstração interativa e os arquivos das releases, publicado no [GitHub Pages](https://pedrovitor-dev.github.io/HOLO-Archiver/). [Site](site/README.md)
-- Montar como unidade: um `.holo` aparece como unidade somente leitura do Windows, como `H:`, pelo botão **Montar** do Studio, pelo comando **Montar como unidade** do Explorador ou por `holo mount`. Vídeos, documentos e bancos SQLite abrem direto do arquivo, sem extrair. Cada bloco é conferido pelo hash antes de ser entregue, e um dano além da proteção vira erro de leitura, nunca bytes errados. Requer o WinFsp, instalado uma vez. [Montar como unidade](docs/studio.md#montar-como-unidade)
-- Extração de `.rar`: **Extrair aqui com HOLO** e **Extrair com HOLO para nova pasta** no Explorador, e abrir ou arrastar um `.rar` no Studio. Usa o `tar.exe` do Windows. Arquivos com senha e divididos em volumes ainda não são suportados. O HOLO continua compactando só em `.holo`. [Arquivos .rar](docs/studio.md#arquivos-rar)
+- **Abra arquivos de outros compactadores.** O Studio navega, testa e extrai ZIP, 7z, RAR e TAR.GZ, inteiros ou por seleção. Na extração pelo Explorer, uma pasta raiz com o mesmo nome do pacote é aproveitada sem criar outra com o mesmo nome. [Guia de compatibilidade](https://github.com/PedroVitor-Dev/HOLO-Archiver/blob/v1.2.0/docs/compatibilidade.md)
+- **Envie ZIP e 7z.** A CLI exporta arquivos e pastas para os dois formatos, inclusive em volumes. A leitura foi validada com ZIP ZipCrypto e AES-256, 7z com nomes cifrados e sequências ZIP/7z iniciadas por .001. Senhas de arquivos externos entram pela entrada padrão da CLI. [Manual da CLI](https://github.com/PedroVitor-Dev/HOLO-Archiver/blob/v1.2.0/docs/cli.md)
+- **Compacte pelo Explorer.** O submenu HOLO, com ícone próprio, oferece **Adicionar para o arquivo…** e **Adicionar para .holo** para arquivos, pastas e seleções múltiplas. No Windows 11, o instalador registra o submenu em **Mostrar mais opções**. A extensão do menu principal usa um pacote de identidade separado. [Guia do Studio](https://github.com/PedroVitor-Dev/HOLO-Archiver/blob/v1.2.0/docs/studio.md)
+- **Monte e edite.** O Studio monta .holo para leitura no Windows, inclusive por duplo clique quando configurado. A CLI oferece montagem gravável com WinFsp e FUSE. Os salvamentos publicam as alterações em conjunto. A ordem de publicação do journal do SQLite foi validada no WinFsp. A variante macFUSE é compilada à parte.
+- **Salvamento incremental no formato 0.8.** A gravação acrescenta os blocos alterados, a proteção RaptorQ afetada e o manifesto atualizado. A recuperação foi testada com interrupções antes e durante a publicação. O comando pack continua gravando 0.7 por padrão. [Formato 0.8](https://github.com/PedroVitor-Dev/HOLO-Archiver/blob/v1.2.0/docs/format-v0.8.md)
+- **Site e licença.** O site reúne demonstração interativa, documentação e downloads conferidos. A partir desta versão, o projeto é distribuído sob AGPL-3.0-only. A 1.1.2 e as versões anteriores foram publicadas sob GPL-3.0-only.
 
 ## 1.1.2
 

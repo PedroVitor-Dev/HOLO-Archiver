@@ -2,7 +2,7 @@
 
 Cada candidata parte de um commit identificável. A matriz gera um ZIP de CLI para Windows x64 e arquivos tar.gz para Linux x64 e macOS ARM64. O HOLO Studio tem pacote instalável offline para Windows x64. Cada pacote inclui o commit de origem e um arquivo externo `.sha256`. O inventário de componentes e a licença acompanham a distribuição.
 
-Na matriz, cada runner baixa o próprio pacote, valida o SHA-256 e o commit, extrai o executável e usa esse binário para verificar e ler os arquivos trocados. O Studio valida o ZIP, instala, registra a associação opt-in e os comandos do Explorador, reinstala, executa o fluxo offline e os comandos do Explorador e desinstala preservando dados do usuário. Os pacotes da candidata 1.0.0 aguardam a aprovação da matriz nativa antes da publicação. O SHA-256 verifica a integridade em relação ao checksum publicado. Assinaturas digitais ainda não foram configuradas.
+Na matriz, cada runner baixa o próprio pacote, valida o SHA-256 e o commit, extrai o executável e usa esse binário para verificar e ler os arquivos trocados. O Studio valida o ZIP, instala, registra a associação opt-in e os comandos do Explorador, reinstala, executa o fluxo offline e os comandos do Explorador e desinstala preservando dados do usuário. A matriz nativa verifica a candidata antes da publicação. O SHA-256 verifica a integridade em relação ao checksum publicado. Assinaturas digitais ainda não foram configuradas.
 
 ## Compilar e verificar localmente
 
@@ -21,6 +21,8 @@ A CLI roda com o executável extraído. Para o Studio, extraia o ZIP e siga o [m
 ## Publicar uma versão
 
 Uma tag `v*` dispara o workflow `release.yml`. Ele confere que a tag corresponde à versão do `Cargo.toml`, compila e verifica a CLI de Windows, Linux e macOS, gera o instalador gráfico e o ZIP offline do Studio e cria a Release no GitHub com os pacotes, os arquivos `.sha256` e a seção da versão no histórico como notas. Para uma tag que já existe, execute o workflow manualmente pela aba Actions e informe a tag. Uma Release existente recebe os pacotes novos no lugar dos anteriores.
+
+Na preparação local, atualize Cargo.toml, Cargo.lock e a seção da versão em CHANGELOG.md. Rode benchmarks/components.ps1 para atualizar o inventário e valide os pacotes com os binários extraídos. Crie a tag anotada no commit verificado. Quando main e a tag chegam ao GitHub, a publicação da Release dispara o workflow do site. O site atualiza os links depois de conferir os arquivos públicos e seus checksums. [Pipeline do site](../site/README.md)
 
 ## Critérios de bloqueio
 

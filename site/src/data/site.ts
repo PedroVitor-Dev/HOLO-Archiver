@@ -9,6 +9,8 @@ export const links = {
   releases: `${repoUrl}/releases`,
   license: `${blob}/LICENSE`,
   studioGuide: `${blob}/docs/studio.md`,
+  formats: `${blob}/docs/compatibilidade.md`,
+  incrementalFormat: `${blob}/docs/format-v0.8.md`,
   cliManual: `${blob}/docs/cli.md`,
   roadmapDoc: `${blob}/docs/roadmap.md`,
   performance: `${blob}/docs/desempenho-contra-rar.md#entrega-4--contêiner-07-na-cli`,
@@ -27,7 +29,7 @@ export const license = {
 export const meta = {
   title: 'HOLO Archiver: compacte, abra e encontre',
   description:
-    'Compactador de código aberto com formato .holo. Visualize o conteúdo antes de extrair, busque dentro do arquivo e recupere dados danificados, tudo offline.',
+    'Compactador de código aberto. Crie .holo, abra ZIP, 7z, RAR e TAR.GZ, monte arquivos como unidades virtuais e recupere dados danificados.',
   shareImage: 'og.png',
   themeColor: '#000000',
 };

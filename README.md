@@ -29,12 +29,13 @@ Um `.holo` não é só uma caixa fechada. Você navega pelo conteúdo, pesquisa 
 | | |
 | --- | --- |
 | 🛡️ **Recuperação de danos** | Cada grupo de até 2 MiB leva símbolos de reparo RaptorQ. A proteção normal reconstrói cerca de 10% de cada grupo; a alta, cerca de 33%. O índice fica gravado em duas cópias. **Reparar** grava uma cópia sã, e **Resgatar** exporta tudo o que ainda estiver íntegro. |
-| ✅ **Integridade verificada** | Cada bloco e cada arquivo têm hash BLAKE3. O HOLO devolve os bytes exatos do original ou avisa que algo está errado. Nunca entrega um arquivo corrompido como se estivesse certo. |
+| ✅ **Integridade verificada** | Cada bloco de um .holo é conferido pelo BLAKE3. O HOLO devolve os bytes exatos do original ou avisa que algo está errado. Nunca entrega um arquivo corrompido como se estivesse certo. |
 | 📂 **Abre como uma pasta** | O HOLO Studio mostra o `.holo` com árvore, colunas e prévia de texto, fotos, vídeo e áudio. Ele lê só os blocos de que precisa, sem extrair o arquivo inteiro. |
-| 💽 **Monta como unidade** | No Windows, um `.holo` vira uma unidade somente leitura, como `H:`. Vídeos, documentos e bancos SQLite abrem direto dela, sem extrair nada. Requer o [WinFsp](https://winfsp.dev/rel/), gratuito. |
+| 💽 **Monta como unidade** | Abra vídeos, documentos e bancos SQLite direto de uma unidade virtual. No Windows, o Studio usa WinFsp. A CLI permite [editar e salvar alterações incrementais](docs/cli.md#editar-pela-unidade) com WinFsp ou FUSE. |
 | 🔎 **Busca dentro do arquivo** | Busca por texto exato e busca semântica offline, por conceitos, com um índice opcional gravado no próprio `.holo`. |
 | 🧩 **Compactação adaptativa** | FastCDC e deduplicação, delta entre blocos parecidos, Zstd com dicionários e um codec aritmético com preditor estatístico. O motor escolhe o melhor caminho para cada bloco. |
-| 🪟 **Integrado ao Windows** | **Compactar com HOLO**, **Extrair aqui** e **Extrair para nova pasta** no menu do Explorador. Extrai também arquivos `.rar` recebidos de outras pessoas. O instalador não pede administrador. |
+| 🪟 **Integrado ao Windows** | O submenu **HOLO** do Explorador tem **Adicionar para o arquivo…** e **Adicionar para .holo**. O menu também oferece **Extrair aqui** e **Extrair para nova pasta**. O instalador funciona por usuário. |
+| 📦 **Arquivos de outros compactadores** | Abra, navegue, teste e extraia ZIP, 7z, RAR e TAR.GZ no Studio. A CLI também exporta ZIP e 7z, inclusive em volumes. [Formatos e requisitos](docs/compatibilidade.md) |
 | 🔒 **Seu, offline e aberto** | Nada sai do seu computador. Código aberto sob AGPL-3.0, formato especificado e testes reproduzíveis. |
 
 > [!NOTE]
@@ -54,7 +55,7 @@ Cada arquivo publicado tem um `.sha256` ao lado para conferir o download. O Stud
 
 ## Uso rápido
 
-**No Windows:** clique com o botão direito numa pasta e escolha **Compactar com HOLO**. Para abrir, dê dois cliques no `.holo`. No Windows 11, os comandos ficam em **Mostrar mais opções**.
+**No Windows:** clique com o botão direito numa pasta e escolha **HOLO → Adicionar para .holo**. Para escolher o destino e a proteção, use **Adicionar para o arquivo…**. Para abrir, dê dois cliques no `.holo`. No Windows 11, os comandos ficam em **Mostrar mais opções**.
 
 **Na linha de comando:**
 
@@ -95,7 +96,7 @@ flowchart LR
     E --> F[".holo: dados, paridade e metadados em regiões separadas"]
 ```
 
-O arquivo é gravado num temporário, sincronizado com o disco e só então renomeado. Uma queda de energia no meio da gravação não deixa um `.holo` pela metade com o nome final. A [arquitetura](docs/architecture.md) e a [especificação do formato 0.7](docs/format-v0.7.md) descrevem cada byte. O [contrato de compatibilidade](docs/release-format.md) garante que toda a série 1.x continua lendo os formatos 0.5, 0.6 e 0.7.
+O arquivo é gravado num temporário, sincronizado com o disco e só então renomeado. Uma queda de energia no meio da gravação não deixa um `.holo` pela metade com o nome final. A [arquitetura](docs/architecture.md) descreve o fluxo e o [contrato de compatibilidade](docs/release-format.md) registra quais formatos cada versão lê. A edição montada usa o [formato 0.8](docs/format-v0.8.md) para gravar apenas os grupos alterados.
 
 > [!IMPORTANT]
 > A proteção reduz muito o risco de perder dados por dano parcial, mas não substitui backup. Se o arquivo inteiro sumir, o disco morrer ou o dano passar do limite de um grupo, só uma segunda cópia em outro lugar salva os dados.
@@ -103,18 +104,18 @@ O arquivo é gravado num temporário, sincronizado com o disco e só então reno
 ## Documentação
 
 **Para usar**
-- [HOLO Studio](docs/studio.md): janela, atalhos, comandos do Explorador, arquivos `.rar` e instalação.
+- [HOLO Studio](docs/studio.md): janela, atalhos, comandos do Explorador, formatos externos e instalação.
 - [Manual da CLI](docs/cli.md): todos os comandos, opções e códigos de saída.
+- [Compatibilidade com arquivos externos](docs/compatibilidade.md): formatos, exportação, senhas e volumes.
 - [Histórico de mudanças](CHANGELOG.md): o que mudou em cada versão.
 
 **Para entender o formato**
 - [Arquitetura](docs/architecture.md) e [registro de decisões](docs/decisions.md).
-- Especificações: [0.7](docs/format-v0.7.md) (atual), [0.6](docs/format-v0.6.md), [0.5](docs/format-v0.5.md), [0.4](docs/format-v0.4.md) e [0.3](docs/format-v0.3.md).
+- Especificações: [0.8](docs/format-v0.8.md) (edição incremental), [0.7](docs/format-v0.7.md) (compactação padrão), [0.6](docs/format-v0.6.md), [0.5](docs/format-v0.5.md), [0.4](docs/format-v0.4.md) e [0.3](docs/format-v0.3.md).
 - [Contrato de compatibilidade](docs/release-format.md) e [componentes e licenças](docs/components.md).
 
 **Medições e pesquisa**
 - [Desempenho contra o RAR](docs/desempenho-contra-rar.md) e [qualidade e desempenho](docs/stage-8-quality.md).
-- [Compatibilidade com arquivos externos](docs/compatibilidade.md), incluindo extração, teste, exportação ZIP/7z e volumes.
 - [Compactação estruturada](docs/structured-compression.md) e [esquemas irregulares e modo sólido](docs/schema-drift-and-solid.md).
 - [Viabilidade do modelo próprio](docs/model-evaluation.md), [experimentos](docs/stage-5-experiments.md) e [corpus](docs/stage-5-corpus-results.md) da Etapa 5.
 

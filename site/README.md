@@ -30,7 +30,7 @@ Os links saem das releases públicas de `PedroVitor-Dev/HOLO-Archiver`. No build
 - só aceita um arquivo depois de baixar o primeiro byte dele sem autenticação, como faria um visitante;
 - lê o SHA-256 do `.sha256` publicado ao lado de cada arquivo;
 - marca como versão de teste uma pré-release ou uma tag com `-rc`, `-beta` e afins;
-- grava o resultado em `src/data/releases.json`, que fica no Git como reserva. Se a consulta falhar, o build usa a última lista conferida.
+- grava o resultado em `src/data/releases.json`, que fica no Git como reserva. Se a consulta falhar, o build usa a última lista conferida. Links e hashes de uma versão nova aparecem quando os arquivos estiverem públicos no GitHub e passarem pela conferência automática.
 
 Sem release pública, a seção mostra "Download ainda indisponível" e um link para acompanhar o projeto. Se a consulta falhar sem nenhuma lista anterior, mostra "Consultar releases no GitHub". Para testar outros cenários, `node scripts/sync-releases.ts --fixture lista.json` usa uma lista salva da API; a página avisa que são dados de teste.
 

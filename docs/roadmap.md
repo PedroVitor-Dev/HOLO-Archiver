@@ -1,6 +1,14 @@
 # Roadmap do HOLO Archiver
 
-O HOLO é um arquivador desktop voltado ao uso cotidiano. A versão 1.0.0 terá um formato aberto documentado, CLI, HOLO Studio para Windows, recuperação de danos verificável e operação offline com os componentes instalados. O modo padrão preservará os bytes originais. A seleção automática de codec deverá respeitar o tipo de conteúdo, o tempo de processamento e o espaço ocupado.
+O HOLO é um arquivador desktop voltado ao uso cotidiano. A 1.0.0 entregou um formato aberto documentado, CLI, HOLO Studio para Windows e recuperação de danos verificável. A compactação padrão preserva os bytes originais. O roteador considera o tipo de conteúdo e o custo de armazená-lo.
+
+## Situação na 1.2.0
+
+- **Formatos externos.** O Studio abre e extrai arquivos de outros compactadores. A CLI adiciona teste, exportação ZIP/7z, senha pela entrada padrão e volumes. A validação dos formatos menos comuns e a manipulação de contêineres externos seguem na [matriz de compatibilidade](compatibilidade.md).
+- **Unidade virtual.** O Studio monta .holo para leitura no Windows. A CLI permite gravar por WinFsp e FUSE, com publicação incremental no formato 0.8. A navegação por gerações anteriores ainda é uma proposta. [Edição incremental](format-v0.8.md)
+- **Integração no Windows.** A instalação oferece o submenu clássico HOLO. A extensão para o menu principal do Windows 11 precisa do pacote de identidade assinado. [Comandos do Explorador](studio.md#usar-pelo-explorador-de-arquivos)
+
+As etapas abaixo registram o plano e a execução da primeira versão estável.
 
 ## Metas de produto e comparação
 
