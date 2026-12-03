@@ -76,7 +76,8 @@ O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de
 
 | Comando | Aparece em | Resultado |
 | --- | --- | --- |
-| **Compactar com HOLO** | Arquivos e pastas, um ou vários | Um item vira `relatorio.holo` ao lado dele, sem a extensão original no nome. Vários itens selecionados viram um único arquivo com o nome da pasta, como `Fotos.holo` dentro de `Fotos`. Se o nome já existir, cria `relatorio (2).holo`. |
+| **HOLO → Adicionar para o arquivo…** | Arquivos e pastas, um ou vários | Abre a janela de compactação com a seleção pronta. É possível escolher o destino, o perfil, a proteção e o dicionário. |
+| **HOLO → Adicionar para .holo** | Arquivos e pastas, um ou vários | Um item vira `relatorio.holo` ao lado dele, sem a extensão original no nome. Vários itens selecionados viram um único arquivo com o nome da pasta, como `Fotos.holo` dentro de `Fotos`. Se o nome já existir, cria `relatorio (2).holo`. |
 | **Extrair aqui** | Arquivos `.holo` | Um `.holo` feito de uma pasta volta como uma pasta com o nome do arquivo. Um `.holo` de um único arquivo coloca esse arquivo ao lado dele. |
 | **Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
 | **Montar como unidade** | Arquivos `.holo` | Mostra o arquivo como uma unidade somente leitura, como `H:`, enquanto a janela do HOLO estiver aberta. Requer o WinFsp. [Montar como unidade](#montar-como-unidade) |
@@ -113,7 +114,7 @@ O HOLO extrai arquivos `.rar` para quem recebe esse formato, mas só compacta em
 - Ainda não são extraídos: arquivos com senha e arquivos divididos em volumes (`.part1.rar`, `.part2.rar`…). Nesses casos, o HOLO avisa e não extrai nada.
 - Um RAR 5 incompleto, cortado no download, é recusado antes da extração. O extrator do Windows não termina nesse caso.
 
-No Windows 11, abra **Mostrar mais opções** no menu de contexto ou pressione Shift+F10. Estes comandos usam o menu clássico do Explorador. [Integração com o Explorador](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
+O instalador clássico registra o submenu **HOLO** em **Mostrar mais opções** no Windows 11. O atalho Shift+F10 também abre esse menu. O menu principal do Windows 11 usa a extensão separada em [studio/explorer-command](../studio/explorer-command). Ela fornece **Adicionar para o arquivo…** e **Adicionar para "Nome.holo"** para a seleção inteira. Registrar a extensão no menu principal exige a identidade de pacote do Windows. [Integração com o Explorador](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
 
 ![Pergunta do HOLO quando Extrair aqui encontra um nome já usado](images/explorer-conflito.png)
 

@@ -103,19 +103,41 @@ namespace HoloStudio
     internal sealed class CompressRequest
     {
         internal string Source;
+        internal List<string> Sources;
         internal string Target;
         internal bool Structured = true;
         internal string Dictionary;
         /// "normal", "high" or "none"; null writes format 0.5.
         internal string Protection = "normal";
+
+        internal string[] Arguments(string staging)
+        {
+            var args = new List<string>();
+            if (Sources != null && Sources.Count > 1) {
+                args.Add("pack-items");
+                args.Add(staging);
+                args.AddRange(Sources);
+            } else {
+                args.AddRange(new[] { "pack", Source, staging });
+            }
+            if (!Structured) args.Add("--no-structured");
+            if (Dictionary != null) args.AddRange(new[] { "--dict", Dictionary });
+            if (Protection == null) args.AddRange(new[] { "--format", "0.5" });
+            else args.AddRange(new[] { "--protection", Protection });
+            return args.ToArray();
+        }
     }
 
     internal static class CompressDialog
     {
-        internal static CompressRequest Show(Window owner, string source)
+        internal static CompressRequest Show(Window owner, string source, List<string> selection = null, string suggestedTarget = null)
         {
             Window dialog = Theme.LoadWindow("CompressDialog.xaml");
-            dialog.Owner = owner;
+            if (owner != null) dialog.Owner = owner;
+            else {
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                dialog.ShowInTaskbar = true;
+            }
             var sourceBox = Prompt.Find<TextBox>(dialog, "Source");
             var target = Prompt.Find<TextBox>(dialog, "Target");
             var useDictionary = Prompt.Find<CheckBox>(dialog, "UseDictionary");
@@ -153,8 +175,16 @@ namespace HoloStudio
                 if (target.IsKeyboardFocused) targetEdited = true;
                 else Prompt.ShowEnd(target);
             };
-            if (source != null)
+            if (selection != null) {
+                sourceBox.IsReadOnly = true;
+                Prompt.Find<Button>(dialog, "PickFile").IsEnabled = false;
+                Prompt.Find<Button>(dialog, "PickFolder").IsEnabled = false;
+                sourceBox.Text = selection.Count == 1 ? source : Format.Count(selection.Count, "item selecionado", "itens selecionados");
+                sourceBox.ToolTip = string.Join(Environment.NewLine, selection);
+                target.Text = suggestedTarget;
+            } else if (source != null) {
                 sourceBox.Text = source;
+            }
 
             bool hasDictionaries = Directory.Exists(Paths.Dictionaries)
                 && Directory.GetFiles(Paths.Dictionaries, "*.hdict").Length > 0;
@@ -199,10 +229,23 @@ namespace HoloStudio
                 }
             };
             Prompt.Find<Button>(dialog, "Ok").Click += (sender, args) => {
-                string input = sourceBox.Text.Trim().Trim('"'), output = target.Text.Trim().Trim('"');
+                string input = selection == null ? sourceBox.Text.Trim().Trim('"') : selection[0];
+                string output = target.Text.Trim().Trim('"');
                 string problem;
                 try {
                     problem = CheckPaths(input, ref output, useDictionary.IsChecked == true ? dictionary.Text : null);
+                    if (problem == null && selection != null) {
+                        foreach (string item in selection) {
+                            if (!Files.Exists(item)) {
+                                problem = "O item não existe mais: " + item;
+                                break;
+                            }
+                            if (Directory.Exists(item) && output.StartsWith(item.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) {
+                                problem = "Salve o .holo fora das pastas selecionadas.";
+                                break;
+                            }
+                        }
+                    }
                 } catch (ArgumentException) { problem = "Um dos caminhos é inválido."; }
                 catch (NotSupportedException) { problem = "Um dos caminhos é inválido."; }
                 catch (PathTooLongException) { problem = "Um dos caminhos é longo demais."; }
@@ -215,7 +258,7 @@ namespace HoloStudio
                     : Prompt.Find<RadioButton>(dialog, "ProtectionHigh").IsChecked == true ? "high"
                     : Prompt.Find<RadioButton>(dialog, "ProtectionNone").IsChecked == true ? "none" : "normal";
                 request = new CompressRequest {
-                    Source = Path.GetFullPath(input), Target = output,
+                    Source = Path.GetFullPath(input), Sources = selection, Target = output,
                     Structured = Prompt.Find<RadioButton>(dialog, "ProfileAuto").IsChecked == true,
                     Dictionary = useDictionary.IsChecked == true ? dictionary.Text : null,
                     Protection = protection

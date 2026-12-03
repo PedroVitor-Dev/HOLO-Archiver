@@ -275,23 +275,7 @@ namespace HoloStudio
             string result = null;
             bool written = await Operate("Compactando " + Path.GetFileName(request.Source.TrimEnd('\\')) + "…", async () => {
                 await CheckProtocol();
-                result = await Files.WriteNew(engine, request.Target, staging => {
-                    var args = new List<string> { "pack", request.Source, staging };
-                    if (!request.Structured)
-                        args.Add("--no-structured");
-                    if (request.Dictionary != null) {
-                        args.Add("--dict");
-                        args.Add(request.Dictionary);
-                    }
-                    if (request.Protection == null) {
-                        args.Add("--format");
-                        args.Add("0.5");
-                    } else {
-                        args.Add("--protection");
-                        args.Add(request.Protection);
-                    }
-                    return args.ToArray();
-                }, false);
+                result = await Files.WriteNew(engine, request.Target, request.Arguments, false);
             });
             if (!written || closeRequested || !await OpenArchive(request.Target))
                 return false;

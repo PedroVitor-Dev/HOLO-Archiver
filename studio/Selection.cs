@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -14,24 +14,25 @@ namespace HoloStudio
     /// </summary>
     internal static class Selection
     {
-        private static string Name
+        private static string Name(string command)
         {
-            get { return "HOLO-Studio-Pack-" + Process.GetCurrentProcess().SessionId.ToString(); }
+            return "HOLO-Studio" + command + "-" + Process.GetCurrentProcess().SessionId.ToString();
         }
 
         /// <summary>All paths of the selection, or null when another process takes this one.</summary>
-        internal static List<string> Gather(string path)
+        internal static List<string> Gather(string path, string command)
         {
+            string name = Name(command);
             bool leader;
-            using (var mutex = new Mutex(true, @"Local\" + Name, out leader)) {
+            using (var mutex = new Mutex(true, @"Local\" + name, out leader)) {
                 if (!leader)
-                    return Handover(path) ? null : new List<string> { path };
+                    return Handover(name, path) ? null : new List<string> { path };
                 var paths = new List<string> { path };
                 // Explorer starts the processes almost together; wait a little longer for the first one.
                 TimeSpan wait = TimeSpan.FromMilliseconds(1000);
                 var limit = Stopwatch.StartNew();
                 while (limit.Elapsed < TimeSpan.FromSeconds(20)) {
-                    string received = Receive(wait);
+                    string received = Receive(name, wait);
                     if (received == null)
                         break;
                     if (!paths.Contains(received, StringComparer.OrdinalIgnoreCase))
@@ -43,9 +44,9 @@ namespace HoloStudio
             }
         }
 
-        private static string Receive(TimeSpan wait)
+        private static string Receive(string name, TimeSpan wait)
         {
-            using (var server = new NamedPipeServerStream(Name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous)) {
+            using (var server = new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous)) {
                 IAsyncResult pending = server.BeginWaitForConnection(null, null);
                 if (!pending.AsyncWaitHandle.WaitOne(wait))
                     return null;
@@ -55,11 +56,11 @@ namespace HoloStudio
             }
         }
 
-        private static bool Handover(string path)
+        private static bool Handover(string name, string path)
         {
             for (int attempt = 0; attempt < 40; attempt++) {
                 try {
-                    using (var client = new NamedPipeClientStream(".", Name, PipeDirection.Out)) {
+                    using (var client = new NamedPipeClientStream(".", name, PipeDirection.Out)) {
                         client.Connect(250);
                         byte[] bytes = Encoding.UTF8.GetBytes(path);
                         client.Write(bytes, 0, bytes.Length);

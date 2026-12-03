@@ -19,8 +19,6 @@ $files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'studio.md')
 
 # Classic Explorer menu commands. They accept a selection and never replace existing files.
 $verbs = [ordered]@{
-    'Software\Classes\*\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
-    'Software\Classes\Directory\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
     'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui', '--explorer-extract-here')
     'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo' = @('Extrair para nova pasta', '--explorer-extract-to')
     'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount' = @('Montar como unidade', '--explorer-mount')
@@ -33,7 +31,9 @@ $verbs = [ordered]@{
     'Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
     'Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
 }
-$legacyVerbs = @('Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract')
+$packMenus = @('Software\Classes\*\shell\PedroVitor.Holo', 'Software\Classes\Directory\shell\PedroVitor.Holo')
+$legacyVerbs = @('Software\Classes\*\shell\PedroVitor.HoloPack', 'Software\Classes\Directory\shell\PedroVitor.HoloPack',
+    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract')
 
 function Remove-Verbs([string[]]$Paths) {
     foreach ($path in $Paths) { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($path, $false) }
@@ -58,6 +58,28 @@ function Remove-EmptyKeys {
 function Add-ExplorerMenu {
     Remove-Verbs $legacyVerbs
     $registry = [Microsoft.Win32.Registry]::CurrentUser
+    foreach ($path in $packMenus) {
+        $menu = $registry.CreateSubKey($path)
+        try {
+            $menu.SetValue('MUIVerb', 'HOLO')
+            $menu.SetValue('Icon', ('"' + $exe + '",0'))
+            $menu.SetValue('SubCommands', '')
+            foreach ($verb in @(
+                @('01Options', 'Adicionar para o arquivo…', '--explorer-pack-options')
+                @('02Quick', 'Adicionar para .holo', '--explorer-pack')
+            )) {
+                $key = $menu.CreateSubKey('shell\' + $verb[0])
+                try {
+                    $key.SetValue('', $verb[1])
+                    $key.SetValue('Icon', ('"' + $exe + '",0'))
+                    $key.SetValue('MultiSelectModel', 'Player')
+                    $command = $key.CreateSubKey('command')
+                    try { $command.SetValue('', ('"' + $exe + '" ' + $verb[2] + ' "%1"')) }
+                    finally { $command.Dispose() }
+                } finally { $key.Dispose() }
+            }
+        } finally { $menu.Dispose() }
+    }
     foreach ($path in $verbs.Keys) {
         $key = $registry.CreateSubKey($path)
         try {
@@ -101,7 +123,7 @@ if ($Uninstall) {
     Remove-Item -LiteralPath $marker
     if (!$NoRegistration) {
         Remove-Association
-        Remove-Verbs (@($verbs.Keys) + $legacyVerbs)
+        Remove-Verbs (@($verbs.Keys) + $packMenus + $legacyVerbs)
         Remove-EmptyKeys
         if (Test-Path -LiteralPath $registered) { Remove-Item -LiteralPath $registered -Recurse }
         $menu = [Environment]::GetFolderPath('Programs')

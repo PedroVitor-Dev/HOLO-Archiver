@@ -17,6 +17,7 @@ namespace HoloStudio
     internal sealed class Explorer
     {
         internal const string Pack = "--explorer-pack";
+        internal const string PackWithOptions = "--explorer-pack-options";
         internal const string ExtractHere = "--explorer-extract-here";
         internal const string ExtractTo = "--explorer-extract-to";
         internal const string Mount = "--explorer-mount";
@@ -36,9 +37,14 @@ namespace HoloStudio
         private TaskCompletionSource<int> answer;
         private bool working = true, closing, finished;
 
+        internal static bool IsPack(string argument)
+        {
+            return argument == Pack || argument == PackWithOptions;
+        }
+
         internal static bool Handles(string argument)
         {
-            return argument == Pack || argument == ExtractHere || argument == ExtractTo || argument == Mount
+            return IsPack(argument) || argument == ExtractHere || argument == ExtractTo || argument == Mount
                 || argument == LegacyExtract;
         }
 
@@ -113,8 +119,7 @@ namespace HoloStudio
                 string full = Path.GetFullPath(path);
                 if ((await engine.Read("studio-protocol")).Trim() != "3")
                     throw new IOException("A versão do motor HOLO é incompatível com o Studio. Reinstale o HOLO Studio.");
-                if (mode == Pack && items != null && items.Count > 1) await CompressMany(items);
-                else if (mode == Pack) await Compress(full);
+                if (IsPack(mode)) await Compress(items ?? new List<string> { full });
                 else if (mode == Mount) await MountDrive(full);
                 else if (mode == ExtractTo) await ExtractToFolder(full);
                 else await ExtractHereAsync(full);
@@ -126,7 +131,7 @@ namespace HoloStudio
             }
             working = false;
             if (failure != null && !quiet) {
-                bool archive = mode != Pack && File.Exists(path) && string.Equals(Path.GetExtension(path), ".holo", StringComparison.OrdinalIgnoreCase);
+                bool archive = !IsPack(mode) && File.Exists(path) && string.Equals(Path.GetExtension(path), ".holo", StringComparison.OrdinalIgnoreCase);
                 string text = failure is System.ComponentModel.Win32Exception
                     ? "Não foi possível iniciar o motor HOLO (holo.exe). " + failure.Message : Studio.Clean(failure.Message);
                 int choice = await Ask("Não foi possível concluir", text, "Fechar", archive ? "Abrir no HOLO Studio" : null, true);
@@ -183,21 +188,7 @@ namespace HoloStudio
             return parent;
         }
 
-        private async Task Compress(string full)
-        {
-            string source = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (!Files.Exists(source))
-                throw new IOException("O item não existe mais: " + source);
-            string parent = ParentOf(source);
-            string target = Files.Unique(parent, Files.ArchiveStem(source) + ".holo", true);
-            window.Title = "Compactar com HOLO";
-            heading.Text = "Compactando “" + Path.GetFileName(source) + "”";
-            detail.Text = "Criando " + Path.GetFileName(target);
-            await Files.WriteNew(engine, target, staging => new[] { "pack", source, staging }, false);
-        }
-
-        /// <summary>A selection becomes one archive named after its folder, like "Fotos.holo" inside "Fotos".</summary>
-        private async Task CompressMany(List<string> paths)
+        private async Task Compress(List<string> paths)
         {
             var sources = new List<string>();
             foreach (string path in paths) {
@@ -207,18 +198,23 @@ namespace HoloStudio
                 sources.Add(source);
             }
             string parent = ParentOf(sources[0]);
-            string folderName = Path.GetFileName(parent.TrimEnd(Path.DirectorySeparatorChar));
-            if (string.IsNullOrEmpty(folderName))
-                folderName = "Arquivos";
-            string target = Files.Unique(parent, folderName + ".holo", true);
+            string stem = sources.Count == 1 ? Files.ArchiveStem(sources[0]) : Path.GetFileName(parent);
+            string target = Files.Unique(parent, (string.IsNullOrEmpty(stem) ? "Arquivos" : stem) + ".holo", true);
+            var request = new CompressRequest { Source = sources[0], Sources = sources, Target = target };
+            if (mode == PackWithOptions) {
+                if (quiet)
+                    throw new OperationCanceledException();
+                showTimer.Stop();
+                request = CompressDialog.Show(null, sources[0], sources, target);
+                if (request == null)
+                    throw new OperationCanceledException();
+                showTimer.Start();
+            }
             window.Title = "Compactar com HOLO";
-            heading.Text = "Compactando " + sources.Count + " itens";
-            detail.Text = "Criando " + Path.GetFileName(target);
-            await Files.WriteNew(engine, target, staging => {
-                var args = new List<string> { "pack-items", staging };
-                args.AddRange(sources);
-                return args.ToArray();
-            }, false);
+            heading.Text = sources.Count == 1 ? "Compactando “" + Path.GetFileName(sources[0]) + "”"
+                : "Compactando " + sources.Count + " itens";
+            detail.Text = "Criando " + Path.GetFileName(request.Target);
+            await Files.WriteNew(engine, request.Target, request.Arguments, false);
         }
 
         /// <summary>

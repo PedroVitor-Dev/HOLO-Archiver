@@ -22,8 +22,13 @@ namespace HoloStudio
         {
             // Before any window: a process whose selection item went to another one ends here.
             System.Collections.Generic.List<string> selection = null;
-            if (args.Length >= 2 && args[0] == Explorer.Pack) {
-                selection = Selection.Gather(Path.GetFullPath(args[1]));
+            if (args.Length >= 3 && Explorer.IsPack(args[0]) && args[1] == "--selection") {
+                selection = new System.Collections.Generic.List<string>();
+                for (int i = 2; i < args.Length; i++)
+                    selection.Add(Path.GetFullPath(args[i]));
+                args = new[] { args[0], selection[0] };
+            } else if (args.Length >= 2 && Explorer.IsPack(args[0])) {
+                selection = Selection.Gather(Path.GetFullPath(args[1]), args[0]);
                 if (selection == null)
                     return 0;
             }

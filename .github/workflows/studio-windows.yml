@@ -55,8 +55,10 @@ jobs:
           $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HoloStudio'
           $expected = '"' + $exe + '" "%1"'
           $verbs = [ordered]@{
-            'Software\Classes\*\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
-            'Software\Classes\Directory\shell\PedroVitor.HoloPack' = @('Compactar com HOLO', '--explorer-pack')
+            'Software\Classes\*\shell\PedroVitor.Holo\shell\01Options' = @('Adicionar para o arquivo…', '--explorer-pack-options')
+            'Software\Classes\*\shell\PedroVitor.Holo\shell\02Quick' = @('Adicionar para .holo', '--explorer-pack')
+            'Software\Classes\Directory\shell\PedroVitor.Holo\shell\01Options' = @('Adicionar para o arquivo…', '--explorer-pack-options')
+            'Software\Classes\Directory\shell\PedroVitor.Holo\shell\02Quick' = @('Adicionar para .holo', '--explorer-pack')
             'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui', '--explorer-extract-here')
             'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo' = @('Extrair para nova pasta', '--explorer-extract-to')
             'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount' = @('Montar como unidade', '--explorer-mount')
@@ -152,7 +154,7 @@ jobs:
           }
           foreach ($key in @('HKCU:\Software\Classes\PedroVitor.HoloStudio',
                              'HKCU:\Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere',
-                             'HKCU:\Software\Classes\Directory\shell\PedroVitor.HoloPack')) {
+                             'HKCU:\Software\Classes\Directory\shell\PedroVitor.Holo')) {
             if (!(Test-Path -LiteralPath $key)) { throw "Installer did not register $key." }
           }
           $work = Join-Path $env:RUNNER_TEMP 'holo-setup-workflow'
@@ -166,7 +168,7 @@ jobs:
           $deadline = (Get-Date).AddSeconds(60)
           while ((Test-Path -LiteralPath $root) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
           if (Test-Path -LiteralPath $root) { Get-Content $log -ErrorAction SilentlyContinue; throw 'Uninstall left the folder.' }
-          foreach ($key in @($uninstall, 'HKCU:\Software\Classes\PedroVitor.HoloStudio', 'HKCU:\Software\Classes\*\shell\PedroVitor.HoloPack',
+          foreach ($key in @($uninstall, 'HKCU:\Software\Classes\PedroVitor.HoloStudio', 'HKCU:\Software\Classes\*\shell\PedroVitor.Holo',
                              'HKCU:\Software\Classes\SystemFileAssociations\.holo')) {
             if (Test-Path -LiteralPath $key) { throw "Uninstall left $key." }
           }

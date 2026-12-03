@@ -20,8 +20,6 @@ namespace HoloStudio
         private static readonly string[] Payload = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md" };
         private static readonly string[] Removable = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "setup.ps1", SelfName };
         private static readonly string[][] Verbs = {
-            new[] { @"Software\Classes\*\shell\PedroVitor.HoloPack", "Compactar com HOLO", "--explorer-pack" },
-            new[] { @"Software\Classes\Directory\shell\PedroVitor.HoloPack", "Compactar com HOLO", "--explorer-pack" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere", "Extrair aqui", "--explorer-extract-here" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo", "Extrair para nova pasta", "--explorer-extract-to" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount", "Montar como unidade", "--explorer-mount" },
@@ -34,7 +32,11 @@ namespace HoloStudio
             new[] { @"Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
             new[] { @"Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" },
         };
-        private static readonly string[] Legacy = { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract" };
+        private static readonly string[] PackMenus = { @"Software\Classes\*\shell\PedroVitor.Holo", @"Software\Classes\Directory\shell\PedroVitor.Holo" };
+        private static readonly string[] Legacy = {
+            @"Software\Classes\*\shell\PedroVitor.HoloPack", @"Software\Classes\Directory\shell\PedroVitor.HoloPack",
+            @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract"
+        };
         private static readonly string[] EmptyCandidates = {
             @"Software\Classes\SystemFileAssociations\.holo\shell", @"Software\Classes\SystemFileAssociations\.holo",
             @"Software\Classes\SystemFileAssociations\.rar\shell", @"Software\Classes\SystemFileAssociations\.rar",
@@ -102,7 +104,11 @@ namespace HoloStudio
             report("Registrando no Windows…");
             CreateShortcut();
             Register(installedSelf);
-            if (explorerMenu) AddVerbs(); else RemoveKeys(Verbs);
+            if (explorerMenu) AddVerbs();
+            else {
+                RemoveKeys(Verbs);
+                RemoveKeys(PackMenus);
+            }
             RemoveKeys(Legacy);
             if (associate) Associate(); else RemoveAssociation();
             RemoveEmptyKeys();
@@ -131,6 +137,7 @@ namespace HoloStudio
                 throw new IOException("O HOLO Studio não está instalado para este usuário.");
             report("Removendo os comandos e a associação…");
             RemoveKeys(Verbs);
+            RemoveKeys(PackMenus);
             RemoveKeys(Legacy);
             RemoveAssociation();
             RemoveEmptyKeys();
@@ -191,15 +198,30 @@ namespace HoloStudio
 
         private static void AddVerbs()
         {
+            foreach (string path in PackMenus)
+                using (RegistryKey menu = Registry.CurrentUser.CreateSubKey(path)) {
+                    menu.SetValue("MUIVerb", "HOLO");
+                    menu.SetValue("Icon", "\"" + Exe + "\",0");
+                    menu.SetValue("SubCommands", "");
+                    using (RegistryKey shell = menu.CreateSubKey("shell")) {
+                        AddVerb(shell, "01Options", "Adicionar para o arquivo…", "--explorer-pack-options");
+                        AddVerb(shell, "02Quick", "Adicionar para .holo", "--explorer-pack");
+                    }
+                }
             foreach (string[] verb in Verbs)
-                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(verb[0])) {
-                    key.SetValue("", verb[1]);
+                AddVerb(Registry.CurrentUser, verb[0], verb[1], verb[2]);
+        }
+
+        private static void AddVerb(RegistryKey parent, string path, string label, string mode)
+        {
+            using (RegistryKey key = parent.CreateSubKey(path)) {
+                    key.SetValue("", label);
                     key.SetValue("Icon", "\"" + Exe + "\",0");
                     key.SetValue("MultiSelectModel", "Player");
-                    if (verb[0].Contains(@"\.gz\shell\"))
+                    if (path.Contains(@"\.gz\shell\"))
                         key.SetValue("AppliesTo", "System.FileName:~\"*.tar.gz\"");
                     using (RegistryKey command = key.CreateSubKey("command"))
-                        command.SetValue("", "\"" + Exe + "\" " + verb[2] + " \"%1\"");
+                        command.SetValue("", "\"" + Exe + "\" " + mode + " \"%1\"");
                 }
         }
 
