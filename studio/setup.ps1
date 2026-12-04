@@ -18,7 +18,7 @@ if (!$InstallRoot) {
 $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
 $exe = Join-Path $InstallRoot 'HoloStudio.exe'
 $marker = Join-Path $InstallRoot '.holo-studio-install'
-$files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'studio.md', 'cli.md', 'compatibilidade.md', 'format-v0.8.md', 'snapshots.md')
+$files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'studio.md', 'cli.md', 'compatibilidade.md', 'format-v0.8.md', 'snapshots.md', 'chameleon.md')
 
 # Classic Explorer menu commands. They accept a selection and never replace existing files.
 $verbs = [ordered]@{

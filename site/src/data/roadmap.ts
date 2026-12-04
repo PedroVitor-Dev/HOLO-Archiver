@@ -57,10 +57,10 @@ export const roadmap: RoadmapItem[] = [
   {
     id: 'chameleon',
     title: 'Modo Camaleão',
-    status: 'planejado',
+    status: 'em-desenvolvimento',
     benefit: 'Proteja mais o que é insubstituível e gaste menos espaço com o que dá para baixar de novo.',
-    how: 'A redundância RaptorQ muda por tipo de arquivo, de acordo com a prioridade que você escolher.',
-    note: 'Hoje a proteção vale para o arquivo inteiro: normal, alta ou nenhuma. Os percentuais desta cena são exemplos.',
+    how: 'A redundância RaptorQ muda conforme o tipo de arquivo. Blocos compartilhados seguem a prioridade mais alta.',
+    note: 'Já implementado no código para a próxima versão. A cena mostra as três metas de paridade antes dos metadados e da margem.',
     action: 'Ajuste a prioridade do documento e do vídeo',
   },
   {
@@ -202,9 +202,9 @@ export const p2pScene = {
 export const chameleonScene = {
   // Percentuais de exemplo para cada prioridade.
   levels: [
-    { id: 'baixa', label: 'Baixa', percent: 4 },
-    { id: 'normal', label: 'Normal', percent: 12 },
-    { id: 'alta', label: 'Alta', percent: 36 },
+    { id: 'baixa', label: 'Baixa', percent: 3 },
+    { id: 'normal', label: 'Normal', percent: 10 },
+    { id: 'alta', label: 'Alta', percent: 20 },
   ],
   types: [
     { id: 'documento', label: 'Documentos', control: 'Prioridade do documento', level: 'normal' },

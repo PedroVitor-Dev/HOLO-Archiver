@@ -59,7 +59,8 @@ try {
         @((Join-Path $output 'HoloStudio.exe'), 'HoloStudio.exe'), @((Join-Path $output 'holo.exe'), 'holo.exe'),
         @((Join-Path $root 'LICENSE'), 'LICENSE'), @((Join-Path $root 'docs\studio.md'), 'studio.md'),
         @((Join-Path $root 'docs\cli.md'), 'cli.md'), @((Join-Path $root 'docs\compatibilidade.md'), 'compatibilidade.md'),
-        @((Join-Path $root 'docs\format-v0.8.md'), 'format-v0.8.md'), @((Join-Path $root 'docs\snapshots.md'), 'snapshots.md')
+        @((Join-Path $root 'docs\format-v0.8.md'), 'format-v0.8.md'), @((Join-Path $root 'docs\snapshots.md'), 'snapshots.md'),
+        @((Join-Path $root 'docs\chameleon.md'), 'chameleon.md')
     ) | ForEach-Object { '/resource:' + $_[0] + ',payload/' + $_[1] }
     if ($ExplorerDrop) {
         $payload += "/resource:$output\HoloExplorer.dll,payload/HoloExplorer.dll"

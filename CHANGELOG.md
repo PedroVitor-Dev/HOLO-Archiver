@@ -4,6 +4,8 @@ A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêine
 
 ## Não lançado
 
+- **Modo Camaleão.** O Studio e a CLI podem compactar com proteção adaptativa no formato 0.8. Vídeos e instaladores ficam em 3%, outros tipos em 10% e documentos, bancos e saves em 20%, com arredondamento e margem por grupo. [Modo Camaleão](docs/chameleon.md)
+
 - **Snapshots incrementais.** Adicione a pasta atualizada a um HOLO 0.7 ou 0.8, consulte as capturas por data e restaure qualquer versão em uma pasta nova. Solte a pasta na janela do Studio ou no ícone do `.holo` associado ao HOLO no Explorer x64. O histórico fica em Ferramentas. A CLI usa os comandos snapshot add, list, verify e restore. [Manual de snapshots](docs/snapshots.md)
 
 ## 1.2.0

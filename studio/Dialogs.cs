@@ -256,6 +256,7 @@ namespace HoloStudio
                 }
                 string protection = Prompt.Find<CheckBox>(dialog, "Legacy").IsChecked == true ? null
                     : Prompt.Find<RadioButton>(dialog, "ProtectionHigh").IsChecked == true ? "high"
+                    : Prompt.Find<RadioButton>(dialog, "ProtectionChameleon").IsChecked == true ? "chameleon"
                     : Prompt.Find<RadioButton>(dialog, "ProtectionNone").IsChecked == true ? "none" : "normal";
                 request = new CompressRequest {
                     Source = Path.GetFullPath(input), Sources = selection, Target = output,

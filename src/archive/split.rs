@@ -61,6 +61,8 @@ pub enum Protection {
     Normal,
     /// About 33%, ceil(K/3) + 4 repair symbols per group, as in format 0.5.
     High,
+    /// 0.8 groups use typed, per-file repair requirements.
+    Chameleon,
 }
 
 impl Protection {
@@ -69,9 +71,10 @@ impl Protection {
             "none" => Ok(Self::None),
             "normal" => Ok(Self::Normal),
             "high" => Ok(Self::High),
+            "chameleon" | "camaleao" => Ok(Self::Chameleon),
             _ => Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "protection must be none, normal or high",
+                "protection must be none, normal, high or chameleon",
             )),
         }
     }
@@ -81,13 +84,14 @@ impl Protection {
             Self::None => "none",
             Self::Normal => "normal",
             Self::High => "high",
+            Self::Chameleon => "chameleon",
         }
     }
 
     pub(super) fn geometry(self) -> Geometry {
         let (divisor, extra) = match self {
             Self::None => (0, 0),
-            Self::Normal => (10, 2),
+            Self::Normal | Self::Chameleon => (10, 2),
             Self::High => (3, 4),
         };
         Geometry {
@@ -95,6 +99,7 @@ impl Protection {
             divisor,
             extra,
             balanced: true,
+            adaptive: self == Self::Chameleon,
         }
     }
 }
@@ -107,6 +112,7 @@ pub(super) struct Geometry {
     extra: usize,
     /// Whether a last group under half the limit shares the bytes of the one before evenly.
     balanced: bool,
+    adaptive: bool,
 }
 
 impl Geometry {
@@ -119,9 +125,14 @@ impl Geometry {
     }
 
     pub(super) fn protection(self) -> Option<Protection> {
-        [Protection::None, Protection::Normal, Protection::High]
-            .into_iter()
-            .find(|level| level.geometry() == self)
+        [
+            Protection::None,
+            Protection::Normal,
+            Protection::High,
+            Protection::Chameleon,
+        ]
+        .into_iter()
+        .find(|level| level.geometry() == self)
     }
 }
 
@@ -244,6 +255,9 @@ pub(super) struct SplitWriter<'a> {
 
 impl<'a> SplitWriter<'a> {
     pub fn new(output: &'a mut File, protection: Protection) -> io::Result<Self> {
+        if protection == Protection::Chameleon {
+            return Err(invalid("chameleon protection requires format 0.8"));
+        }
         let mut output = BufWriter::with_capacity(1 << 20, output);
         output.write_all(&[0; HEADER_LEN])?;
         Ok(Self {
@@ -604,6 +618,7 @@ fn decode_metadata(compressed: &[u8]) -> io::Result<Metadata> {
         divisor: bytes.size(1 << 16)?,
         extra: bytes.size(1 << 16)?,
         balanced: bytes.size(1)? == 1,
+        adaptive: false,
     };
     if geometry.group_limit < CHUNK_MAX * 2 {
         return Err(invalid("archive group limit out of range"));

@@ -12,13 +12,14 @@ foreach ($name in @('HoloStudio.exe', 'holo.exe')) {
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'setup.ps1') -Destination $package -Force
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE'), (Join-Path $root 'docs/studio.md'),
     (Join-Path $root 'docs/cli.md'), (Join-Path $root 'docs/compatibilidade.md'), (Join-Path $root 'docs/format-v0.8.md'), (Join-Path $root 'docs/snapshots.md'),
+    (Join-Path $root 'docs/chameleon.md'),
     (Join-Path $root 'docs/components.md'), (Join-Path $root 'benchmarks/components-v1.json') -Destination $package -Force
 $commit = & git -C $root rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot identify Studio commit.' }
 [IO.File]::WriteAllText((Join-Path $package 'COMMIT'), "$commit`n")
 $zip = Join-Path $output 'HOLO-Studio-Windows-x64-offline.zip'
 $members = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'COMMIT', 'studio.md', 'cli.md',
-    'compatibilidade.md', 'format-v0.8.md', 'snapshots.md', 'components.md', 'components-v1.json')
+    'compatibilidade.md', 'format-v0.8.md', 'snapshots.md', 'chameleon.md', 'components.md', 'components-v1.json')
 if (!$SkipExplorerDrop) {
     Copy-Item -LiteralPath (Join-Path $output 'HoloExplorer.dll') -Destination $package -Force
     $members += 'HoloExplorer.dll'

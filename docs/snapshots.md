@@ -26,7 +26,7 @@ Guarde o contêiner fora da pasta de origem. A restauração exige um destino no
 
 ## Espaço e recuperação
 
-O HOLO lê a pasta para verificar seus bytes. Arquivos idênticos encontrados na versão atual reaproveitam os blocos e a paridade, inclusive quando mudam de nome. O FastCDC separa dados novos ou alterados para procurar blocos iguais. A publicação acrescenta os grupos novos e duas cópias do manifesto. Uma captura sem mudanças nos arquivos ainda ocupa o espaço do catálogo e dos registros de publicação.
+O HOLO lê a pasta para verificar seus bytes. Arquivos idênticos encontrados na versão atual reaproveitam os blocos e a paridade. No perfil Camaleão, uma mudança de nome que passe a exigir mais proteção acrescenta um grupo mais forte. O FastCDC separa dados novos ou alterados para procurar blocos iguais. A publicação acrescenta os grupos novos e duas cópias do manifesto. Uma captura sem mudanças nos arquivos ainda ocupa o espaço do catálogo e dos registros de publicação.
 
 A restauração busca diretamente o manifesto da captura escolhida e lê apenas os blocos daquela versão. Grupos históricos mantêm a proteção RaptorQ do perfil usado no contêiner. Uma gravação comum pela unidade atualiza a versão de trabalho e preserva as capturas explícitas.
 

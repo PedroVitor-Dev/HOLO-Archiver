@@ -72,6 +72,13 @@
                          Margin="0,2,0,0"/>
             </StackPanel>
           </RadioButton>
+          <RadioButton Name="ProtectionChameleon" GroupName="Protection" Margin="0,0,0,10">
+            <StackPanel>
+              <TextBlock Text="Camaleão" FontWeight="SemiBold"/>
+              <TextBlock Text="20% para documentos, bancos e saves, 3% para vídeos e instaladores."
+                         Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+          </RadioButton>
           <RadioButton Name="ProtectionNone" GroupName="Protection">
             <StackPanel>
               <TextBlock Text="Nenhuma" FontWeight="SemiBold"/>

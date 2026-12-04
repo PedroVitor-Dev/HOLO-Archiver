@@ -8,7 +8,12 @@ use super::*;
 use crate::archive::codec::{BlockEncoder, Coding, packed_signature};
 use crate::archive::snapshots::Snapshot;
 
+mod chameleon;
 mod delta;
+
+use chameleon::Layer;
+
+const SPOOLED: usize = usize::MAX;
 
 pub(in crate::archive) const MAGIC: &[u8; 6] = b"HOLO\x00\x08";
 const MARKER: &[u8; 8] = b"HOLO8END";
@@ -26,10 +31,19 @@ pub(super) enum Group {
         start: usize,
         length: usize,
         hash: [u8; 32],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        layer: Option<Layer>,
     },
 }
 
 impl Group {
+    fn layer(self) -> Option<Layer> {
+        match self {
+            Self::Added { layer, .. } => layer,
+            Self::Base(_) => None,
+        }
+    }
+
     pub(super) fn is_added(self) -> bool {
         matches!(self, Self::Added { .. })
     }
@@ -117,6 +131,7 @@ impl Footer {
             Protection::None => 0,
             Protection::Normal => 1,
             Protection::High => 2,
+            Protection::Chameleon => 3,
         };
         let hash = blake3::hash(&bytes[..80]);
         bytes[80..].copy_from_slice(&hash.as_bytes()[..16]);
@@ -147,6 +162,7 @@ impl Footer {
                 0 => Protection::None,
                 1 => Protection::Normal,
                 2 => Protection::High,
+                3 => Protection::Chameleon,
                 _ => return None,
             },
         };
@@ -413,12 +429,20 @@ fn validate(
                 .get(id)
                 .ok_or_else(|| invalid("unknown base group"))?
                 .clone(),
-            Group::Added { start, length, .. } => {
+            Group::Added {
+                start,
+                length,
+                layer,
+                ..
+            } => {
+                if base.geometry.adaptive != layer.is_some() {
+                    return Err(invalid("invalid adaptive group layer"));
+                }
                 if !(1..=base.geometry.group_limit).contains(&length) || start < base.end {
                     return Err(invalid("invalid appended group length or offset"));
                 }
                 let k = length.div_ceil(SYMBOL);
-                let r = base.geometry.repairs(k);
+                let r = layer.map_or_else(|| base.geometry.repairs(k), |layer| layer.repairs(k));
                 let source_end = start
                     .checked_add(length)
                     .ok_or_else(|| invalid("invalid group end"))?;
@@ -503,6 +527,13 @@ fn validate(
             }
         }
     }
+    if base.geometry.adaptive {
+        for (&(group, _), needed) in locations.iter().zip(chameleon::requirements(&manifest)?) {
+            if groups[group].layer().is_none_or(|layer| layer < needed) {
+                return Err(invalid("adaptive chunk has insufficient protection"));
+            }
+        }
+    }
     let metadata_health = GroupHealth {
         state: if copies == 2 && at_end {
             GroupState::Intact
@@ -548,6 +579,12 @@ pub(crate) trait Content {
     fn unchanged(&self, offset: u64, length: usize) -> bool;
 }
 
+#[derive(Default)]
+struct Pending {
+    bytes: Vec<u8>,
+    group: Option<usize>,
+}
+
 pub(in crate::archive) struct Writer<'a> {
     file: &'a mut File,
     old: Option<(&'a Manifest, &'a super::Layout)>,
@@ -559,8 +596,8 @@ pub(in crate::archive) struct Writer<'a> {
     groups: Vec<Group>,
     locations: Vec<(usize, usize)>,
     encoder: BlockEncoder<'static>,
-    pending: Vec<u8>,
-    pending_id: Option<usize>,
+    pending: [Pending; 3],
+    spool: Option<File>,
     refs: usize,
     append_start: Option<u64>,
     snapshots: Vec<Snapshot>,
@@ -616,6 +653,11 @@ impl<'a> Writer<'a> {
         if let Some(last) = snapshots.last_mut().filter(|last| last.end == 0) {
             last.end = append_start.expect("snapshot publication endpoint");
         }
+        let spool = base
+            .geometry
+            .adaptive
+            .then(tempfile::tempfile)
+            .transpose()?;
         Ok(Self {
             file,
             old,
@@ -634,8 +676,8 @@ impl<'a> Writer<'a> {
             groups,
             locations: Vec::new(),
             encoder,
-            pending: Vec::new(),
-            pending_id: None,
+            pending: Default::default(),
+            spool,
             refs: 0,
             append_start,
             snapshots,
@@ -708,16 +750,28 @@ impl<'a> Writer<'a> {
     }
 
     fn place(&mut self, payload: &[u8]) -> io::Result<(usize, usize)> {
-        if self.pending.len() + payload.len() > self.base.geometry.group_limit {
-            self.seal()?;
+        if let Some(spool) = &mut self.spool {
+            let offset = usize::try_from(spool.stream_position()?)
+                .map_err(|_| invalid("adaptive spool exceeds platform limits"))?;
+            spool.write_all(payload)?;
+            return Ok((SPOOLED, offset));
         }
-        let group = *self.pending_id.get_or_insert_with(|| {
+        self.place_in(payload, Layer::Standard)
+    }
+
+    fn place_in(&mut self, payload: &[u8], layer: Layer) -> io::Result<(usize, usize)> {
+        let index = layer as usize;
+        if self.pending[index].bytes.len() + payload.len() > self.base.geometry.group_limit {
+            self.seal(layer)?;
+        }
+        let pending = &mut self.pending[index];
+        let group = *pending.group.get_or_insert_with(|| {
             let id = self.groups.len();
             self.groups.push(Group::Base(usize::MAX));
             id
         });
-        let location = (group, self.pending.len());
-        self.pending.extend_from_slice(payload);
+        let location = (group, pending.bytes.len());
+        pending.bytes.extend_from_slice(payload);
         Ok(location)
     }
 
@@ -733,21 +787,26 @@ impl<'a> Writer<'a> {
         prepared.publish(file)
     }
 
-    fn seal(&mut self) -> io::Result<()> {
-        let Some(id) = self.pending_id.take() else {
+    fn seal(&mut self, layer: Layer) -> io::Result<()> {
+        let pending = &mut self.pending[layer as usize];
+        let Some(id) = pending.group.take() else {
             return Ok(());
         };
-        let length = self.pending.len();
+        let length = pending.bytes.len();
         let start = self.file.stream_position()? as usize;
-        self.file.write_all(&self.pending)?;
+        self.file.write_all(&pending.bytes)?;
         let k = length.div_ceil(SYMBOL);
-        let r = self.base.geometry.repairs(k);
+        let r = if self.base.geometry.adaptive {
+            layer.repairs(k)
+        } else {
+            self.base.geometry.repairs(k)
+        };
         let mut map = Vec::with_capacity((k + r) * MAP);
-        for symbol in self.pending.chunks(SYMBOL) {
+        for symbol in pending.bytes.chunks(SYMBOL) {
             map.extend_from_slice(&symbol_digest(symbol));
         }
         if r != 0 {
-            let encoder = Encoder::new(&self.pending, transmission(length, SYMBOL));
+            let encoder = Encoder::new(&pending.bytes, transmission(length, SYMBOL));
             for packet in encoder.get_block_encoders()[0].repair_packets(0, r as u32) {
                 map.extend_from_slice(&symbol_digest(packet.data()));
                 self.file.write_all(packet.data())?;
@@ -759,8 +818,52 @@ impl<'a> Writer<'a> {
             start,
             length,
             hash: *blake3::hash(&map).as_bytes(),
+            layer: self.base.geometry.adaptive.then_some(layer),
         };
-        self.pending.clear();
+        pending.bytes.clear();
+        Ok(())
+    }
+
+    fn place_adaptive(&mut self) -> io::Result<()> {
+        let Some(mut spool) = self.spool.take() else {
+            return Ok(());
+        };
+        let requirements = chameleon::requirements(&self.manifest)?;
+        let origins: HashMap<_, _> = self
+            .imported_groups
+            .iter()
+            .map(|(&old, &new)| (new, old))
+            .collect();
+        let mut scratch = Vec::new();
+        let mut cache = None;
+        for (id, needed) in requirements.into_iter().enumerate() {
+            let (group, offset) = self.locations[id];
+            let size = self.manifest.chunks[id].stored;
+            let payload = if group == SPOOLED {
+                scratch.resize(size, 0);
+                spool.seek(SeekFrom::Start(offset as u64))?;
+                spool.read_exact(&mut scratch)?;
+                &scratch
+            } else {
+                if self.groups[group]
+                    .layer()
+                    .is_some_and(|layer| layer >= needed)
+                {
+                    continue;
+                }
+                if !cache.as_ref().is_some_and(|(cached, _)| *cached == group) {
+                    let (_, layout) = self.old.expect("imported group has a prior layout");
+                    let position = self.file.stream_position()?;
+                    let (source, _) = layout
+                        .group(self.file, self.append_start.unwrap(), origins[&group])?
+                        .required("group to promote")?;
+                    self.file.seek(SeekFrom::Start(position))?;
+                    cache = Some((group, source));
+                }
+                &cache.as_ref().unwrap().1[offset..offset + size]
+            };
+            self.locations[id] = self.place_in(payload, needed)?;
+        }
         Ok(())
     }
 
@@ -892,7 +995,10 @@ impl<'a> Writer<'a> {
     }
 
     pub(in crate::archive) fn prepare(mut self) -> io::Result<(Prepared, &'a mut File)> {
-        self.seal()?;
+        self.place_adaptive()?;
+        for layer in Layer::ALL {
+            self.seal(layer)?;
+        }
         self.compact_groups();
         if !self
             .manifest
@@ -1070,6 +1176,118 @@ mod tests {
         let mut byte = [0];
         assert_eq!(cursor.read_range("file.bin", offset, &mut byte)?, 1);
         Ok(byte[0])
+    }
+
+    #[test]
+    fn chameleon_keeps_deduplication_and_repairs_critical_data() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let (bytes, _) = fixture(work.path(), Container::V08(Protection::Normal))?;
+        let source = work.path().join("mixed");
+        fs::create_dir(&source)?;
+        // The bulk file is listed first. A later document must raise the shared group's protection.
+        fs::write(source.join("A-video.mp4"), &bytes[..128 * 1024])?;
+        fs::write(source.join("B-video.mkv"), &bytes[128 * 1024..640 * 1024])?;
+        fs::write(source.join("C-default.bin"), &bytes[640 * 1024..768 * 1024])?;
+        fs::write(source.join("D-save.sav"), &bytes[..128 * 1024])?;
+        let path = work.path().join("mixed.holo");
+        let stats = pack_path_with_options(
+            &source,
+            &path,
+            PackOptions {
+                container: Container::V08(Protection::Chameleon),
+                ..PackOptions::default()
+            },
+        )?;
+        assert_eq!(stats.unique_bytes, 768 * 1024);
+        let mut archive = Archive::open(File::open(&path)?)?;
+        let layout = archive.split.as_ref().unwrap();
+        let group = |name: &str| {
+            let file = crate::archive::find_file(&archive.manifest, name).unwrap();
+            layout.location[file.chunks[0]].0
+        };
+        let critical = group("A-video.mp4");
+        assert_eq!(critical, group("D-save.sav"));
+        let expected = [
+            (critical, Layer::Critical),
+            (group("B-video.mkv"), Layer::Light),
+            (group("C-default.bin"), Layer::Standard),
+        ];
+        for (id, layer) in expected {
+            assert_eq!(
+                layout.generation.as_ref().unwrap().groups[id].layer(),
+                Some(layer)
+            );
+            let span = &layout.regions.groups[id];
+            assert_eq!(span.r, layer.repairs(span.k));
+        }
+
+        let span = &layout.regions.groups[critical];
+        let mut writer = File::options().read(true).write(true).open(&path)?;
+        for symbol in 0..19 {
+            writer.seek(SeekFrom::Start(
+                (span.source.start + symbol * SYMBOL) as u64,
+            ))?;
+            let mut byte = [0];
+            writer.read_exact(&mut byte)?;
+            writer.seek(SeekFrom::Current(-1))?;
+            writer.write_all(&[byte[0] ^ 0xff])?;
+        }
+        writer.sync_all()?;
+        assert_eq!(archive.verify()?.state(), GroupState::Recovered);
+        let restored = work.path().join("restored");
+        archive.extract_directory(&restored)?;
+        for entry in fs::read_dir(source)? {
+            let entry = entry?;
+            assert_eq!(
+                fs::read(entry.path())?,
+                fs::read(restored.join(entry.file_name()))?
+            );
+        }
+        let healed = work.path().join("healed.holo");
+        archive.heal(&healed)?;
+        let mut copy = Archive::open(File::open(healed)?)?;
+        assert_eq!(copy.protection(), Some(Protection::Chameleon));
+        assert_eq!(copy.verify()?.state(), GroupState::Intact);
+        Ok(())
+    }
+
+    #[test]
+    fn snapshot_promotes_imported_payloads_without_changing_the_old_version() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let source = work.path().join("project");
+        fs::create_dir(&source)?;
+        let bytes = vec![93; 3 * CHUNK_MAX];
+        fs::write(source.join("video.mp4"), &bytes)?;
+        let path = work.path().join("timeline.holo");
+        pack_path_with_options(
+            &source,
+            &path,
+            PackOptions {
+                container: Container::V08(Protection::Chameleon),
+                ..PackOptions::default()
+            },
+        )?;
+        fs::rename(source.join("video.mp4"), source.join("database.sqlite"))?;
+        crate::archive::add_snapshot(&path, &source, None)?;
+        for (id, layer, name) in [
+            (1, Layer::Light, "video.mp4"),
+            (2, Layer::Critical, "database.sqlite"),
+        ] {
+            let mut generation = crate::archive::open_snapshot(&path, id, None)?;
+            let layout = generation.split.as_ref().unwrap();
+            let file = generation.manifest.entries[0].file.as_ref().unwrap();
+            for &chunk in &file.chunks {
+                let group = layout.location[chunk].0;
+                assert_eq!(
+                    layout.generation.as_ref().unwrap().groups[group].layer(),
+                    Some(layer)
+                );
+            }
+            let output = work.path().join(format!("restored-{id}"));
+            generation.extract_directory(&output)?;
+            assert_eq!(fs::read(output.join(name))?, bytes);
+        }
+        Ok(())
     }
 
     #[test]

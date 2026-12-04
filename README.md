@@ -69,7 +69,7 @@ holo heal documentos.holo reparado.holo       # grava uma cópia reparada
 holo mount documentos.holo                    # Windows: monta como unidade H:
 ```
 
-A proteção pode ser escolhida com `--protection normal | high | none`. O [manual da CLI](docs/cli.md) explica todos os comandos, os códigos de saída e o fluxo de recuperação.
+A proteção pode ser escolhida com `--protection normal | high | none | chameleon`. O [manual da CLI](docs/cli.md) explica todos os comandos, os códigos de saída e o fluxo de recuperação.
 
 <details>
 <summary><b>Compilar a partir do código</b></summary>
@@ -106,6 +106,7 @@ O arquivo é gravado num temporário, sincronizado com o disco e só então reno
 **Para usar**
 - [HOLO Studio](docs/studio.md): janela, atalhos, comandos do Explorador, formatos externos e instalação.
 - [Manual da CLI](docs/cli.md): todos os comandos, opções e códigos de saída.
+- [Modo Camaleão](docs/chameleon.md): proteção RaptorQ adaptada ao tipo de arquivo.
 - [Snapshots incrementais](docs/snapshots.md): como capturar, listar e restaurar versões de uma pasta no mesmo arquivo.
 - [Compatibilidade com arquivos externos](docs/compatibilidade.md): formatos, exportação, senhas e volumes.
 - [Histórico de mudanças](CHANGELOG.md): o que mudou em cada versão.

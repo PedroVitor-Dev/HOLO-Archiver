@@ -314,7 +314,7 @@ impl<R: Read + Seek> Archive<R> {
                 .is_some_and(|layout| layout.index.is_some())
     }
 
-    /// The repair level of a format 0.7 archive; earlier formats always use ceil(K/3) + 4.
+    /// The profile declared by a split-format archive. Earlier formats use fixed protection.
     pub fn protection(&self) -> Option<Protection> {
         self.split
             .as_ref()

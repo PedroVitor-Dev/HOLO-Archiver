@@ -10,6 +10,12 @@ O contêiner começa com 32 bytes. Um arquivo convertido mantém o conteúdo e a
 - O manifesto registra o caminho e a ordem dos blocos de cada arquivo, as dependências delta e as localizações físicas dos grupos. Grupos existentes ficam referenciados nos deslocamentos em que já estavam.
 - Duas cópias comprimidas da atualização do manifesto precedem dois registros de publicação de 96 bytes. Cada registro contém a posição da atualização, seu BLAKE3, o fim da base, o perfil de proteção e um checksum que cobre o registro.
 
+## Proteção adaptativa
+
+O código 3 no byte 72 do registro de publicação identifica o perfil Camaleão. Ele usa uma base 0.8 própria. Os grupos acrescentados registram um campo layer com Light, Standard ou Critical. Em um grupo com K símbolos fonte, a paridade é de ceil(3K/100) + 2, ceil(10K/100) + 2 ou ceil(20K/100) + 2, respectivamente.
+
+O leitor valida a camada mínima exigida pelos caminhos do manifesto. O maior nível é propagado aos blocos compartilhados e às bases de delta. Grupos existentes com proteção suficiente permanecem em suas posições físicas. Uma promoção lê o payload protegido anterior e o acrescenta em um novo grupo. A regra de classificação deste perfil faz parte da compatibilidade em disco. [Modo Camaleão](chameleon.md)
+
 ## Salvamento e recuperação
 
 O HOLO lê os blocos que podem ter mudado, compara seus hashes e reaproveita os blocos idênticos. Grava os novos blocos, calcula a proteção dos novos grupos e confere esses grupos por leitura. Reserva os dois espaços dos registros de publicação e sincroniza os dados e o manifesto antes de colocar um registro válido no disco. O HOLO sincroniza a publicação antes de confirmar o salvamento ao aplicativo.

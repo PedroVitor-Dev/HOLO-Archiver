@@ -815,7 +815,7 @@ namespace HoloStudio
             AddFact("Comprimido", StoredFact(Archive.Stored, Archive.Original));
             ulong overhead = Archive.Bytes > Archive.Stored ? Archive.Bytes - Archive.Stored : 0;
             string level = Archive.Protection == "none" ? "Nenhuma" : Archive.Protection == "high" ? "Alta"
-                : Archive.Protection == "normal" ? "Normal" : "Personalizada";
+                : Archive.Protection == "normal" ? "Normal" : Archive.Protection == "chameleon" ? "Camaleão" : "Personalizada";
             AddFact("Proteção", level + " · " + Format.Bytes(overhead) + " (" + Format.Percent(overhead, Archive.Stored) + ")", false,
                 "Símbolos de reparo RaptorQ e metadados: tudo o que o contêiner guarda além dos dados comprimidos.");
             AddFact("Conteúdo", Format.Count(Archive.FolderCount, "pasta", "pastas") + ", "
@@ -1068,7 +1068,7 @@ namespace HoloStudio
             Enable("Salvage", idle && native);
             Enable("View", idle && native && single != null);
             Enable("Mount", idle && (native || mounted != null));
-            Enable("Index", idle && native && Archive.SnapshotCount == 0);
+            Enable("Index", idle && native && Archive.SnapshotCount == 0 && Archive.Protection != "chameleon");
             Enable("Dictionaries", idle);
             Enable("Open", idle);
             Enable("Recent", idle && settings.Recent.Count > 0);

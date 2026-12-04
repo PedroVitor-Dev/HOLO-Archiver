@@ -123,6 +123,11 @@ impl<R: Read + Seek> Archive<R> {
                 "indexing a file with snapshot history would discard its timeline",
             ));
         }
+        if self.protection() == Some(super::Protection::Chameleon) {
+            return Err(invalid(
+                "semantic indexing requires a uniform protection profile",
+            ));
+        }
         require_new(destination)?;
         if self.shared.is_none() && self.split.is_none() {
             return Err(io::Error::new(
