@@ -16,7 +16,7 @@ A aba **Programa** do Studio e `holo reverse program` traduzem caminhos e chamad
 
 No Windows x64, abra **Recompilar**, selecione uma ROM `.gba` ou uma entrada equivalente em um `.holo` e avance para **Personalizar menu**. Título, subtítulo, texto do botão principal e paleta aparecem na prévia enquanto você edita. O progresso acompanha o perfil de execução, a tradução ARM/Thumb, as unidades compiladas, a validação e a gravação.
 
-Para preparar o motor, use Git, Rust com destino MSVC x64 e Visual Studio Build Tools com C++. A exportação usa Clang com linker Windows x64, como a distribuição LLVM-MinGW. O motor preparado fica em `%LOCALAPPDATA%\HOLO\GBA\tools`. Você também pode pôr `holo-gba-recomp.exe` ao lado de `holo.exe` ou escolhê-lo no Studio.
+Para preparar o motor, use Git, Rust com destino MSVC x64 e Visual Studio Build Tools com C++ e as ferramentas CMake para Windows. A exportação usa Clang com linker Windows x64, como a distribuição LLVM-MinGW. O motor preparado fica em `%LOCALAPPDATA%\HOLO\GBA\tools`. Você também pode pôr `holo-gba-recomp.exe` ao lado de `holo.exe` ou escolhê-lo no Studio.
 
 ~~~powershell
 pwsh -File .\tools\setup-gba.ps1 -Fetch
@@ -29,6 +29,8 @@ holo reverse gba build '.\meu-jogo.gba' '.\meu-jogo.exe' `
 Em uma máquina offline, use o script com `-SourceDir` apontando para um checkout local que contenha o commit fixado do motor e com as dependências de Cargo no cache. As exportações executam ferramentas locais e dispensam modelos de IA.
 
 O EXE inclui o menu, a DLL de código nativo e o runtime. Ao jogar, selecione a mesma ROM usada na compilação. O launcher procura uma cópia compatível ao lado do EXE e confere tamanho e SHA-256. Os saves ficam em `%LOCALAPPDATA%\HOLO\GBA\saves`. A execução usa BIOS de alto nível, sem arquivo de BIOS externo.
+
+Em **Configurações**, selecione um controle detectado, o modo automático ou só teclado. O SDL3 mapeia 8BitDo em modos reconhecidos e controles PlayStation como DualShock 4 e DualSense. No DualShock 3, a detecção depende do driver instalado no Windows. O padrão GBA/Nintendo usa A no botão da direita. O padrão Xbox/PlayStation usa A no botão de baixo. Em **Vídeo**, escolha a cadência do jogo ou limite a apresentação a 30, 45 ou 60 FPS. O VSync é aplicado quando o renderizador gráfico o oferece. O EXE lembra essas preferências por usuário. [SDL Gamepads](https://wiki.libsdl.org/SDL3/CategoryGamepad) · [Driver do DualShock 3](https://wiki.libsdl.org/SDL3/SDL_HINT_JOYSTICK_HIDAPI_PS3_SIXAXIS_DRIVER)
 
 O adaptador usa o mesmo processo para cada ROM. Ele perfila saltos em memória, recompila blocos alcançáveis e interpreta caminhos que ainda não têm tradução. Antes de publicar o EXE, o HOLO compara a imagem do quadro 120 entre o interpretador e a tradução e exige que a tradução tenha executado código nativo. A verificação cobre o início do jogo. A compatibilidade com o restante depende da ROM e do hardware que ela usa. [Motor fixado e código-fonte](https://github.com/JRickey/gba-recomp/tree/de4edf59b872d887046d6a3b005e2df551b6d44c)
 

@@ -1,19 +1,445 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 0a1b744..a508444 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -667,6 +667,15 @@ dependencies = [
+  "error-code",
+ ]
+ 
++[[package]]
++name = "cmake"
++version = "0.1.58"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
++dependencies = [
++ "cc",
++]
++
+ [[package]]
+ name = "codespan-reporting"
+ version = "0.12.0"
+@@ -3225,6 +3234,7 @@ dependencies = [
+  "menu",
+  "recomp-core",
+  "screen",
++ "sdl3",
+  "sha2",
+  "softbuffer",
+  "toml",
+@@ -3313,6 +3323,12 @@ dependencies = [
+  "windows-sys 0.61.2",
+ ]
+ 
++[[package]]
++name = "rpkg-config"
++version = "0.1.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "5a2d2f3481209a6b42eec2fbb49063fb4e8d35b57023401495d4fe0f85c817f0"
++
+ [[package]]
+ name = "rusqlite"
+ version = "0.32.1"
+@@ -3431,6 +3447,100 @@ dependencies = [
+  "tiny-skia",
+ ]
+ 
++[[package]]
++name = "sdl3"
++version = "0.22.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "68fa206a2da1250b294edc95defee46fa6e61a04aaff0ca69c0352e23c351166"
++dependencies = [
++ "bitflags 2.13.0",
++ "libc",
++ "sdl3-image-sys",
++ "sdl3-mixer-sys",
++ "sdl3-sys",
++ "sdl3-ttf-sys",
++]
++
++[[package]]
++name = "sdl3-image-src"
++version = "3.4.8"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f77980b408defef1b774b067b8f19d8dd0f2e19f39e0859b13a16211b38f046a"
++
++[[package]]
++name = "sdl3-image-sys"
++version = "0.7.1+SDL-image-3.4.8"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "0eeed3ac9786736021364dae342070ac3e9e0074b420b130d70a37ed4b879cdd"
++dependencies = [
++ "cmake",
++ "pkg-config",
++ "rpkg-config",
++ "sdl3-image-src",
++ "sdl3-sys",
++ "vcpkg",
++]
++
++[[package]]
++name = "sdl3-mixer-src"
++version = "3.2.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3879e5ff30c2328cbfee1d21fbfdc614d08a20041f492094ca4616febdf63a9d"
++
++[[package]]
++name = "sdl3-mixer-sys"
++version = "0.7.1+SDL-mixer-3.2.6"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a08b399e5473cd8fbcbe72892f945f3d10ecfd0587638c0b447aed0366662f50"
++dependencies = [
++ "cmake",
++ "pkg-config",
++ "rpkg-config",
++ "sdl3-mixer-src",
++ "sdl3-sys",
++ "vcpkg",
++]
++
++[[package]]
++name = "sdl3-src"
++version = "3.4.22"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2cbd7913d7516da9b6b06701ef3b0b6f0aaba998d3ab8845c87cddd649ba30bd"
++
++[[package]]
++name = "sdl3-sys"
++version = "0.7.4+SDL-3.4.22"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "bc59faf6b7d40cad5afe0c52d75a5d0b32dd147fa1dede33dc938fa34c892aec"
++dependencies = [
++ "cc",
++ "cmake",
++ "pkg-config",
++ "rpkg-config",
++ "sdl3-src",
++ "vcpkg",
++]
++
++[[package]]
++name = "sdl3-ttf-src"
++version = "3.2.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f28923d2ce72ff317d8eb7cec97ddfb8f351c330d7bcbf8c76e91332122c93b3"
++
++[[package]]
++name = "sdl3-ttf-sys"
++version = "0.7.2+SDL-ttf-3.2.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1af01a48820050da8beb1c38aa8b7f1dd4cd967d449a5d7a79a2b08a7392c312"
++dependencies = [
++ "cmake",
++ "pkg-config",
++ "rpkg-config",
++ "sdl3-sys",
++ "sdl3-ttf-src",
++ "vcpkg",
++]
++
+ [[package]]
+ name = "self_cell"
+ version = "1.2.2"
+diff --git a/crates/recomp/Cargo.toml b/crates/recomp/Cargo.toml
+index e076284..c67fd74 100644
+--- a/crates/recomp/Cargo.toml
++++ b/crates/recomp/Cargo.toml
+@@ -15,6 +15,7 @@ softbuffer = "0.4"
+ libloading = "0.8"
+ cpal = "0.16"
+ gilrs = "0.11.2"
++sdl3 = { version = "=0.22.1", features = ["build-from-source-static"] }
+ input-config = { version = "0.2.0", path = "../input-config" }
+ screen = { version = "0.2.0", path = "../screen" }
+ menu = { version = "0.2.0", path = "../menu" }
+diff --git a/crates/recomp/src/holo_pad.rs b/crates/recomp/src/holo_pad.rs
+new file mode 100644
+index 0000000..56a2a1f
+--- /dev/null
++++ b/crates/recomp/src/holo_pad.rs
+@@ -0,0 +1,182 @@
++//! SDL-mapped controllers used by the HOLO launcher and play session.
++
++use std::time::{Duration, Instant};
++
++use input_config::Button as Gba;
++use sdl3::gamepad::{Axis, Button, Gamepad};
++use sdl3::joystick::JoystickId;
++use sdl3::{EventPump, GamepadSubsystem, Sdl};
++
++const DEADZONE: i16 = 12_000;
++
++#[derive(Clone, Copy)]
++enum Layout {
++    Gba,
++    Western,
++}
++
++pub struct Input {
++    pub buttons: u16,
++    pub guide: bool,
++}
++
++struct Device {
++    id: JoystickId,
++    key: String,
++    name: String,
++}
++
++pub struct Controller {
++    gamepad: Option<Gamepad>,
++    pads: GamepadSubsystem,
++    events: EventPump,
++    _sdl: Sdl,
++    requested: String,
++    layout: Layout,
++    next_scan: Instant,
++}
++
++fn sdl() -> Result<Sdl, String> {
++    sdl3::hint::set("SDL_JOYSTICK_HIDAPI_PS3", "1");
++    sdl3::hint::set("SDL_JOYSTICK_HIDAPI_PS3_SIXAXIS_DRIVER", "1");
++    sdl3::init().map_err(|error| error.to_string())
++}
++
++fn devices(pads: &GamepadSubsystem) -> Result<Vec<Device>, String> {
++    let mut devices: Vec<Device> = Vec::new();
++    for id in pads.gamepads().map_err(|error| error.to_string())? {
++        let name = pads.name_for_id(id).unwrap_or_else(|_| "Gamepad".into());
++        let identity = pads
++            .path_for_id(id)
++            .ok()
++            .filter(|path| !path.is_empty())
++            .unwrap_or_else(|| {
++                let index = devices.iter().filter(|device| device.name == name).count();
++                format!("{name}#{index}")
++            });
++        devices.push(Device {
++            id,
++            key: crate::rom_sha256(identity.as_bytes()),
++            name,
++        });
++    }
++    Ok(devices)
++}
++
++pub fn list() -> Result<(), String> {
++    let sdl = sdl()?;
++    let pads = sdl.gamepad().map_err(|error| error.to_string())?;
++    for device in devices(&pads)? {
++        let name = device.name.replace(char::is_control, " ");
++        println!("gamepad\t{}\t{name}", device.key);
++    }
++    Ok(())
++}
++
++impl Controller {
++    pub fn new(requested: &str, layout: &str) -> Result<Self, String> {
++        if requested != "auto"
++            && (requested.len() != 64 || !requested.bytes().all(|byte| byte.is_ascii_hexdigit()))
++        {
++            return Err("invalid device selection".into());
++        }
++        let layout = match layout {
++            "gba" => Layout::Gba,
++            "western" => Layout::Western,
++            _ => return Err("invalid gamepad layout".into()),
++        };
++        let sdl = sdl()?;
++        let pads = sdl.gamepad().map_err(|error| error.to_string())?;
++        let events = sdl.event_pump().map_err(|error| error.to_string())?;
++        Ok(Self {
++            gamepad: None,
++            pads,
++            events,
++            _sdl: sdl,
++            requested: requested.into(),
++            layout,
++            next_scan: Instant::now(),
++        })
++    }
++
++    pub fn poll(&mut self) -> Option<Input> {
++        for _ in self.events.poll_iter() {}
++        if !self.gamepad.as_ref().is_some_and(Gamepad::connected) {
++            self.gamepad = None;
++            if Instant::now() >= self.next_scan {
++                self.next_scan = Instant::now() + Duration::from_millis(500);
++                self.gamepad = devices(&self.pads)
++                    .ok()?
++                    .into_iter()
++                    .filter(|device| self.requested == "auto" || device.key == self.requested)
++                    .find_map(|device| self.pads.open(device.id).ok());
++            }
++        }
++        let pad = self.gamepad.as_ref()?;
++        Some(input(
++            self.layout,
++            |button| pad.button(button),
++            pad.axis(Axis::LeftX),
++            pad.axis(Axis::LeftY),
++        ))
++    }
++}
++
++fn input(layout: Layout, pressed: impl Fn(Button) -> bool, x: i16, y: i16) -> Input {
++    let (a, b) = match layout {
++        Layout::Gba => (Button::East, Button::South),
++        Layout::Western => (Button::South, Button::East),
++    };
++    let bindings = [
++        (Gba::A, pressed(a)),
++        (Gba::B, pressed(b)),
++        (Gba::Select, pressed(Button::Back)),
++        (Gba::Start, pressed(Button::Start)),
++        (Gba::Up, pressed(Button::DPadUp) || y < -DEADZONE),
++        (Gba::Down, pressed(Button::DPadDown) || y > DEADZONE),
++        (Gba::Left, pressed(Button::DPadLeft) || x < -DEADZONE),
++        (Gba::Right, pressed(Button::DPadRight) || x > DEADZONE),
++        (Gba::L, pressed(Button::LeftShoulder)),
++        (Gba::R, pressed(Button::RightShoulder)),
++    ];
++    // Opposite directions can come from the D-pad and stick at the same time.
++    // Treat the conflicting axis as centered.
++    let mut buttons = bindings
++        .into_iter()
++        .filter(|(_, down)| *down)
++        .fold(0, |all, (b, _)| all | b.bit());
++    for pair in [
++        Gba::Up.bit() | Gba::Down.bit(),
++        Gba::Left.bit() | Gba::Right.bit(),
++    ] {
++        if buttons & pair == pair {
++            buttons &= !pair;
++        }
++    }
++    Input {
++        buttons,
++        guide: pressed(Button::Guide),
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn maps_both_layouts_and_ignores_stick_drift() {
++        let buttons =
++            |button| matches!(button, Button::East | Button::Guide | Button::LeftShoulder);
++        let gba = input(Layout::Gba, buttons, 11_999, -13_000);
++        assert_eq!(gba.buttons, Gba::A.bit() | Gba::L.bit() | Gba::Up.bit());
++        assert!(gba.guide);
++        assert_eq!(
++            input(Layout::Western, buttons, 0, 0).buttons,
++            Gba::B.bit() | Gba::L.bit()
++        );
++        assert_eq!(
++            input(Layout::Gba, |b| matches!(b, Button::DPadRight), -25_000, 0).buttons,
++            0
++        );
++    }
++}
+diff --git a/crates/recomp/src/holo_video.rs b/crates/recomp/src/holo_video.rs
+new file mode 100644
+index 0000000..dde7b14
+--- /dev/null
++++ b/crates/recomp/src/holo_video.rs
+@@ -0,0 +1,61 @@
++use std::time::{Duration, Instant};
++
++/// Presentation deadlines, independent of CPU, PPU and audio scheduling.
++pub struct FrameLimit {
++    interval: Option<Duration>,
++    next: Option<Instant>,
++}
++
++impl FrameLimit {
++    pub fn new(setting: &str) -> Result<Self, String> {
++        let interval = match setting {
++            "0" => None,
++            "30" | "45" | "60" => {
++                let fps = setting.parse::<u64>().expect("supported frame limit");
++                Some(Duration::from_nanos(1_000_000_000 / fps))
++            }
++            _ => return Err("HOLO frame limit must be 0, 30, 45 or 60".into()),
++        };
++        Ok(Self {
++            interval,
++            next: None,
++        })
++    }
++
++    pub fn allow(&mut self, now: Instant) -> bool {
++        let Some(interval) = self.interval else {
++            return true;
++        };
++        if self.next.is_some_and(|next| now < next) {
++            return false;
++        }
++        // Keep the cadence through small scheduling jitter. Missed presentation
++        // deadlines after a pause never queue frames for catch-up.
++        self.next = Some(
++            self.next
++                .map(|next| next + interval)
++                .filter(|&next| next > now)
++                .unwrap_or(now + interval),
++        );
++        true
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn limits_presentation_without_catching_up_or_blocking() {
++        let mut cap = FrameLimit::new("30").unwrap();
++        let start = Instant::now();
++        assert!(cap.allow(start));
++        assert!(!cap.allow(start + Duration::from_millis(16)));
++        assert!(cap.allow(start + Duration::from_millis(34)));
++        let resumed = start + Duration::from_secs(20);
++        assert!(cap.allow(resumed));
++        assert!(!cap.allow(resumed));
++        assert!(FrameLimit::new("0").unwrap().allow(resumed));
++        assert!(FrameLimit::new("invalid").is_err());
++    }
++}
 diff --git a/crates/recomp/src/main.rs b/crates/recomp/src/main.rs
-index 9b511e5..eeb718f 100644
+index 9b511e5..00cbab8 100644
 --- a/crates/recomp/src/main.rs
 +++ b/crates/recomp/src/main.rs
-@@ -31,6 +31,10 @@ const LIB_EXT: &str = if cfg!(windows) {
+@@ -9,6 +9,8 @@ use std::process::ExitCode;
+ 
+ use recomp_core::{analyze, build_library, labels, Compiler, FileLabels, LabelSource};
+ 
++mod holo_pad;
++mod holo_video;
+ mod packfile;
+ mod play;
+ 
+@@ -31,6 +33,10 @@ const LIB_EXT: &str = if cfg!(windows) {
  
  fn main() -> ExitCode {
      let args: Vec<String> = std::env::args().skip(1).collect();
 +    if args.as_slice() == ["--holo-api"] {
-+        println!("holo-gba 1");
++        println!("holo-gba 2");
 +        return ExitCode::SUCCESS;
 +    }
      // Version probe (the launcher uses this as a stale-binary handshake).
      if args.first().map(String::as_str) == Some("--version") {
          println!("recomp {}", env!("CARGO_PKG_VERSION"));
-@@ -2565,6 +2569,10 @@ names only; the local iwram snapshot is never exported)",
+@@ -49,6 +55,7 @@ fn main() -> ExitCode {
+         return ExitCode::SUCCESS;
+     }
+     let result = match args.first().map(String::as_str) {
++        Some("--holo-gamepads") => holo_pad::list(),
+         Some("dis") => cmd_dis(&args[1..]),
+         Some("entry-scan") => cmd_entry_scan(&args[1..]),
+         Some("run") => cmd_run(&args[1..]),
+@@ -2565,6 +2572,10 @@ names only; the local iwram snapshot is never exported)",
  /// Single-line terminal build progress: bar, percent, phase label.
  fn term_progress(pct: u8, msg: &str) {
      use std::io::Write;
@@ -25,28 +451,84 @@ index 9b511e5..eeb718f 100644
      eprint!(
          "\r\x1b[K  [{}{}] {pct:>3}%  {msg}",
 diff --git a/crates/recomp/src/play.rs b/crates/recomp/src/play.rs
-index 32db16d..91c0ab2 100644
+index 32db16d..f4a13dc 100644
 --- a/crates/recomp/src/play.rs
 +++ b/crates/recomp/src/play.rs
-@@ -939,6 +939,8 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -145,6 +145,8 @@ struct PlayApp {
+     icfg: input_config::InputConfig,
+     key_pairs: Vec<(KeyCode, u16)>,
+     pad: Option<gilrs::Gilrs>,
++    holo_pad: Option<crate::holo_pad::Controller>,
++    holo_frame_limit: crate::holo_video::FrameLimit,
+     /// Physical keys currently held, reconstructed from key press/release
+     /// events — winit's event-driven equivalent of minifb's `is_key_down`.
+     held: HashSet<KeyCode>,
+@@ -358,6 +360,17 @@ impl PlayApp {
+                 nav.open |= gp.is_pressed(Gb::Mode);
+             }
+         }
++        if let Some(input) = self.holo_pad.as_mut().and_then(|pad| pad.poll()) {
++            use input_config::Button as Gba;
++            keys &= !input.buttons;
++            nav.up |= input.buttons & Gba::Up.bit() != 0;
++            nav.down |= input.buttons & Gba::Down.bit() != 0;
++            nav.left |= input.buttons & Gba::Left.bit() != 0;
++            nav.right |= input.buttons & Gba::Right.bit() != 0;
++            nav.confirm |= input.buttons & Gba::A.bit() != 0;
++            nav.cancel |= input.buttons & Gba::B.bit() != 0;
++            nav.open |= input.guide;
++        }
+         (keys, nav)
+     }
+ 
+@@ -889,8 +902,10 @@ impl ApplicationHandler for PlayApp {
+ 
+         // Resolve the visible image (temporal response + color LUT) and
+         // present it (downstream of production, never the pacing source).
+-        self.temporal.compose(&self.lut, &mut self.rgba);
+-        self.present_rgba();
++        if self.holo_frame_limit.allow(Instant::now()) {
++            self.temporal.compose(&self.lut, &mut self.rgba);
++            self.present_rgba();
++        }
+     }
+ 
+     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+@@ -939,6 +954,12 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
      let mut bios_arg: Option<String> = None;
      let mut no_bios = false;
      let mut gamedb_arg: Option<String> = None;
 +    let mut holo_library = None;
 +    let mut holo_save = None;
++    let mut holo_controller = "auto";
++    let mut holo_layout = "gba";
++    let mut holo_frame_limit = crate::holo_video::FrameLimit::new("0")?;
++    let mut holo_vsync = None;
      let mut it = args.iter();
      while let Some(arg) = it.next() {
          match arg.as_str() {
-@@ -948,6 +950,8 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -948,6 +969,20 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
              "--record-labels" => FALLBACK_COLLECT.store(true, Ordering::Relaxed),
              "--bios" => bios_arg = Some(it.next().ok_or("--bios needs a value")?.to_string()),
              "--no-bios" => no_bios = true,
 +            "--holo-library" => holo_library = Some(it.next().ok_or("--holo-library needs a path")?),
 +            "--holo-save" => holo_save = Some(it.next().ok_or("--holo-save needs a path")?),
++            "--holo-controller" => holo_controller = it.next().ok_or("--holo-controller needs a choice")?,
++            "--holo-layout" => holo_layout = it.next().ok_or("--holo-layout needs a choice")?,
++            "--holo-fps" => {
++                holo_frame_limit = crate::holo_video::FrameLimit::new(it.next().ok_or("--holo-fps needs a choice")?)?;
++            }
++            "--holo-vsync" => {
++                holo_vsync = Some(match it.next().map(String::as_str) {
++                    Some("on") => true,
++                    Some("off") => false,
++                    _ => return Err("--holo-vsync must be on or off".into()),
++                });
++            }
              "--gamedb" => gamedb_arg = Some(it.next().ok_or("--gamedb needs a value")?.to_string()),
              other if rom_path.is_none() => rom_path = Some(other.to_string()),
              other => return Err(format!("unexpected argument {other:?}")),
-@@ -968,6 +972,11 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -968,6 +1003,11 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
          Some(Err(e)) => return Err(e),
          None => None,
      };
@@ -58,7 +540,7 @@ index 32db16d..91c0ab2 100644
      let rom_path = match (&rom_path, &manifest) {
          (Some(p), _) => p.clone(),
          (None, Some(m)) => {
-@@ -990,7 +999,7 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -990,7 +1030,7 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
              ));
          }
      }
@@ -67,7 +549,7 @@ index 32db16d..91c0ab2 100644
  
      // Product boot path: real BIOS when an image is installed (explicit --bios
      // > the launcher-installed image via the shared resolution), BIOS HLE
-@@ -1049,7 +1058,14 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+@@ -1049,7 +1089,14 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
      // — under interpreter=false (a *full recomp*) failing to load it is fatal,
      // and so is any dispatch miss later. Developer path: per-user cache, built
      // on first launch. The product bar is full speed at full accuracy.
@@ -83,3 +565,48 @@ index 32db16d..91c0ab2 100644
          if interp_only && !m.interpreter {
              return Err("--interp is not available in a full-recomp package".into());
          }
+@@ -1118,7 +1165,10 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+     // armed when the stock driver is present so the enhanced path is ready the
+     // instant it's selected; it's read-only, so arming it always is free of
+     // correctness risk.
+-    let av = input_config::AvConfig::load();
++    let mut av = input_config::AvConfig::load();
++    if let Some(vsync) = holo_vsync {
++        av.video_vsync = vsync;
++    }
+     machine.bus.tap_channels = true;
+     let desc = arm_audio_hle(
+         &mut machine,
+@@ -1148,9 +1198,20 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+             (key, b.bit())
+         })
+         .collect();
+-    let pad = match icfg.device {
+-        input_config::Device::Gamepad => build_gilrs(),
+-        input_config::Device::Keyboard => None,
++    let pad = match (holo_library.is_some(), icfg.device) {
++        (false, input_config::Device::Gamepad) => build_gilrs(),
++        _ => None,
++    };
++    let holo_pad = if holo_library.is_some() && holo_controller != "keyboard" {
++        match crate::holo_pad::Controller::new(holo_controller, holo_layout) {
++            Ok(pad) => Some(pad),
++            Err(error) => {
++                eprintln!("gamepad: {error}; keyboard remains available");
++                None
++            }
++        }
++    } else {
++        None
+     };
+ 
+     // Screen simulation (see crates/screen): temporal response on the emulated-
+@@ -1219,6 +1280,8 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+         icfg,
+         key_pairs,
+         pad,
++        holo_pad,
++        holo_frame_limit,
+         held: HashSet::new(),
+         av,
+         screen_kind,

@@ -94,7 +94,7 @@ namespace HoloStudio
             Play.Margin = new Thickness(0, 0, 8, 0);
             Play.IsDefault = true;
             row.Children.Add(Play);
-            Controls = Action("Controles", false);
+            Controls = Action("Configurações", false);
             Controls.Margin = new Thickness(0, 0, 8, 0);
             Grid.SetColumn(Controls, 1);
             row.Children.Add(Controls);
@@ -137,17 +137,17 @@ namespace HoloStudio
             hero.Background = new LinearGradientBrush(palette.Glow, (Color)ColorConverter.ConvertFromString("#172235"), 26);
         }
 
-        private static Brush Brush(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
+        internal static Brush Brush(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
 
-        private static TextBlock Text(string value, double size, string color, FontWeight weight)
+        internal static TextBlock Text(string value, double size, string color, FontWeight weight)
         {
             return new TextBlock { Text = value, FontSize = size, Foreground = Brush(color), FontWeight = weight };
         }
 
-        private static Button Action(string content, bool primary)
+        internal static Button Action(string content, bool primary)
         {
             var button = new Button {
-                Content = content, Height = 45, Padding = new Thickness(13, 0, 13, 0),
+                Content = content, Height = 45, MinWidth = primary ? 0 : 66, Padding = new Thickness(13, 0, 13, 0),
                 Foreground = Brush(primary ? "#101B22" : "#E7EFF8"),
                 Background = Brush("#213046"), BorderBrush = Brush("#42536A"),
                 BorderThickness = new Thickness(primary ? 0 : 1), FontWeight = FontWeights.SemiBold,
@@ -158,6 +158,7 @@ namespace HoloStudio
             border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
             border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
             border.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding("BorderThickness") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
+            border.SetBinding(Border.PaddingProperty, new System.Windows.Data.Binding("Padding") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
             var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
             presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
             presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);

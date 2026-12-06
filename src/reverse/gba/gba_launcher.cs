@@ -1,5 +1,6 @@
 using Microsoft.Win32;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -32,6 +33,8 @@ namespace HoloStudio
         private readonly EmbeddedGame package;
         private readonly GbaMenuLook menu = new GbaMenuLook();
         private readonly Window window;
+        private readonly string data, preferences;
+        private GbaOptions options;
         private string rom;
         private bool working;
 
@@ -53,6 +56,12 @@ namespace HoloStudio
         private GbaGame(EmbeddedGame package, string initialRom)
         {
             this.package = package;
+            string local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+            if (string.IsNullOrWhiteSpace(local))
+                local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            data = Path.Combine(local, "HOLO", "GBA");
+            preferences = Path.Combine(data, "options.txt");
+            options = GbaOptions.Load(preferences);
             var settings = package.Settings;
             menu.Apply(settings.Title, settings.Subtitle, settings.PlayLabel, GbaPalette.Find(settings.Palette));
             window = new Window {
@@ -64,9 +73,7 @@ namespace HoloStudio
             menu.Play.Click += async (sender, e) => await Play();
             menu.ChooseRom.Click += async (sender, e) => await PickRom();
             menu.Exit.Click += (sender, e) => window.Close();
-            menu.Controls.Click += (sender, e) => MessageBox.Show(window,
-                "Setas   Movimento\nZ / X   A / B\nA / S   L / R\nEnter   Start\nShift direito   Select\nEsc   Menu e configurações",
-                "Controles padrão", MessageBoxButton.OK, MessageBoxImage.Information);
+            menu.Controls.Click += async (sender, e) => await Configure();
             window.Closing += (sender, e) => { e.Cancel = working; };
             window.Loaded += async (sender, e) => {
                 if (initialRom != null) {
@@ -161,24 +168,22 @@ namespace HoloStudio
         {
             if (working || rom == null && !await PickRom()) return;
             SetWorking(true, "Iniciando o jogo…");
-            string local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
-            if (string.IsNullOrWhiteSpace(local))
-                local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string data = Path.Combine(local,
-                "HOLO", "GBA", "saves");
-            string save = Path.Combine(data, package.Settings.RomSha256 + ".sav");
+            string saves = Path.Combine(data, "saves");
+            string save = Path.Combine(saves, package.Settings.RomSha256 + ".sav");
             string work = Path.Combine(Path.GetTempPath(), "holo-gba-play-" + Guid.NewGuid().ToString("N"));
             string runtime = Path.Combine(work, "gba-runtime.exe");
             string code = Path.Combine(work, "cartridge.dll");
             string issue = null;
             try {
-                Directory.CreateDirectory(data);
+                Directory.CreateDirectory(saves);
                 using (LockSave(save + ".lock"))
                 using (await Task.Run(() => OpenRom(rom))) {
                     Directory.CreateDirectory(work);
                     await Task.Run(() => package.Extract(runtime, code));
                     var start = new ProcessStartInfo(runtime, string.Join(" ", new[] {
-                        "play", rom, "--no-bios", "--holo-library", code, "--holo-save", save, "--status"
+                        "play", rom, "--no-bios", "--holo-library", code, "--holo-save", save,
+                        "--holo-controller", options.Controller, "--holo-layout", options.Layout,
+                        "--holo-fps", options.Limit, "--holo-vsync", options.Vsync ? "on" : "off", "--status"
                     }.Select(Quote).ToArray())) {
                         WorkingDirectory = work, UseShellExecute = false, CreateNoWindow = true,
                         RedirectStandardOutput = true, RedirectStandardError = true,
@@ -206,6 +211,56 @@ namespace HoloStudio
                 SetWorking(false, issue ?? RomStatus());
             }
             if (issue != null) MessageBox.Show(window, issue, "Erro ao iniciar o jogo", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        private async Task Configure()
+        {
+            if (working) return;
+            SetWorking(true, "Buscando controles conectados…");
+            List<GbaOption> devices = null;
+            try { devices = await Task.Run(() => DetectGamepads()); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (Win32Exception) { }
+            finally { SetWorking(false, RomStatus()); }
+
+            var updated = options.Show(window, devices);
+            if (updated == null) return;
+            try {
+                updated.Save(preferences);
+                options = updated;
+            }
+            catch (Exception error) {
+                if (!(error is IOException || error is UnauthorizedAccessException)) throw;
+                MessageBox.Show(window, error.Message, "Salvar configurações", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private List<GbaOption> DetectGamepads()
+        {
+            string work = Path.Combine(Path.GetTempPath(), "holo-gba-options-" + Guid.NewGuid().ToString("N"));
+            string runtime = Path.Combine(work, "gba-runtime.exe");
+            Directory.CreateDirectory(work);
+            try {
+                package.Extract(runtime, null);
+                var start = new ProcessStartInfo(runtime, "--holo-gamepads") {
+                    WorkingDirectory = work, UseShellExecute = false, CreateNoWindow = true,
+                    RedirectStandardOutput = true, RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+                };
+                using (var process = Process.Start(start)) {
+                    Task<string> output = process.StandardOutput.ReadToEndAsync();
+                    Task<string> errors = ReadErrors(process.StandardError);
+                    if (!process.WaitForExit(8000)) {
+                        process.Kill();
+                        process.WaitForExit();
+                        throw new IOException("O motor excedeu o tempo de detecção dos controles.");
+                    }
+                    if (process.ExitCode != 0) throw new IOException(errors.GetAwaiter().GetResult());
+                    return GbaOptions.Detected(output.GetAwaiter().GetResult());
+                }
+            }
+            finally { DeleteTemporary(runtime, null, work); }
         }
 
         private static FileStream LockSave(string path)
@@ -238,7 +293,7 @@ namespace HoloStudio
         {
             try {
                 File.Delete(runtime);
-                File.Delete(code);
+                if (code != null) File.Delete(code);
                 if (Directory.Exists(work)) Directory.Delete(work);
             }
             catch (IOException) { }
@@ -256,7 +311,7 @@ namespace HoloStudio
         private void SetWorking(bool value, string status)
         {
             working = value;
-            menu.Play.IsEnabled = menu.ChooseRom.IsEnabled = menu.Exit.IsEnabled = !value;
+            menu.Play.IsEnabled = menu.ChooseRom.IsEnabled = menu.Controls.IsEnabled = menu.Exit.IsEnabled = !value;
             menu.Status.Text = status;
             menu.Status.ToolTip = status;
         }
@@ -307,7 +362,7 @@ namespace HoloStudio
                 if (file.Length != archiveLength) throw InvalidPackage();
                 file.Position = runtimeOffset;
                 Copy(file, runtime, runtimeLength);
-                Copy(file, code, codeLength);
+                if (code != null) Copy(file, code, codeLength);
             }
         }
 

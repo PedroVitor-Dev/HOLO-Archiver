@@ -15,7 +15,7 @@ use super::super::compiler::{executable_header, on_path, windows::CompilerJob};
 use super::super::{Source, invalid, write_new};
 use super::inspect;
 
-const API: &str = "holo-gba 1";
+const API: &str = "holo-gba 2";
 const CHECK_FRAMES: u32 = 120;
 const ARTIFACT_LIMIT: u64 = 256 * 1024 * 1024;
 const BUILD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
@@ -23,7 +23,9 @@ const TOOL_TIMEOUT: Duration = Duration::from_secs(120);
 const PACKAGE_MARKER: &[u8; 16] = b"HOLO-GBA-EXE-001";
 const SHARED_MENU: &str = include_str!("../../../studio/GbaMenu.cs");
 const MENU_HOST: &str = include_str!("gba_launcher.cs");
+const MENU_OPTIONS: &str = include_str!("gba_options.cs");
 const BACKEND_LICENSE: &str = include_str!("../../../tools/gba-recomp.LICENSE.txt");
+const GAMEPAD_LICENSE: &str = include_str!("../../../tools/gba-input.LICENSE.txt");
 const BACKEND_NAME: &str = "holo-gba-recomp.exe";
 
 pub struct BuildSettings<'a> {
@@ -349,7 +351,9 @@ fn compile_menu(work: &Path, cancelled: &AtomicBool) -> io::Result<PathBuf> {
     }
     fs::write(work.join("GbaMenu.cs"), SHARED_MENU)?;
     fs::write(work.join("GbaLauncher.cs"), MENU_HOST)?;
+    fs::write(work.join("GbaOptions.cs"), MENU_OPTIONS)?;
     fs::write(work.join("GbaRuntime.LICENSE.txt"), BACKEND_LICENSE)?;
+    fs::write(work.join("GbaInput.LICENSE.txt"), GAMEPAD_LICENSE)?;
     let mut command = Command::new(compiler);
     command.current_dir(work).args([
         "/nologo",
@@ -360,9 +364,11 @@ fn compile_menu(work: &Path, cancelled: &AtomicBool) -> io::Result<PathBuf> {
         "/optimize+",
         "/warnaserror",
         "/resource:GbaRuntime.LICENSE.txt,GbaRuntime.LICENSE.txt",
+        "/resource:GbaInput.LICENSE.txt,GbaInput.LICENSE.txt",
         "/out:menu.exe",
         "GbaMenu.cs",
         "GbaLauncher.cs",
+        "GbaOptions.cs",
     ]);
     for reference in [
         "System.Runtime.Serialization.dll",

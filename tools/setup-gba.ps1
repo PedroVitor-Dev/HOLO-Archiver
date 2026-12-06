@@ -2,7 +2,8 @@
 param(
     [switch]$Fetch,
     [string]$SourceDir,
-    [string]$Destination = (Join-Path $env:LOCALAPPDATA 'HOLO\GBA\tools')
+    [string]$Destination = (Join-Path $env:LOCALAPPDATA 'HOLO\GBA\tools'),
+    [string]$BuildDir = (Join-Path $env:LOCALAPPDATA 'HOLO\GBA\b')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,9 +11,10 @@ $repo = 'https://github.com/JRickey/gba-recomp.git'
 $revision = 'de4edf59b872d887046d6a3b005e2df551b6d44c'
 $target = 'x86_64-pc-windows-msvc'
 $root = Split-Path -Parent $PSScriptRoot
-$checkout = Join-Path $root 'target\gba-recomp-source'
-$artifactDir = Join-Path $root 'target\gba-recomp-build'
 $patch = Join-Path $PSScriptRoot 'gba-recomp.patch'
+$patchId = (Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.Substring(0,12).ToLowerInvariant()
+$checkout = Join-Path $root "target\gba-recomp-$patchId"
+$artifactDir = [IO.Path]::GetFullPath($BuildDir)
 $destinationPath = [IO.Path]::GetFullPath($Destination)
 
 function Invoke-Checked([string]$Command, [string[]]$Arguments) {
@@ -43,12 +45,30 @@ if ($head -ne $revision) { Invoke-Checked git @('-C', $checkout, 'checkout', '--
 & git -C $checkout apply --reverse --check $patch 2>$null
 if ($LASTEXITCODE -ne 0) { Invoke-Checked git @('-C', $checkout, 'apply', '--', $patch) }
 
+$vswhere = Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (Test-Path -LiteralPath $vswhere) {
+    $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if ($vs) {
+        if (-not (Get-Command cl -ErrorAction SilentlyContinue) -or $env:VSCMD_ARG_TGT_ARCH -ne 'x64') {
+            $shell = Join-Path $vs 'Common7\Tools\Launch-VsDevShell.ps1'
+            & $shell -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+        }
+        $vsCmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake'
+        $env:PATH = "$(Join-Path $vsCmake 'CMake\bin');$(Join-Path $vsCmake 'Ninja');$env:PATH"
+    }
+}
+if (@(Get-Command cl,cmake,ninja -ErrorAction SilentlyContinue).Count -ne 3) {
+    throw 'Use Visual Studio Build Tools with Desktop development with C++ and C++ CMake tools for Windows.'
+}
+
 Push-Location -LiteralPath $checkout
 $previousFlags = $env:CARGO_ENCODED_RUSTFLAGS
 $previousLto = $env:CARGO_PROFILE_DIST_LTO
+$previousGenerator = $env:CMAKE_GENERATOR
 try {
     $env:CARGO_ENCODED_RUSTFLAGS = "-C$([char]31)target-feature=+crt-static"
     $env:CARGO_PROFILE_DIST_LTO = 'thin'
+    $env:CMAKE_GENERATOR = 'Ninja'
     if ($Fetch) { Invoke-Checked cargo @('fetch', '--locked', '--target', $target) }
     Invoke-Checked cargo @('build', '--offline', '--locked', '--profile', 'dist', '--target', $target,
         '--target-dir', $artifactDir, '-p', 'recomp')
@@ -56,11 +76,12 @@ try {
 finally {
     $env:CARGO_ENCODED_RUSTFLAGS = $previousFlags
     $env:CARGO_PROFILE_DIST_LTO = $previousLto
+    $env:CMAKE_GENERATOR = $previousGenerator
     Pop-Location
 }
 
 $binary = Join-Path $artifactDir "$target\dist\recomp.exe"
-if ((& $binary --holo-api) -ne 'holo-gba 1' -or $LASTEXITCODE -ne 0) { throw 'Invalid HOLO GBA backend.' }
+if ((& $binary --holo-api) -ne 'holo-gba 2' -or $LASTEXITCODE -ne 0) { throw 'Invalid HOLO GBA backend.' }
 [IO.Directory]::CreateDirectory($destinationPath) | Out-Null
 $destinationFile = Join-Path $destinationPath 'holo-gba-recomp.exe'
 $staging = Join-Path $destinationPath ('.gba-' + [Guid]::NewGuid().ToString('N') + '.tmp')
