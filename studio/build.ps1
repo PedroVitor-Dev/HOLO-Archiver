@@ -26,7 +26,7 @@ try {
         "[assembly: System.Reflection.AssemblyVersion(""$version.0"")]",
         "[assembly: System.Reflection.AssemblyFileVersion(""$version.0"")]",
         "[assembly: System.Reflection.AssemblyInformationalVersion(""$version"")]"))
-    $references = @('System.Windows.Forms.dll', 'System.Runtime.Serialization.dll', 'System.Xaml.dll', 'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll',
+    $references = @('System.Windows.Forms.dll', 'System.Runtime.Serialization.dll', 'System.Net.Http.dll', 'System.Xaml.dll', 'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll',
         'WPF\PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
     $black = Join-Path $root 'assets\logo\Logo preto SF.png'
     $white = Join-Path $root 'assets\logo\Logo branco SF.png'

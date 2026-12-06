@@ -153,15 +153,22 @@
           <Border Name="OriginTarget" Style="{StaticResource RecompileCard}" Background="{DynamicResource B.Input}">
             <DockPanel LastChildFill="True">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                <Button Name="PickPs3Folder" Content="Pasta PS3…" Margin="0,0,8,0"/>
+                <Button Name="PickPs3Folder" Content="Pasta do jogo PS3…" Margin="0,0,8,0" Visibility="Collapsed"
+                        ToolTip="Selecione a pasta que contém PS3_GAME."/>
                 <Button Name="PickSource" Content="Escolher arquivo…" Style="{StaticResource Primary}"/>
               </StackPanel>
+              <Image Name="OriginGameCover" DockPanel.Dock="Left" Width="76" Height="76" Stretch="Uniform"
+                     Margin="0,0,12,0" Visibility="Collapsed" AutomationProperties.Name="Capa do jogo selecionado"/>
               <StackPanel VerticalAlignment="Center">
                 <TextBlock Name="SourceName" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Name="SourcePath" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                <TextBlock Name="OriginCoverCaption" Style="{StaticResource Muted}" Margin="0,4,0,0" Visibility="Collapsed"/>
               </StackPanel>
             </DockPanel>
           </Border>
+          <CheckBox Name="OnlineGameCovers" Content="Buscar capas de jogos pela internet" IsChecked="True"
+                    Foreground="{DynamicResource B.Text}" Margin="1,8,0,0"
+                    ToolTip="A busca usa dados públicos do jogo. O arquivo e o caminho local ficam no seu computador."/>
           <Border Name="ArchivePicker" Style="{StaticResource RecompileCard}" Margin="0,9,0,0" Visibility="Collapsed">
             <StackPanel>
               <DockPanel Margin="0,0,0,6">
@@ -186,9 +193,12 @@
         <StackPanel Name="AnalysisPage" Visibility="Collapsed">
           <DockPanel Margin="0,0,0,10">
             <Button Name="OpenInspector" DockPanel.Dock="Right" Content="Análise avançada…" Margin="10,0,0,0" VerticalAlignment="Center"/>
-            <StackPanel>
+            <Image Name="AnalysisGameCover" DockPanel.Dock="Left" Width="90" Height="90" Stretch="Uniform"
+                   Margin="0,0,12,0" Visibility="Collapsed" AutomationProperties.Name="Capa da origem"/>
+            <StackPanel VerticalAlignment="Center">
               <TextBlock Name="AnalysisTitle" Style="{StaticResource WizardTitle}" TextTrimming="CharacterEllipsis"/>
               <TextBlock Name="AnalysisSource" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+              <TextBlock Name="AnalysisCoverCaption" Style="{StaticResource Muted}" Margin="0,4,0,0" Visibility="Collapsed"/>
             </StackPanel>
           </DockPanel>
           <Border Style="{StaticResource RecompileCard}" Margin="0,0,0,10">

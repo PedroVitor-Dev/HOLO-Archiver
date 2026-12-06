@@ -43,8 +43,8 @@ namespace HoloStudio
                 "O HOLO reconhece a assinatura XEX. A tradução de código Xenon está no roteiro.", null, "xbox360"),
             new RecompileProfile("Nintendo Switch", "AArch64", "Recompilação de CPU",
                 "Use ELF AArch64, NRO ou NSO com seção de código sem compressão.", "AArch64", "switch"),
-            new RecompileProfile("PlayStation 3", "PowerPC64 · PPU", "Recompilação de CPU",
-                "Use ELF PowerPC64 ou uma pasta PS3 cujo EBOOT.BIN já esteja em ELF.", "PowerPC64", "ps3"),
+            new RecompileProfile("PlayStation 3", "PowerPC64 · PPU", "CPU experimental",
+                "Teste rotinas de CPU em ELF PowerPC64. Para uma pasta de jogo, o EBOOT.BIN precisa estar em ELF.", "PowerPC64", "ps3"),
         };
 
         public string Name { get; private set; }
@@ -162,6 +162,7 @@ namespace HoloStudio
             outputs.ItemsSource = RecompileOutput.All;
             outputs.SelectedIndex = 0;
             Wire();
+            WireCovers();
             WireGba();
             UpdateOrigin();
             Enter(Page.Origin);
@@ -293,6 +294,7 @@ namespace HoloStudio
             if (page != Page.Origin) return;
             RecompileProfile profile = SelectedProfile;
             Find<Button>("AutoPlatform").IsEnabled = profile != null;
+            Find<Button>("PickPs3Folder").Visibility = profile == RecompileProfile.All[5] ? Visibility.Visible : Visibility.Collapsed;
             Find<TextBlock>("PlatformNote").Text = profile != null ? profile.Description
                 : "Detecção automática ativa. O HOLO confere o cabeçalho do arquivo na próxima etapa.";
             Find<TextBlock>("SourceName").Text = source != null ? source.Name
@@ -300,6 +302,7 @@ namespace HoloStudio
             TextBlock path = Find<TextBlock>("SourcePath");
             path.Text = source != null ? source.FullName : pendingArchive ?? "Abra ou solte um binário, uma pasta PS3 ou um pacote .holo.";
             path.ToolTip = path.Text;
+            UpdateCover();
             Find<Button>("PickSource").Style = (Style)window.FindResource(
                 source == null && pendingArchive == null ? (object)"Primary" : typeof(Button));
             Status(source == null && pendingArchive != null ? "Escolha uma entrada para analisar." : "", false);
