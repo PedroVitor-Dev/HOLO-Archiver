@@ -1,6 +1,3 @@
-using Microsoft.Win32;
-using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 
@@ -24,12 +21,8 @@ namespace HoloStudio
 
         private void BrowseCompiler(TextBox destination)
         {
-            var picker = new OpenFileDialog {
-                Title = "Escolha um compilador instalado",
-                Filter = "Clang ou MSVC|clang*.exe;cl.exe"
-            };
-            if (picker.ShowDialog(window) == true)
-                destination.Text = picker.FileName;
+            string selected = RecompileCompiler.Browse(window);
+            if (selected != null) destination.Text = selected;
         }
 
         private Task AnalyzeProgram(string verb)
@@ -54,21 +47,9 @@ namespace HoloStudio
 
         private Task<string> ReadProgram(string verb, string destination)
         {
-            var args = new List<string> { "reverse", "program", verb, path };
-            if (destination != null)
-                args.Add(destination);
-            if (Find<CheckBox>("ProgramMapElf").IsChecked == true)
-                args.Add("--map-elf");
-            string start = Find<TextBox>("ProgramAddress").Text.Trim();
-            if (start.Length != 0)
-                args.AddRange(new[] { "--address", start });
-            string targets = Find<TextBox>("ProgramTargets").Text;
-            foreach (string target in targets.Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
-                args.AddRange(new[] { "--target-address", target });
-            string compiler = Find<TextBox>("ProgramCompiler").Text.Trim();
-            if (compiler.Length != 0 && (verb == "build" || verb == "llvm"))
-                args.AddRange(new[] { "--compiler", compiler });
-            return ReadReverse(args);
+            var options = new RecompileOptions(Find<TextBox>("ProgramAddress").Text,
+                Find<TextBox>("ProgramTargets").Text, Find<CheckBox>("ProgramMapElf").IsChecked == true);
+            return new RecompileSource(path, entry).Run(engine, verb, options, destination, Find<TextBox>("ProgramCompiler").Text);
         }
     }
 }

@@ -14,6 +14,17 @@ O Reverse Engine permanece no binário `holo` e na janela WPF do Studio. As etap
 
 A etapa 1 já tem execução nativa dos programas CPU de teste e validação de C e LLVM IR no Windows x64. O primeiro incremento da etapa 2 mapeia as áreas inicializadas e zeradas de ELF estático, com controle de acesso por região. Os próximos incrementos ampliam instruções e formatos e introduzem os serviços de plataforma.
 
+## Prioridade por plataforma
+
+1. **Game Boy Advance.** Validar o caminho ARM7TDMI, ARM/Thumb e um homebrew pequeno.
+2. **Nintendo 64.** Usar o ecossistema de recompilação estática como referência para o adaptador MIPS.
+3. **GameCube e Wii.** Aproveitar o trabalho de PowerPC em um adaptador de 32 bits com ABI própria.
+4. **Xbox 360.** Avançar de identificação XEX para um perfil Xenon, com validação de suas particularidades.
+5. **Nintendo Switch.** Ampliar o recompilador AArch64 já integrado e a cobertura de módulos e serviços.
+6. **PlayStation 3.** Ampliar o caminho PowerPC64 PPU e validar SPUs e RSX separadamente.
+
+Cada plataforma usa o **HOLO IR** e o **Universal Runtime** como infraestrutura comum. Instruções, ABI, mapa de memória e serviços específicos entram pelos adaptadores. O [assistente do Studio](../studio.md#assistente-de-recompilação) usa a mesma ordem e mostra o suporte disponível.
+
 O maior bloqueio após a CPU é reproduzir o comportamento das APIs de cada console. O plano prioriza um homebrew conhecido com múltiplas funções e um runtime pequeno antes de um jogo comercial completo.
 
 [Matriz de consoles](CONSOLE_SUPPORT.md) · [Arquiteturas](ARCHITECTURE_SUPPORT.md) · [Destinos](TARGET_SUPPORT.md) · [Testes](TESTING.md)

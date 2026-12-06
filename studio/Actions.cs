@@ -27,6 +27,7 @@ namespace HoloStudio
             Tool("Salvage", "ToolSalvage", Salvage);
             Tool("View", "ToolView", View);
             Tool("Reverse", "ToolReverse", ReverseSelection);
+            Tool("Recompile", "ToolRecompile", RecompileSelection);
             Tool("Mount", "ToolMount", ToggleMount);
             Tool("Index", "ToolIndex", Index);
             Tool("Dictionaries", "ToolDictionaries", Dictionaries);
@@ -72,6 +73,7 @@ namespace HoloStudio
             Command("Dictionaries", "MenuDictionaries", "G.Book", "G.BookLines", Dictionaries);
             Command("Reverse", "MenuReverse", "G.Search", "G.SearchHandle", PickReverseFile);
             Command("ReverseFolder", "MenuReverseFolder", null, null, PickReverseFolder);
+            Command("Recompile", "MenuRecompile", "G.Code", "G.CodeLine", RecompileSelection);
             Command("MountOnOpen", "MenuMountOnOpen", null, null, () => {
                 settings.MountOnOpen = !settings.MountOnOpen;
                 Check("MountOnOpen", settings.MountOnOpen);
@@ -123,8 +125,10 @@ namespace HoloStudio
                 entries.Add(Entry("Abrir pasta", "G.Folder", null, () => Activate(single)));
             if (single != null && !single.IsDirectory)
                 entries.Add(Entry("Ver prévia", "G.Eye", "G.Pupil", View));
-            if (single != null && !single.IsDirectory && Archive != null && !Archive.External)
+            if (single != null && !single.IsDirectory && Archive != null && !Archive.External) {
                 entries.Add(Entry("Análise avançada…", "G.Search", "G.SearchHandle", () => ReverseEntry(single)));
+                entries.Add(Entry("Recompilar programa…", "G.Code", "G.CodeLine", () => OpenRecompile(single)));
+            }
             if (single != null && single.IsHit)
                 entries.Add(Entry("Mostrar na pasta", "G.Folder", "G.FolderLine", () => {
                     Navigate(Parent(single.Path), single.Path);

@@ -1072,6 +1072,7 @@ namespace HoloStudio
             Enable("Dictionaries", idle);
             Enable("Reverse", idle);
             Enable("ReverseFolder", idle);
+            Enable("Recompile", idle);
             Enable("Open", idle);
             Enable("Recent", idle && settings.Recent.Count > 0);
             Enable("Close", idle && open);

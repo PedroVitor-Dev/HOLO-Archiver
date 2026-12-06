@@ -38,6 +38,8 @@
   <Geometry x:Key="G.BookLines">M9 8 H15 M9 11 H13</Geometry>
   <Geometry x:Key="G.Search">M16.5 10.5 C16.5 13.8 13.8 16.5 10.5 16.5 C7.2 16.5 4.5 13.8 4.5 10.5 C4.5 7.2 7.2 4.5 10.5 4.5 C13.8 4.5 16.5 7.2 16.5 10.5 Z</Geometry>
   <Geometry x:Key="G.SearchHandle">M15 15 L20.5 20.5</Geometry>
+  <Geometry x:Key="G.Code">M8 6 L2.5 12 L8 18 M16 6 L21.5 12 L16 18</Geometry>
+  <Geometry x:Key="G.CodeLine">M14 4 L10 20</Geometry>
   <Geometry x:Key="G.Up">M12 19 V5 M6 11 L12 5 L18 11</Geometry>
   <Geometry x:Key="G.Folder">M3.5 7 C3.5 5.9 4.4 5 5.5 5 H9.5 L11.5 7 H18.5 C19.6 7 20.5 7.9 20.5 9 V17 C20.5 18.1 19.6 19 18.5 19 H5.5 C4.4 19 3.5 18.1 3.5 17 Z</Geometry>
   <Geometry x:Key="G.FolderLine">M3.5 10 H20.5</Geometry>

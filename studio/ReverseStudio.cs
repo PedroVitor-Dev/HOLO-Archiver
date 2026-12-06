@@ -4,8 +4,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.Serialization;
-using System.Runtime.Serialization.Json;
-using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -163,9 +161,7 @@ namespace HoloStudio
 
         private async Task Inspect()
         {
-            string json = await Read("inspect", "--json");
-            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json)))
-                report = (ReverseReport)new DataContractJsonSerializer(typeof(ReverseReport)).ReadObject(stream);
+            report = await new RecompileSource(path, entry).Inspect(engine);
             string confidence;
             switch (report.Confidence) {
                 case "structural": confidence = "estrutura verificada"; break;

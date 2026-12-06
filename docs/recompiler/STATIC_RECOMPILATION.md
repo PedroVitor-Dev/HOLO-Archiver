@@ -1,6 +1,6 @@
 # Recompilação estática
 
-A aba **Programa** do Studio usa os mesmos comandos da CLI. Escolha um ponto de entrada executável e informe os destinos das chamadas indiretas que o programa pode usar. Em ELF, o endereço do cabeçalho é usado quando aplicável. Um descritor ELFv1 e um executável NRO normalmente exigem informar o endereço real de código.
+O assistente **Recompilar jogo…** e a aba avançada **Programa** do Studio usam os mesmos comandos da CLI. [Fluxo visual no Studio](../studio.md#assistente-de-recompilação) Escolha um ponto de entrada executável e informe os destinos das chamadas indiretas que o programa pode usar. Em ELF, o endereço do cabeçalho é usado quando aplicável. Um descritor ELFv1 e um executável NRO normalmente exigem informar o endereço real de código.
 
 ```powershell
 holo reverse program plan .\programa.elf --address 0x10000 --target-address 0x10100 --json

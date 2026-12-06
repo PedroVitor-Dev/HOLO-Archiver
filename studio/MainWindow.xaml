@@ -156,6 +156,7 @@
           <Separator/>
           <MenuItem Name="MenuReverse" Header="_Analisar arquivo ou jogo…"/>
           <MenuItem Name="MenuReverseFolder" Header="Analisar _pasta de PS3…"/>
+          <MenuItem Name="MenuRecompile" Header="_Recompilar jogo…"/>
         </MenuItem>
         <MenuItem Header="E_xibir">
           <MenuItem Header="_Tema">
@@ -191,7 +192,7 @@
           <Image Name="BrandLogo" Source="{DynamicResource I.Logo}" Height="46" Stretch="Uniform"
                  RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="HOLO"/>
         </StackPanel>
-        <StackPanel Orientation="Horizontal">
+        <WrapPanel Orientation="Horizontal">
           <Button Name="ToolCompress" Style="{StaticResource ToolButton}" Content="Compactar"
                   h:Glyph.Line="{StaticResource G.Tray}" h:Glyph.Accent="{StaticResource G.ArrowIn}"
                   ToolTip="Compactar um arquivo ou uma pasta em um novo .holo (Ctrl+N)"/>
@@ -220,10 +221,13 @@
           <Button Name="ToolReverse" Style="{StaticResource ToolButton}" Content="Analisar"
                   h:Glyph.Line="{StaticResource G.Search}" h:Glyph.Accent="{StaticResource G.SearchHandle}"
                   ToolTip="Inspecionar cabeçalhos, bytes e código de uma entrada ou arquivo"/>
+          <Button Name="ToolRecompile" Style="{StaticResource ToolButton}" Content="Recompilar"
+                  h:Glyph.Line="{StaticResource G.Code}" h:Glyph.Accent="{StaticResource G.CodeLine}"
+                  ToolTip="Abrir o assistente de recompilação para jogos e programas"/>
           <Button Name="ToolDictionaries" Style="{StaticResource ToolButton}" Content="Dicionários"
                   h:Glyph.Line="{StaticResource G.Book}" h:Glyph.Accent="{StaticResource G.BookLines}"
                   ToolTip="Inspecionar e importar dicionários .hdict locais"/>
-        </StackPanel>
+        </WrapPanel>
       </DockPanel>
     </Border>
 

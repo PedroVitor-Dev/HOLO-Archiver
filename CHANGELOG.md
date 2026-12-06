@@ -4,6 +4,8 @@ A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêine
 
 ## Não lançado
 
+- **Assistente de recompilação.** O Studio guia a escolha da origem, a análise do HOLO IR e a exportação de C, LLVM IR ou executável. A tela mostra o suporte atual de cada console e permite selecionar entradas de um `.holo`. [Guia do Studio](docs/studio.md#assistente-de-recompilação)
+
 - **Memória de ELF estático.** O modo Programa pode carregar dados globais e BSS com permissões por segmento. Use **Mapear dados ELF** ou `--map-elf`. [Limites do mapeamento](docs/recompiler/MEMORY_SYSTEM.md)
 
 - **Universal Recompiler.** A aba **Programa** e a CLI analisam blocos e chamadas em código AArch64 e PowerPC64 compatível. O motor usa IR com endereços originais, pilha verificada e ponto flutuante escalar e pode exportar C, LLVM IR e executáveis nativos. [Comandos e validação](docs/recompiler/STATIC_RECOMPILATION.md)

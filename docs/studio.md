@@ -58,6 +58,16 @@ A janela mostra as regiões reconhecidas, uma prévia hexadecimal e strings ASCI
 
 Na aba **Programa**, escolha o endereço inicial e os destinos indiretos quando necessários. **Analisar fluxo** mostra blocos e chamadas e **Ver IR** mostra as instruções com seus endereços. O Studio pode salvar C, LLVM IR ou um executável para o Windows. Para um ELF estático elegível, use **Mapear dados ELF** para carregar dados globais e regiões zeradas. A exportação LLVM usa Clang. [Como recompilar um programa](recompiler/STATIC_RECOMPILATION.md)
 
+## Assistente de recompilação
+
+Abra **Ferramentas → Recompilar jogo…** ou use **Recompilar** na barra. A seleção atual de um `.holo` também oferece **Recompilar programa…** no menu de contexto.
+
+1. **Selecionar origem.** Use a detecção automática ou escolha um dos consoles. Abra ou solte um arquivo, uma pasta de PS3 ou um pacote `.holo`. Quando abrir um pacote pelo assistente, filtre pelo nome ou caminho e selecione o executável na lista de entradas.
+2. **Analisar programa.** Confira formato e arquitetura, revise o endereço inicial e informe destinos indiretos conhecidos quando necessários. A análise mostra as instruções, os blocos e as chamadas encontradas. **Ver HOLO IR** abre a representação intermediária.
+3. **Exportar.** Escolha C, LLVM IR ou um executável para Windows x64. Para LLVM IR, selecione o Clang. Para o executável, use Clang ou MSVC configurado. **Mostrar no Explorer** localiza o arquivo gerado.
+
+A conversão de CPU está disponível para entradas compatíveis de Switch e PS3 PPU. O assistente mostra Xbox 360 como identificação XEX, e GBA, Nintendo 64, GameCube e Wii como planejados. Os executáveis usam o runtime limitado de CPU e memória. O suporte a jogos completos depende das APIs de cada console. [Plataformas e prioridades](recompiler/ROADMAP.md#prioridade-por-plataforma) · [Limites e comandos](recompiler/STATIC_RECOMPILATION.md)
+
 ## Histórico de snapshots
 
 Abra o .holo do projeto e solte a pasta atualizada sobre a janela. Escolha **Adicionar Snapshot** para gravar uma captura no mesmo arquivo. **Ferramentas → Histórico de snapshots** lista as datas e oferece restauração para uma pasta nova. Com a associação do HOLO e os comandos do Explorer instalados, você também pode soltar uma pasta no ícone do .holo no Explorer x64. O menu de contexto oferece **Adicionar snapshot…**. [Capturar e restaurar snapshots](snapshots.md)
