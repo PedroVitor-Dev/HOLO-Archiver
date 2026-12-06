@@ -435,6 +435,146 @@ index e076284..9dc0450 100644
 +tempfile = "3"
  dirs = "6.0.0"
  toml = "0.8"
+diff --git a/crates/recomp/src/holo_audio.rs b/crates/recomp/src/holo_audio.rs
+new file mode 100644
+index 0000000..00711c8
+--- /dev/null
++++ b/crates/recomp/src/holo_audio.rs
+@@ -0,0 +1,134 @@
++use std::sync::LazyLock;
++
++use crate::{SINC_TAPS, sinc_coefficients};
++
++pub const DEFAULT_FAST_FORWARD: u32 = 4;
++const TRANSITION_SAMPLES: u32 = 64;
++
++// Decimation happens before the device queue so all speeds share the same
++// buffer duration. The low-pass filter runs on the original samples.
++static KERNELS: LazyLock<[[f32; SINC_TAPS]; 3]> =
++    LazyLock::new(|| std::array::from_fn(|rate| sinc_coefficients(0.45 / (rate + 2) as f64, 0.0)));
++
++#[derive(Default)]
++pub struct Decimator {
++    history: [[f32; 2]; SINC_TAPS],
++    head: usize,
++    phase: u32,
++    speed: u32,
++    previous: [f32; 2],
++    transition_from: [f32; 2],
++    transition_left: u32,
++}
++
++impl Decimator {
++    pub fn push(&mut self, pair: [f32; 2], speed: u32) -> Option<[f32; 2]> {
++        if self.speed != speed {
++            if self.speed != 0 {
++                self.transition_from = self.previous;
++                self.transition_left = TRANSITION_SAMPLES;
++            }
++            self.speed = speed;
++            self.phase = 0;
++        }
++        self.history[self.head] = pair;
++        self.head = (self.head + 1) % SINC_TAPS;
++        if speed == 1 {
++            return Some(self.finish(pair));
++        }
++
++        self.phase += 1;
++        if self.phase < speed {
++            return None;
++        }
++        self.phase = 0;
++        let (newer, older) = self.history.split_at(self.head);
++        let mut output = [0.0; 2];
++        for (pair, &weight) in older
++            .iter()
++            .chain(newer)
++            .zip(&KERNELS[(speed - 2) as usize])
++        {
++            output[0] += pair[0] * weight;
++            output[1] += pair[1] * weight;
++        }
++        Some(self.finish(output))
++    }
++
++    fn finish(&mut self, mut output: [f32; 2]) -> [f32; 2] {
++        // Smooth the filter's short group-delay change without draining any
++        // queued samples or inserting silence at a speed transition.
++        if self.transition_left != 0 {
++            self.transition_left -= 1;
++            let weight = self.transition_left as f32 / TRANSITION_SAMPLES as f32;
++            for (sample, from) in output.iter_mut().zip(self.transition_from) {
++                *sample += (from - *sample) * weight;
++            }
++        }
++        self.previous = output;
++        output
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::f32::consts::TAU;
++
++    #[test]
++    fn keeps_stereo_in_order_and_phase_across_frames_and_speed_changes() {
++        let mut filter = Decimator::default();
++        for speed in [1, 4, 2, 3, 1, 4, 1] {
++            // An odd size exercises every phase as the emulated frames arrive.
++            let mut output = Vec::new();
++            for _ in 0..24 {
++                output.extend((0..1097).filter_map(|_| filter.push([0.4, -0.2], speed)));
++            }
++            assert_eq!(output.len(), 24 * 1097 / speed as usize);
++            for pair in &output[TRANSITION_SAMPLES as usize..] {
++                assert!((pair[0] - 0.4).abs() < 0.0001);
++                assert!((pair[1] + 0.2).abs() < 0.0001);
++            }
++        }
++    }
++
++    #[test]
++    fn speed_change_preserves_the_last_sample_and_fades_into_the_new_signal() {
++        let mut filter = Decimator::default();
++        for _ in 0..128 {
++            filter.push([0.5, -0.5], 4);
++        }
++        let first = filter.push([-0.5, 0.5], 1).unwrap();
++        assert!(first[0] > 0.45 && first[1] < -0.45);
++        for _ in 1..TRANSITION_SAMPLES {
++            filter.push([-0.5, 0.5], 1);
++        }
++        assert_eq!(filter.push([-0.5, 0.5], 1), Some([-0.5, 0.5]));
++    }
++
++    #[test]
++    fn speeds_up_a_tone_and_filters_aliases_before_decimation() {
++        let measure = |frequency: f32| {
++            let mut filter = Decimator::default();
++            let output: Vec<_> = (0..65_536)
++                .filter_map(|sample| {
++                    let value = (TAU * frequency * sample as f32 / 65_536.0).sin();
++                    filter.push([value, -value], 4)
++                })
++                .skip(24)
++                .collect();
++            let crossings = output
++                .windows(2)
++                .filter(|pair| pair[0][0] < 0.0 && pair[1][0] >= 0.0)
++                .count();
++            let peak = output.iter().map(|pair| pair[0].abs()).fold(0.0, f32::max);
++            (crossings, peak)
++        };
++        let (crossings, peak) = measure(512.0);
++        assert!((510..=512).contains(&crossings));
++        assert!(peak > 0.9);
++        // 512 periods now occupy one quarter of a second, without folding a
++        // tone above the narrower Nyquist limit into the audible signal.
++        assert!(measure(16_384.0).1 < 0.04);
++    }
++}
 diff --git a/crates/recomp/src/holo_pad.rs b/crates/recomp/src/holo_pad.rs
 new file mode 100644
 index 0000000..17922e8
@@ -1097,31 +1237,32 @@ index 0000000..e807985
 +    }
 +}
 diff --git a/crates/recomp/src/main.rs b/crates/recomp/src/main.rs
-index 9b511e5..4da0de0 100644
+index 9b511e5..1c52857 100644
 --- a/crates/recomp/src/main.rs
 +++ b/crates/recomp/src/main.rs
-@@ -9,6 +9,9 @@ use std::process::ExitCode;
+@@ -9,6 +9,10 @@ use std::process::ExitCode;
  
  use recomp_core::{analyze, build_library, labels, Compiler, FileLabels, LabelSource};
  
++mod holo_audio;
 +mod holo_pad;
 +mod holo_state;
 +mod holo_video;
  mod packfile;
  mod play;
  
-@@ -31,6 +34,10 @@ const LIB_EXT: &str = if cfg!(windows) {
+@@ -31,6 +35,10 @@ const LIB_EXT: &str = if cfg!(windows) {
  
  fn main() -> ExitCode {
      let args: Vec<String> = std::env::args().skip(1).collect();
 +    if args.as_slice() == ["--holo-api"] {
-+        println!("holo-gba 4");
++        println!("holo-gba 5");
 +        return ExitCode::SUCCESS;
 +    }
      // Version probe (the launcher uses this as a stale-binary handshake).
      if args.first().map(String::as_str) == Some("--version") {
          println!("recomp {}", env!("CARGO_PKG_VERSION"));
-@@ -49,6 +56,11 @@ fn main() -> ExitCode {
+@@ -49,6 +57,11 @@ fn main() -> ExitCode {
          return ExitCode::SUCCESS;
      }
      let result = match args.first().map(String::as_str) {
@@ -1133,28 +1274,90 @@ index 9b511e5..4da0de0 100644
          Some("dis") => cmd_dis(&args[1..]),
          Some("entry-scan") => cmd_entry_scan(&args[1..]),
          Some("run") => cmd_run(&args[1..]),
-@@ -1199,6 +1211,7 @@ struct AudioStreams {
-     /// Frames the device callback has consumed since stream start — the
-     /// play loop's liveness signal for the output device.
-     consumed: u64,
-+    holo_muted: bool,
-     /// Set by the stream error callback; the play loop's watchdog turns
-     /// it into a loud wall-clock fallback plus periodic retry.
-     dead: bool,
-@@ -1337,6 +1350,12 @@ fn build_stream<T: cpal::SizedSample + cpal::FromSample<f32>>(
-                 let mut st = streams.lock().unwrap();
-                 // Liveness signal for the play loop's device watchdog.
-                 st.consumed += (out.len() / channels.max(1)) as u64;
-+                if st.holo_muted {
-+                    for sample in out {
-+                        *sample = T::from_sample(0.0);
-+                    }
-+                    return;
-+                }
-                 for frame in out.chunks_mut(channels) {
-                     // Enhanced output (always computed so the ring stays
-                     // drained and the path is warm for a live switch).
-@@ -2565,6 +2584,10 @@ names only; the local iwram snapshot is never exported)",
+@@ -1171,7 +1184,7 @@ fn load_native(lib_path: &Path) -> Result<(libloading::Library, BlockTable), Str
+ struct AudioStreams {
+     mixed: std::collections::VecDeque<i16>,
+     psg: std::collections::VecDeque<f32>,
+-    fifo: [std::collections::VecDeque<(i8, u32)>; 2],
++    fifo: [std::collections::VecDeque<(i8, f64)>; 2],
+     /// Target for the faithful↔enhanced crossfade: the callback slews
+     /// toward 1.0 (enhanced) or 0.0 (faithful) over ~40 ms. The in-game
+     /// menu flips it; both paths stay warm so the switch is seamless.
+@@ -1489,32 +1502,33 @@ fn soft_clip(x: f32) -> f32 {
+ /// coefficients, Hann-windowed sinc at cutoff `fc` (cycles per source
+ /// sample), each row normalized to unity DC gain.
+ fn build_sinc_table(fc: f64) -> Vec<f32> {
++    (0..=SINC_PHASES)
++        .flat_map(|p| sinc_coefficients(fc, p as f64 / SINC_PHASES as f64))
++        .collect()
++}
++
++fn sinc_coefficients(fc: f64, phase: f64) -> [f32; SINC_TAPS] {
+     use std::f64::consts::PI;
+     let center = (SINC_TAPS / 2 - 1) as f64;
+     let half = SINC_TAPS as f64 / 2.0;
+-    let mut table = Vec::with_capacity((SINC_PHASES + 1) * SINC_TAPS);
+-    for p in 0..=SINC_PHASES {
+-        let phi = p as f64 / SINC_PHASES as f64;
+-        let mut row = [0.0f64; SINC_TAPS];
+-        let mut sum = 0.0;
+-        for (k, c) in row.iter_mut().enumerate() {
+-            let t = k as f64 - center - phi;
+-            let sinc = if t.abs() < 1e-9 {
+-                2.0 * fc
+-            } else {
+-                (2.0 * PI * fc * t).sin() / (PI * t)
+-            };
+-            let win = if t.abs() < half {
+-                0.5 * (1.0 + (PI * t / half).cos())
+-            } else {
+-                0.0
+-            };
+-            *c = sinc * win;
+-            sum += *c;
+-        }
+-        table.extend(row.iter().map(|c| (c / sum) as f32));
++    let mut row = [0.0; SINC_TAPS];
++    let mut sum = 0.0;
++    for (k, c) in row.iter_mut().enumerate() {
++        let t = k as f64 - center - phase;
++        let sinc = if t.abs() < 1e-9 {
++            2.0 * fc
++        } else {
++            (2.0 * PI * fc * t).sin() / (PI * t)
++        };
++        let win = if t.abs() < half {
++            0.5 * (1.0 + (PI * t / half).cos())
++        } else {
++            0.0
++        };
++        *c = sinc * win;
++        sum += *c;
+     }
+-    table
++    row.map(|c| (c / sum) as f32)
+ }
+ 
+ /// One-pole DC blocker, fc ~ 10 Hz: y[n] = x[n] - x[n-1] + r*y[n-1].
+@@ -1643,7 +1657,7 @@ impl FifoInterp {
+         }
+     }
+ 
+-    fn next(&mut self, q: &mut std::collections::VecDeque<(i8, u32)>) -> f32 {
++    fn next(&mut self, q: &mut std::collections::VecDeque<(i8, f64)>) -> f32 {
+         // Steer toward ~62 ms queued at the channel's current rate.
+         let target = ((1u64 << 24) as f64 / self.period / 16.0).max(64.0);
+         let err = (q.len() as f64 - target) / target;
+@@ -1656,7 +1670,7 @@ impl FifoInterp {
+             let phi = (1.0 + self.t_next / stepc).clamp(0.0, 1.0);
+             let new_level = match q.pop_front() {
+                 Some((s, p)) => {
+-                    self.period = (p as f64).max(1.0);
++                    self.period = p.max(1.0);
+                     s as f32 * (64.0 / 32768.0)
+                 }
+                 None => self.level, // DAC holds on underrun
+@@ -2565,6 +2579,10 @@ names only; the local iwram snapshot is never exported)",
  /// Single-line terminal build progress: bar, percent, phase label.
  fn term_progress(pct: u8, msg: &str) {
      use std::io::Write;
@@ -1165,11 +1368,23 @@ index 9b511e5..4da0de0 100644
      let filled = pct as usize * 28 / 100;
      eprint!(
          "\r\x1b[K  [{}{}] {pct:>3}%  {msg}",
+@@ -3059,8 +3077,9 @@ mod tests {
+     }
+ 
+     /// Fill a FIFO event queue with a sine at the given timer period.
+-    fn fifo_sine(period: u32, hz: f64, n: usize) -> std::collections::VecDeque<(i8, u32)> {
+-        let src_hz = (1u64 << 24) as f64 / period as f64;
++    fn fifo_sine(period: u32, hz: f64, n: usize) -> std::collections::VecDeque<(i8, f64)> {
++        let period = f64::from(period);
++        let src_hz = (1u64 << 24) as f64 / period;
+         (0..n)
+             .map(|i| {
+                 let s = (2.0 * std::f64::consts::PI * hz * i as f64 / src_hz).sin();
 diff --git a/crates/recomp/src/play.rs b/crates/recomp/src/play.rs
-index 32db16d..489a58a 100644
+index 32db16d..4dc3ea2 100644
 --- a/crates/recomp/src/play.rs
 +++ b/crates/recomp/src/play.rs
-@@ -26,7 +26,7 @@ use winit::application::ApplicationHandler;
+@@ -26,11 +26,12 @@ use winit::application::ApplicationHandler;
  use winit::dpi::LogicalSize;
  use winit::event::{ElementState, KeyEvent, WindowEvent};
  use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -1178,7 +1393,12 @@ index 32db16d..489a58a 100644
  use winit::window::{Fullscreen, Window, WindowId};
  
  use recomp_core::fnv64;
-@@ -101,6 +101,16 @@ fn winit_key(name: &str) -> Option<KeyCode> {
+ 
++use crate::holo_audio::{Decimator, DEFAULT_FAST_FORWARD};
+ use crate::{
+     apply_av_change, arm_audio_hle, build_gilrs, ensure_native, load_bios_file, load_native,
+     make_machine, pad_pressed, print_fallback_census, record_labels, rom_sha256, run_frame_native,
+@@ -101,6 +102,16 @@ fn winit_key(name: &str) -> Option<KeyCode> {
          "7" => Digit7,
          "8" => Digit8,
          "9" => Digit9,
@@ -1195,7 +1415,7 @@ index 32db16d..489a58a 100644
          "Up" => ArrowUp,
          "Down" => ArrowDown,
          "Left" => ArrowLeft,
-@@ -134,6 +144,9 @@ struct PlayApp {
+@@ -134,17 +145,26 @@ struct PlayApp {
      machine: Machine,
      sav_path: String,
      sav_seen: Option<u64>,
@@ -1205,7 +1425,12 @@ index 32db16d..489a58a 100644
      record: Option<(std::fs::File, u16)>,
      native: Option<(libloading::Library, BlockTable)>,
  
-@@ -145,6 +158,11 @@ struct PlayApp {
+     // Audio.
+     streams: Arc<Mutex<AudioStreams>>,
+     stream: Option<cpal::Stream>,
++    decimators: [Decimator; 3],
+ 
+     // Input.
      icfg: input_config::InputConfig,
      key_pairs: Vec<(KeyCode, u16)>,
      pad: Option<gilrs::Gilrs>,
@@ -1217,11 +1442,12 @@ index 32db16d..489a58a 100644
      /// Physical keys currently held, reconstructed from key press/release
      /// events — winit's event-driven equivalent of minifb's `is_key_down`.
      held: HashSet<KeyCode>,
-@@ -198,6 +216,80 @@ struct PlayApp {
+@@ -198,6 +218,86 @@ struct PlayApp {
  }
  
  impl PlayApp {
-+    fn reset_host_audio(&mut self, muted: bool) {
++    fn reset_host_audio(&mut self) {
++        self.decimators = Default::default();
 +        let mut streams = self.streams.lock().unwrap();
 +        streams.mixed.clear();
 +        streams.psg.clear();
@@ -1232,7 +1458,6 @@ index 32db16d..489a58a 100644
 +        streams.drops = 0;
 +        streams.holds = 0;
 +        streams.clipped = 0;
-+        streams.holo_muted = muted;
 +        self.primed = false;
 +        self.next_frame = Instant::now();
 +    }
@@ -1240,8 +1465,14 @@ index 32db16d..489a58a 100644
 +    fn set_turbo(&mut self, active: bool) {
 +        if active != self.turbo_active {
 +            self.turbo_active = active;
-+            self.reset_host_audio(active);
++            self.next_frame = Instant::now();
 +        }
++    }
++
++    fn playback_speed(&self) -> u32 {
++        self.turbo
++            .filter(|_| self.turbo_active)
++            .map_or(1, |(_, speed)| speed)
 +    }
 +
 +    fn swap_state(&mut self, number: u8, save: bool) {
@@ -1264,7 +1495,7 @@ index 32db16d..489a58a 100644
 +                );
 +                self.temporal.push(&self.machine.bus.framebuffer, &self.lut);
 +                let _ = arm_audio_hle(&mut self.machine, None);
-+                self.reset_host_audio(self.turbo_active);
++                self.reset_host_audio();
 +                format!("F{number} CARREGADO")
 +            }
 +            Err(error) if !save && error.kind() == std::io::ErrorKind::NotFound => {
@@ -1298,7 +1529,7 @@ index 32db16d..489a58a 100644
      /// Present `self.rgba` at the window's current size: the GPU grid/scaling
      /// pass when available, otherwise the software letterbox blit (still fully
      /// color-corrected, no grid). Cloning the `Arc` avoids borrowing
-@@ -358,6 +450,17 @@ impl PlayApp {
+@@ -358,6 +458,17 @@ impl PlayApp {
                  nav.open |= gp.is_pressed(Gb::Mode);
              }
          }
@@ -1316,16 +1547,109 @@ index 32db16d..489a58a 100644
          (keys, nav)
      }
  
-@@ -461,7 +564,7 @@ impl PlayApp {
+@@ -460,6 +571,7 @@ impl PlayApp {
+     /// discarded (not a defect — reported when the device died) so the rings
      /// can't overflow into permanent DEGRADED spam.
      fn handoff_audio(&mut self) {
++        let speed = self.playback_speed();
          let bus = &mut self.machine.bus;
--        if self.stream.is_none() {
-+        if self.stream.is_none() || self.turbo_active {
+         if self.stream.is_none() {
              bus.audio_buf.clear();
-             bus.psg_tap.clear();
-             bus.hle_tap.clear();
-@@ -651,7 +754,12 @@ impl ApplicationHandler for PlayApp {
+@@ -469,29 +581,46 @@ impl PlayApp {
+             bus.fifo_tap[1].clear();
+             return;
+         }
++        Self::queue_audio(
++            bus,
++            &mut self.decimators,
++            &mut self.streams.lock().unwrap(),
++            speed,
++        );
++    }
++
++    fn queue_audio(
++        bus: &mut gba_core::mem::MemMap,
++        [mixed, psg, hle]: &mut [Decimator; 3],
++        st: &mut AudioStreams,
++        speed: u32,
++    ) {
+         let cnt_h = bus.read16(0x0400_0082);
+-        let mut st = self.streams.lock().unwrap();
+         st.route = [(cnt_h >> 8 & 3) as u8, (cnt_h >> 12 & 3) as u8];
+         st.vol_half = [cnt_h & 4 == 0, cnt_h & 8 == 0];
+         // Faithful ring: always produced (the menu may crossfade to it at any
+         // moment), so it must always be primed.
+         for pair in bus.audio_buf.chunks_exact(2) {
+-            if st.mixed.len() < 65536 {
+-                st.mixed.push_back(pair[0]);
+-                st.mixed.push_back(pair[1]);
+-            } else {
+-                st.drops += 1;
++            if let Some([left, right]) = mixed.push([pair[0] as f32, pair[1] as f32], speed) {
++                if st.mixed.len() < 65536 {
++                    st.mixed.push_back(left as i16);
++                    st.mixed.push_back(right as i16);
++                } else {
++                    st.drops += 1;
++                }
+             }
+         }
+         bus.audio_buf.clear();
+         // Enhanced rings: also always produced (tap_channels is on), so the
+         // enhanced path stays warm for a live switch.
+         for pair in bus.psg_tap.chunks_exact(2) {
+-            if st.psg.len() < 65536 {
+-                st.psg.push_back(pair[0] as f32 / 32768.0);
+-                st.psg.push_back(pair[1] as f32 / 32768.0);
+-            } else {
+-                st.drops += 1;
++            if let Some([left, right]) = psg.push([pair[0] as f32 / 32768.0, pair[1] as f32 / 32768.0], speed) {
++                if st.psg.len() < 65536 {
++                    st.psg.push_back(left);
++                    st.psg.push_back(right);
++                } else {
++                    st.drops += 1;
++                }
+             }
+         }
+         bus.psg_tap.clear();
+@@ -521,11 +650,13 @@ impl PlayApp {
+         // pile up (drop spam) nor leave stale audio for the switchover.
+         if live {
+             for pair in bus.hle_tap.chunks_exact(2) {
+-                if st.hle.len() < 65536 {
+-                    st.hle.push_back(pair[0]);
+-                    st.hle.push_back(pair[1]);
+-                } else {
+-                    st.drops += 1;
++                if let Some([left, right]) = hle.push([pair[0], pair[1]], speed) {
++                    if st.hle.len() < 65536 {
++                        st.hle.push_back(left);
++                        st.hle.push_back(right);
++                    } else {
++                        st.drops += 1;
++                    }
+                 }
+             }
+         } else {
+@@ -539,11 +670,14 @@ impl PlayApp {
+         } else if st.hle.len() / 2 >= RING_TARGET / 2 {
+             st.hle_on = true;
+         }
++        // Timer-driven Direct Sound retains every edge. The queued interval
++        // carries the rate at which that edge was produced.
++        let scale = 1.0 / f64::from(speed);
+         for f in 0..2 {
+             let events = std::mem::take(&mut bus.fifo_tap[f]);
+-            for e in events {
++            for (sample, period) in events {
+                 if st.fifo[f].len() < 32768 {
+-                    st.fifo[f].push_back(e);
++                    st.fifo[f].push_back((sample, f64::from(period) * scale));
+                 } else {
+                     st.drops += 1;
+                 }
+@@ -651,7 +785,12 @@ impl ApplicationHandler for PlayApp {
              WindowEvent::CloseRequested => event_loop.exit(),
              // Lost focus: a key held during alt-tab might never deliver its
              // release, so drop the held set defensively (no stuck inputs).
@@ -1339,7 +1663,7 @@ index 32db16d..489a58a 100644
              WindowEvent::KeyboardInput {
                  event:
                      KeyEvent {
-@@ -663,12 +771,27 @@ impl ApplicationHandler for PlayApp {
+@@ -663,12 +802,27 @@ impl ApplicationHandler for PlayApp {
                  ..
              } => match state {
                  ElementState::Pressed => {
@@ -1372,7 +1696,7 @@ index 32db16d..489a58a 100644
                          if let Some(w) = self.window.as_ref() {
                              let next = if w.fullscreen().is_some() {
                                  None
-@@ -741,6 +864,7 @@ impl ApplicationHandler for PlayApp {
+@@ -741,6 +895,7 @@ impl ApplicationHandler for PlayApp {
          }
  
          if self.paused {
@@ -1380,7 +1704,7 @@ index 32db16d..489a58a 100644
              // Feed the menu the rising edges and apply any setting change live
              // (video) or to av.cfg only (restart-required audio/gamut). The
              // GBA sees all keys released while the menu is up.
-@@ -818,6 +942,7 @@ impl ApplicationHandler for PlayApp {
+@@ -818,6 +973,7 @@ impl ApplicationHandler for PlayApp {
              // redraws.
              self.temporal.compose(&self.lut, &mut self.rgba);
              self.menu.draw(&self.av, &mut self.rgba, 240, 160);
@@ -1388,55 +1712,38 @@ index 32db16d..489a58a 100644
              self.present_rgba();
              std::thread::sleep(Duration::from_millis(16));
              return;
-@@ -838,9 +963,16 @@ impl ApplicationHandler for PlayApp {
+@@ -838,8 +994,20 @@ impl ApplicationHandler for PlayApp {
          // consumption, immune to display refresh rate (ProMotion) and window-
          // server throttling. Without a device, wall-clock pace at the hardware
          // frame rate (handled below).
 +        let active = self.turbo.is_some_and(|(key, _)| self.held.contains(&key));
 +        self.set_turbo(active);
-+        let budget = if let Some((_, speed)) = self.turbo.filter(|_| active) {
++        let speed = self.playback_speed();
++        let budget = if self.stream.is_some() {
++            // The audio queue is measured after decimation. Refill it with
++            // enough guest frames even when the display refresh rate is low.
++            4 * speed
++        } else if active {
 +            crate::holo_video::fast_forward_batch(&mut self.next_frame, Instant::now(), speed)
 +        } else {
-+            4
++            1
 +        };
          let mut ran = 0u32;
 -        while ran < 4 {
--            if self.stream.is_some() {
 +        while ran < budget {
-+            if !active && self.stream.is_some() {
+             if self.stream.is_some() {
                  // Both rings are live (the menu can crossfade between them), so
                  // pace on the emptier one — neither faithful nor enhanced may
-                 // be allowed to starve.
-@@ -851,7 +983,7 @@ impl ApplicationHandler for PlayApp {
+@@ -851,8 +1019,6 @@ impl ApplicationHandler for PlayApp {
                  if fill >= RING_TARGET {
                      break;
                  }
 -            } else if ran >= 1 {
-+            } else if !active && ran >= 1 {
-                 break;
+-                break;
              }
              ran += 1;
-@@ -860,7 +992,7 @@ impl ApplicationHandler for PlayApp {
- 
-         // Once both rings first reach target, the buffer has primed: discard
-         // the cold-start underruns so they don't report as a defect.
--        if !self.primed && self.stream.is_some() {
-+        if !active && !self.primed && self.stream.is_some() {
-             let st = self.streams.lock().unwrap();
-             if (st.mixed.len() / 2).min(st.psg.len() / 2) >= RING_TARGET {
-                 drop(st);
-@@ -869,7 +1001,9 @@ impl ApplicationHandler for PlayApp {
-             }
-         }
- 
--        self.audio_watchdog();
-+        if !active {
-+            self.audio_watchdog();
-+        }
- 
-         if ran == 0 {
-             // Ring is full: let the device drain a little before the next tick.
-@@ -877,8 +1011,8 @@ impl ApplicationHandler for PlayApp {
+             self.run_one_frame();
+@@ -877,8 +1043,8 @@ impl ApplicationHandler for PlayApp {
              std::thread::sleep(Duration::from_millis(2));
              return;
          }
@@ -1447,7 +1754,7 @@ index 32db16d..489a58a 100644
              let now = Instant::now();
              if self.next_frame > now {
                  std::thread::sleep(self.next_frame - now);
-@@ -889,8 +1023,11 @@ impl ApplicationHandler for PlayApp {
+@@ -889,8 +1055,11 @@ impl ApplicationHandler for PlayApp {
  
          // Resolve the visible image (temporal response + color LUT) and
          // present it (downstream of production, never the pacing source).
@@ -1461,7 +1768,7 @@ index 32db16d..489a58a 100644
      }
  
      fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
-@@ -902,7 +1039,9 @@ impl ApplicationHandler for PlayApp {
+@@ -902,7 +1071,9 @@ impl ApplicationHandler for PlayApp {
          if self.error.is_some() {
              return;
          }
@@ -1472,7 +1779,7 @@ index 32db16d..489a58a 100644
              match write_sav(&self.sav_path, data) {
                  Ok(()) => eprintln!("saved {}", self.sav_path),
                  Err(e) => {
-@@ -939,6 +1078,17 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -939,6 +1110,17 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
      let mut bios_arg: Option<String> = None;
      let mut no_bios = false;
      let mut gamedb_arg: Option<String> = None;
@@ -1483,14 +1790,14 @@ index 32db16d..489a58a 100644
 +    let mut holo_keys = None;
 +    let mut holo_pad_map = None;
 +    let mut turbo_key = KeyCode::Space;
-+    let mut turbo_speed = 2;
++    let mut turbo_speed = DEFAULT_FAST_FORWARD;
 +    let mut holo_image = crate::holo_video::ImageProfile::default();
 +    let mut holo_frame_limit = crate::holo_video::FrameLimit::new("0")?;
 +    let mut holo_vsync = None;
      let mut it = args.iter();
      while let Some(arg) = it.next() {
          match arg.as_str() {
-@@ -948,6 +1098,36 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -948,6 +1130,36 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
              "--record-labels" => FALLBACK_COLLECT.store(true, Ordering::Relaxed),
              "--bios" => bios_arg = Some(it.next().ok_or("--bios needs a value")?.to_string()),
              "--no-bios" => no_bios = true,
@@ -1527,7 +1834,7 @@ index 32db16d..489a58a 100644
              "--gamedb" => gamedb_arg = Some(it.next().ok_or("--gamedb needs a value")?.to_string()),
              other if rom_path.is_none() => rom_path = Some(other.to_string()),
              other => return Err(format!("unexpected argument {other:?}")),
-@@ -968,6 +1148,11 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -968,6 +1180,11 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
          Some(Err(e)) => return Err(e),
          None => None,
      };
@@ -1539,7 +1846,7 @@ index 32db16d..489a58a 100644
      let rom_path = match (&rom_path, &manifest) {
          (Some(p), _) => p.clone(),
          (None, Some(m)) => {
-@@ -990,7 +1175,7 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -990,7 +1207,7 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
              ));
          }
      }
@@ -1548,7 +1855,7 @@ index 32db16d..489a58a 100644
  
      // Product boot path: real BIOS when an image is installed (explicit --bios
      // > the launcher-installed image via the shared resolution), BIOS HLE
-@@ -1049,7 +1234,14 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+@@ -1049,7 +1266,14 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
      // — under interpreter=false (a *full recomp*) failing to load it is fatal,
      // and so is any dispatch miss later. Developer path: per-user cache, built
      // on first launch. The product bar is full speed at full accuracy.
@@ -1564,7 +1871,7 @@ index 32db16d..489a58a 100644
          if interp_only && !m.interpreter {
              return Err("--interp is not available in a full-recomp package".into());
          }
-@@ -1118,7 +1310,13 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+@@ -1118,7 +1342,13 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
      // armed when the stock driver is present so the enhanced path is ready the
      // instant it's selected; it's read-only, so arming it always is free of
      // correctness risk.
@@ -1579,7 +1886,7 @@ index 32db16d..489a58a 100644
      machine.bus.tap_channels = true;
      let desc = arm_audio_hle(
          &mut machine,
-@@ -1134,9 +1332,18 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+@@ -1134,9 +1364,18 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
      // OR-ed in on top.
      let icfg = input_config::InputConfig::load();
      let defaults = input_config::InputConfig::default();
@@ -1598,7 +1905,7 @@ index 32db16d..489a58a 100644
              let name = &icfg.keys[b.index()];
              let key = winit_key(name).unwrap_or_else(|| {
                  eprintln!(
-@@ -1147,10 +1354,22 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+@@ -1147,10 +1386,22 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
              });
              (key, b.bit())
          })
@@ -1624,7 +1931,7 @@ index 32db16d..489a58a 100644
      };
  
      // Screen simulation (see crates/screen): temporal response on the emulated-
-@@ -1208,10 +1427,14 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+@@ -1208,17 +1459,27 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
      let menu_enabled = manifest.as_ref().map(|m| m.menu).unwrap_or(true);
  
      let sav_seen = machine.bus.save_data().map(fnv64);
@@ -1639,7 +1946,8 @@ index 32db16d..489a58a 100644
          record,
          native,
          streams,
-@@ -1219,6 +1442,11 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+         stream,
++        decimators: Default::default(),
          icfg,
          key_pairs,
          pad,
@@ -1651,3 +1959,70 @@ index 32db16d..489a58a 100644
          held: HashSet::new(),
          av,
          screen_kind,
+@@ -1270,3 +1531,66 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+     }
+     Ok(())
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    #[ignore = "requires the locally recompiled test cartridge and recorded input"]
++    fn holo_audio_stays_buffered_when_native_play_switches_to_4x_and_back() {
++        let rom = std::fs::read(std::env::var_os("HOLO_TEST_GBA_ROM").unwrap()).unwrap();
++        let library = load_native(Path::new(&std::env::var_os("HOLO_TEST_GBA_LIB").unwrap())).unwrap();
++        let input = crate::InputScript::load(&std::env::var("HOLO_TEST_GBA_INPUT").unwrap()).unwrap();
++        let mut machine = Machine::new(rom);
++        machine.bus.tap_channels = true;
++        let frame = |machine: &mut Machine| {
++            machine.bus.keys = input.keys_at(machine.bus.frames);
++            let ptr = (machine as *mut Machine).cast();
++            run_frame_native(machine, &library.1, ptr, 5_000_000);
++        };
++        for _ in 0..3_600 {
++            frame(&mut machine);
++            machine.bus.audio_buf.clear();
++            machine.bus.psg_tap.clear();
++            machine.bus.fifo_tap[0].clear();
++            machine.bus.fifo_tap[1].clear();
++        }
++
++        let mut streams = AudioStreams::default();
++        let mut decimators = Default::default();
++        let tap_rate = f64::from(gba_core::mem::AUDIO_RATE_HZ);
++        let [mut fifo_a, mut fifo_b] = [crate::FifoInterp::new(tap_rate), crate::FifoInterp::new(tap_rate)];
++        let mut turbo_peak = 0;
++        for speed in [1, 4, 1, 4, 1] {
++            let first = machine.bus.frames;
++            // Model a device callback with irregular sizes at the tap rate.
++            // Keep the rings across transitions, as the real callback does.
++            for batch in [740, 1460, 1097, 1097].into_iter().cycle().take(60) {
++                for _ in 0..4 * speed {
++                    if (streams.mixed.len() / 2).min(streams.psg.len() / 2) >= RING_TARGET {
++                        break;
++                    }
++                    frame(&mut machine);
++                    PlayApp::queue_audio(&mut machine.bus, &mut decimators, &mut streams, speed);
++                }
++                let samples = batch * 2;
++                assert!(streams.mixed.len() >= samples, "faithful audio ran out at {speed}x");
++                assert!(streams.psg.len() >= samples, "PSG audio ran out at {speed}x");
++                let pcm = streams.mixed.drain(..samples);
++                if speed == 4 {
++                    turbo_peak = turbo_peak.max(pcm.map(i16::unsigned_abs).max().unwrap_or_default());
++                }
++                streams.psg.drain(..samples);
++                for _ in 0..batch {
++                    fifo_a.next(&mut streams.fifo[0]);
++                    fifo_b.next(&mut streams.fifo[1]);
++                }
++            }
++            let advanced = machine.bus.frames - first;
++            assert!(advanced.abs_diff(60 * u64::from(speed)) <= 16, "{advanced} frames at {speed}x");
++        }
++        assert_eq!(streams.drops, 0);
++        assert!(turbo_peak > 128, "there was no audible PCM during fast-forward");
++    }
++}

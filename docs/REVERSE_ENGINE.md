@@ -36,7 +36,7 @@ Em **Configurações**, selecione um controle detectado, o modo automático ou s
 
 Em **Configurações → Vídeo → Imagem**, **Cores originais** é o padrão. Esse modo apresenta as cores digitais da ROM, sem grade RGB nem mistura de quadros. **Simulação do LCD do GBA** aplica o filtro Frontlit, incluindo a grade da tela.
 
-Em **Configurações → Controles**, clique no botão do GBA que quer remapear ou escolha **Definir todos**. O avanço rápido funciona enquanto a tecla estiver pressionada. Começa em **Espaço · 2×**, com atalho editável e opção de 3×, 4× ou desativado. O áudio pausa durante o avanço e volta ao soltar.
+Em **Configurações → Controles**, clique no botão do GBA que quer remapear ou escolha **Definir todos**. Segure **Espaço** para avançar em **4×** com áudio acelerado. Você pode editar o atalho, escolher 2× ou 3×, ou desativar o recurso.
 
 Use **Shift + F1 a F12** para gravar o estado do jogo e a tecla **F1 a F12** correspondente para carregar. Cada cartucho tem 12 slots persistentes, identificados pelo hash da ROM. O runtime valida a versão e a integridade do estado antes de restaurar. **Alt + Enter** alterna a tela cheia.
 

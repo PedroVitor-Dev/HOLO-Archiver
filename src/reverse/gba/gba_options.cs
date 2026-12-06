@@ -40,12 +40,12 @@ namespace HoloStudio
         };
         private static readonly GbaOption[] Speeds = {
             new GbaOption("0", "Desativado"),
-            new GbaOption("2", "2×"), new GbaOption("3", "3×"), new GbaOption("4", "4×"),
+            new GbaOption("2", "2×"), new GbaOption("3", "3×"), new GbaOption("4", "4× (padrão)"),
         };
 
         internal string Controller = "auto", Layout = "gba", Limit = "0", Image = "original";
         internal bool Vsync = true;
-        internal string Keys = GbaControls.DefaultKeys, Pad = "", TurboKey = "Space", Speed = "2";
+        internal string Keys = GbaControls.DefaultKeys, Pad = "", TurboKey = "Space", Speed = "4";
 
         private static bool DeviceKey(string value) { return Regex.IsMatch(value, @"\A[0-9a-f]{64}\z"); }
 
@@ -149,7 +149,7 @@ namespace HoloStudio
             AddField(video, "Imagem", image);
             AddField(video, "Limite de FPS", limit);
             video.Children.Add(vsync);
-            AddNote(video, "O limite atua na imagem. O jogo e o áudio seguem na cadência do GBA.");
+            AddNote(video, "O limite de FPS controla a exibição. No avanço rápido, o jogo e o áudio aceleram juntos.");
             video.Children.Add(GbaMenuLook.Text("Atalhos do jogo", 15, "#EDF4FA", FontWeights.SemiBold));
             AddNote(video, "Shift + F1–F12 · salvar no slot\nF1–F12 · carregar o slot\nAlt + Enter · tela cheia\nEsc · menu do jogo");
             columns.Children.Add(Card(video, 1));
