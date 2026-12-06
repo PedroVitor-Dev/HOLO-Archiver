@@ -33,6 +33,8 @@ try {
     $resources = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.xaml' | Sort-Object Name |
         ForEach-Object { '/resource:' + $_.FullName + ',' + $_.Name })
     $resources += @("/resource:$black,LogoBlack.png", "/resource:$white,LogoWhite.png")
+    $resources += @(Get-ChildItem -LiteralPath (Join-Path $root 'assets\recompile') -Filter '*.png' -File | Sort-Object Name |
+        ForEach-Object { '/resource:' + $_.FullName + ',RecompileCover/' + $_.Name })
     $sources = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' | Sort-Object Name | ForEach-Object FullName)
     $sources += $assembly
     $icon = Join-Path $output 'HoloStudio.ico'

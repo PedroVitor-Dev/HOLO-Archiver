@@ -34,42 +34,36 @@ namespace HoloStudio
     {
         internal static readonly RecompileProfile[] All = {
             new RecompileProfile("Game Boy Advance", "ARM7TDMI · ARM/Thumb", "Executável offline",
-                "Recompile a ROM para Windows x64 e personalize o menu de abertura.", null,
-                "M3,4 H21 V19 H3 Z M8,7 H16 V13 H8 Z M5,8 V12 M3,10 H7 M18,10 H20"),
+                "Recompile a ROM para Windows x64 e personalize o menu de abertura.", null, "gba"),
             new RecompileProfile("Nintendo 64", "MIPS · R4300i", "Planejado",
-                "O próximo adaptador MIPS usa a recompilação estática de N64 como referência.", null,
-                "M8,6 H16 C19,6 21,9 21,12 V16 C20,19 18,18 16,15 H8 C6,18 4,19 3,16 V12 C3,9 5,6 8,6 M8,9 V13 M6,11 H10 M15,10 H16 M18,12 H19"),
+                "O próximo adaptador MIPS usa a recompilação estática de N64 como referência.", null, "n64"),
             new RecompileProfile("GameCube e Wii", "PowerPC · 32 bits", "Planejado",
-                "O adaptador de PowerPC de 32 bits aproveitará o HOLO IR e a infraestrutura de memória.", null,
-                "M12,3 L21,8 V17 L12,22 L3,17 V8 Z M3,8 L12,13 L21,8 M12,13 V22"),
+                "O adaptador de PowerPC de 32 bits aproveitará o HOLO IR e a infraestrutura de memória.", null, "gamecube"),
             new RecompileProfile("Xbox 360", "PowerPC · Xenon", "Identifica XEX",
-                "O HOLO reconhece a assinatura XEX. A tradução de código Xenon está no roteiro.", null,
-                "M3,7 H21 V17 H3 Z M6,10 H18 M6,14 H15 M18,14 H18.2"),
+                "O HOLO reconhece a assinatura XEX. A tradução de código Xenon está no roteiro.", null, "xbox360"),
             new RecompileProfile("Nintendo Switch", "AArch64", "Recompilação de CPU",
-                "Use ELF AArch64, NRO ou NSO com seção de código sem compressão.", "AArch64",
-                "M4,4 H20 Q22,4 22,7 V17 Q22,20 20,20 H4 Q2,20 2,17 V7 Q2,4 4,4 M7,4 V20 M17,4 V20 M4.5,9 H4.7 M19.5,14 H19.7"),
+                "Use ELF AArch64, NRO ou NSO com seção de código sem compressão.", "AArch64", "switch"),
             new RecompileProfile("PlayStation 3", "PowerPC64 · PPU", "Recompilação de CPU",
-                "Use ELF PowerPC64 ou uma pasta PS3 cujo EBOOT.BIN já esteja em ELF.", "PowerPC64",
-                "M4,7 H17 C19,7 21,9 21,11 V17 H3 V10 Q3,7 4,7 M3,12 H21 M7,15 H11 M17,15 H18"),
+                "Use ELF PowerPC64 ou uma pasta PS3 cujo EBOOT.BIN já esteja em ELF.", "PowerPC64", "ps3"),
         };
 
         public string Name { get; private set; }
         public string Cpu { get; private set; }
         public string Status { get; private set; }
-        public Geometry Icon { get; private set; }
+        public ImageSource Cover { get; private set; }
         public string AccessibleName { get { return Name + " · " + Status; } }
         internal readonly string Description, RequiredArchitecture;
         public bool CanRecompileCpu { get { return RequiredArchitecture != null; } }
 
-        private RecompileProfile(string name, string cpu, string status, string description, string architecture, string icon)
+        private RecompileProfile(string name, string cpu, string status, string description, string architecture, string cover)
         {
             Name = name;
             Cpu = cpu;
             Status = status;
             Description = description;
             RequiredArchitecture = architecture;
-            Icon = Geometry.Parse(icon);
-            Icon.Freeze();
+            using (var stream = typeof(RecompileProfile).Assembly.GetManifestResourceStream("RecompileCover/" + cover + ".png"))
+                Cover = GbaMenuLook.LoadArtwork(stream);
         }
 
         internal static RecompileProfile Detect(ReverseReport report)

@@ -116,33 +116,36 @@
                     Margin="12,0,0,0" AutomationProperties.Name="Usar detecção automática"/>
             <TextBlock Text="Plataforma de origem" Style="{StaticResource WizardTitle}"/>
           </DockPanel>
+          <Border Name="RomOwnershipNotice" Background="{DynamicResource B.AccentSoft}" CornerRadius="8"
+                  Margin="0,0,8,12" Padding="12,9">
+            <TextBlock TextWrapping="Wrap">
+              <Run FontWeight="SemiBold" Text="Use uma ROM própria obtida legalmente."/>
+              <Run Text=" O HOLO não fornece ROMs e não se responsabiliza pelo uso indevido dos arquivos."/>
+            </TextBlock>
+          </Border>
           <ListBox Name="Platforms" Style="{StaticResource RecompileGrid}" AutomationProperties.Name="Plataformas em ordem de prioridade">
             <ListBox.ItemTemplate>
               <DataTemplate>
-                <StackPanel>
-                  <DockPanel>
-                    <Border DockPanel.Dock="Left" Background="{DynamicResource B.AccentSoft}" CornerRadius="7" Width="38" Height="36"
-                            Margin="0,0,9,0" VerticalAlignment="Center">
-                      <Path Data="{Binding Icon}" Stretch="Uniform" Width="21" Height="21" Style="{StaticResource IconAccent}"
-                            VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                    </Border>
-                    <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock Text="{Binding Cpu}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
-                  </DockPanel>
-                  <TextBlock Text="{Binding Status}" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" FontSize="12">
-                    <TextBlock.Style>
-                      <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding CanRecompileCpu}" Value="True">
-                            <Setter Property="Foreground" Value="{DynamicResource B.AccentText}"/>
-                          </DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </TextBlock.Style>
-                  </TextBlock>
-                </StackPanel>
+                <DockPanel>
+                  <Image DockPanel.Dock="Left" Source="{Binding Cover}" Width="82" Height="76"
+                         Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                         Margin="0,0,10,0" IsHitTestVisible="False"/>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Cpu}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    <TextBlock Text="{Binding Status}" Margin="0,5,0,0" TextWrapping="Wrap" FontSize="12">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding CanRecompileCpu}" Value="True">
+                              <Setter Property="Foreground" Value="{DynamicResource B.AccentText}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
+                </DockPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
