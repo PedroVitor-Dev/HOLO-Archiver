@@ -83,7 +83,7 @@ namespace HoloStudio
         public string Kind { get { return Compressed ? "Comprimida" : Executable ? "Executável" : "Dados"; } }
     }
 
-    internal sealed class ReverseWorkspace
+    internal sealed partial class ReverseWorkspace
     {
         private const uint HexPage = 1024;
         private readonly Window window;
@@ -156,14 +156,8 @@ namespace HoloStudio
             Find<Button>("DecompileRead").Click += async (s, e) => await ReadRoutine("decompile");
             Find<Button>("DecompileExport").Click += async (s, e) => await SaveRoutine(false);
             Find<Button>("RecompileSave").Click += async (s, e) => await SaveRoutine(true);
-            Find<Button>("CompilerBrowse").Click += (s, e) => {
-                var picker = new OpenFileDialog {
-                    Title = "Escolha um compilador instalado",
-                    Filter = "Clang ou MSVC|clang*.exe;cl.exe"
-                };
-                if (picker.ShowDialog(window) == true)
-                    compiler.Text = picker.FileName;
-            };
+            Find<Button>("CompilerBrowse").Click += (s, e) => BrowseCompiler(compiler);
+            WireProgram();
         }
 
         private async Task Inspect()
@@ -193,6 +187,7 @@ namespace HoloStudio
             regions.ItemsSource = report.Regions;
             if (report.Regions.Length != 0) regions.SelectedIndex = 0;
             Find<TabItem>("CodeTab").IsEnabled = report.CanTranslate;
+            Find<TabItem>("ProgramTab").IsEnabled = report.CanTranslate;
             status.Text = report.Regions.Length == 0
                 ? "Use Hexadecimal ou Strings para explorar os bytes."
                 : "Selecione uma região para inspecionar ou exportar.";
@@ -259,6 +254,11 @@ namespace HoloStudio
         {
             var arguments = new List<string> { "reverse", command, path };
             arguments.AddRange(options);
+            return ReadReverse(arguments);
+        }
+
+        private Task<string> ReadReverse(List<string> arguments)
+        {
             if (entry == null)
                 return engine.Read(arguments.ToArray());
             arguments.Add("--entry");

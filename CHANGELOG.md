@@ -4,6 +4,8 @@ A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêine
 
 ## Não lançado
 
+- **Universal Recompiler.** A aba **Programa** e a CLI analisam blocos e chamadas em código AArch64 e PowerPC64 compatível. O motor usa IR com endereços originais, pilha verificada e ponto flutuante escalar e pode exportar C, LLVM IR e executáveis nativos. [Comandos e validação](docs/recompiler/STATIC_RECOMPILATION.md)
+
 - **HOLO Reverse Engine.** O Studio e a CLI inspecionam executáveis, seções e contêineres de jogos, incluindo entradas em `.holo`. A primeira versão traduz rotinas isoladas de PS3 e Switch para C e pode gerar um objeto nativo com um compilador local. [Formatos e limites](docs/REVERSE_ENGINE.md)
 
 - **Modo Camaleão.** O Studio e a CLI podem compactar com proteção adaptativa no formato 0.8. Vídeos e instaladores ficam em 3%, outros tipos em 10% e documentos, bancos e saves em 20%, com arredondamento e margem por grupo. [Modo Camaleão](docs/chameleon.md)

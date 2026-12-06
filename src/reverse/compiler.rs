@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::{Routine, invalid, unsupported, write_new};
+use super::{Program, Routine, invalid, unsupported, write_new};
 
 #[derive(Clone, Copy)]
 enum Driver {
@@ -14,18 +14,72 @@ enum Driver {
     Msvc,
 }
 
+#[derive(Clone, Copy)]
+pub enum ProgramArtifact {
+    Executable,
+    LlvmIr,
+}
+
+#[derive(Clone, Copy)]
+enum Artifact {
+    Object,
+    Program(ProgramArtifact),
+}
+
+impl Artifact {
+    fn filename(self) -> &'static str {
+        match self {
+            Self::Object if cfg!(windows) => "module.obj",
+            Self::Object => "module.o",
+            Self::Program(ProgramArtifact::Executable) if cfg!(windows) => "program.exe",
+            Self::Program(ProgramArtifact::Executable) => "program",
+            Self::Program(ProgramArtifact::LlvmIr) => "program.ll",
+        }
+    }
+
+    fn valid(self, bytes: &[u8]) -> bool {
+        match self {
+            Self::Object => object_header(bytes),
+            Self::Program(ProgramArtifact::Executable) => executable_header(bytes),
+            Self::Program(ProgramArtifact::LlvmIr) => std::str::from_utf8(bytes).is_ok_and(|ir| {
+                ir.contains("target triple")
+                    && ir.contains("define ")
+                    && ir.contains("@holo_recompiled_program(")
+            }),
+        }
+    }
+}
+
 pub fn compile(routine: &Routine, output: &Path, compiler: Option<&Path>) -> io::Result<()> {
-    let source = routine.c_source()?;
+    compile_c(&routine.c_source()?, output, compiler, Artifact::Object)
+}
+
+pub fn compile_program(
+    program: &Program,
+    output: &Path,
+    compiler: Option<&Path>,
+    artifact: ProgramArtifact,
+) -> io::Result<()> {
+    compile_c(
+        &program.c_source(),
+        output,
+        compiler,
+        Artifact::Program(artifact),
+    )
+}
+
+fn compile_c(
+    source: &str,
+    output: &Path,
+    compiler: Option<&Path>,
+    artifact: Artifact,
+) -> io::Result<()> {
     let (tool, driver) = resolve_compiler(compiler)?;
     let work = tempfile::Builder::new()
         .prefix("holo-recompile-")
         .tempdir()?;
     fs::write(work.path().join("module.c"), source)?;
-    let object_name = if cfg!(windows) {
-        "module.obj"
-    } else {
-        "module.o"
-    };
+    let artifact_name = artifact.filename();
     let mut command = Command::new(tool);
     command
         .current_dir(work.path())
@@ -35,8 +89,8 @@ pub fn compile(routine: &Routine, output: &Path, compiler: Option<&Path>) -> io:
         .env_remove("CL")
         .env_remove("_CL_")
         .env_remove("CCC_OVERRIDE_OPTIONS");
-    match driver {
-        Driver::Clang => {
+    match (driver, artifact) {
+        (Driver::Clang, Artifact::Object) => {
             command.args([
                 "--no-default-config",
                 "-std=c11",
@@ -45,13 +99,35 @@ pub fn compile(routine: &Routine, output: &Path, compiler: Option<&Path>) -> io:
                 "-c",
                 "module.c",
                 "-o",
-                object_name,
+                artifact_name,
             ]);
         }
-        Driver::Msvc => {
+        (Driver::Clang, Artifact::Program(kind)) => {
+            command.args(["-std=c11", "-O2", "-fno-fast-math", "-ffp-contract=off"]);
+            if matches!(kind, ProgramArtifact::LlvmIr) {
+                command.args(["-S", "-emit-llvm"]);
+            }
+            command.args(["module.c", "-o", artifact_name]);
+        }
+        (Driver::Msvc, Artifact::Object) => {
             command
                 .args(["/nologo", "/c", "/TC", "/O2", "/GS-", "module.c"])
-                .arg(format!("/Fo{object_name}"));
+                .arg(format!("/Fo{artifact_name}"));
+        }
+        (Driver::Msvc, Artifact::Program(ProgramArtifact::Executable)) => {
+            command
+                .args([
+                    "/nologo",
+                    "/std:c11",
+                    "/TC",
+                    "/O2",
+                    "/fp:strict",
+                    "module.c",
+                ])
+                .arg(format!("/Fe{artifact_name}"));
+        }
+        (Driver::Msvc, Artifact::Program(ProgramArtifact::LlvmIr)) => {
+            return Err(unsupported("LLVM IR export requires the Clang driver"));
         }
     }
     #[cfg(windows)]
@@ -89,20 +165,31 @@ pub fn compile(routine: &Routine, output: &Path, compiler: Option<&Path>) -> io:
             diagnostics.trim()
         )));
     }
-    let object = File::open(work.path().join(object_name))?;
-    let len = object.metadata()?.len();
-    if !(20..=4 * 1024 * 1024).contains(&len) {
-        return Err(invalid("unexpected compiler object size"));
+    let file = File::open(work.path().join(artifact_name))?;
+    let len = file.metadata()?.len();
+    let limit = if matches!(artifact, Artifact::Object) {
+        4
+    } else {
+        16
+    } * 1024
+        * 1024;
+    if !(20..=limit).contains(&len) {
+        return Err(invalid("unexpected compiler output size"));
     }
     let mut bytes = Vec::new();
-    object.take(4 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 != len || !object_header(&bytes) {
+    file.take(limit + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 != len || !artifact.valid(&bytes) {
         return Err(invalid(
-            "C compiler output is not a supported relocatable object",
+            "compiler output does not match the requested artifact or host",
         ));
     }
     write_new(output, |file| {
         use std::io::Write;
+        #[cfg(unix)]
+        if matches!(artifact, Artifact::Program(ProgramArtifact::Executable)) {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(fs::Permissions::from_mode(0o700))?;
+        }
         file.write_all(&bytes)
     })
 }
@@ -190,6 +277,48 @@ fn object_header(bytes: &[u8]) -> bool {
                 2 => bytes[16..18] == [0, 1],
                 _ => false,
             }
+    }
+}
+
+fn executable_header(bytes: &[u8]) -> bool {
+    if cfg!(windows) {
+        let Some(dos) = bytes.get(..64).filter(|dos| dos.starts_with(b"MZ")) else {
+            return false;
+        };
+        let pe = u32::from_le_bytes(dos[60..64].try_into().unwrap()) as usize;
+        let Some(header) = bytes.get(pe..).and_then(|tail| tail.get(..44)) else {
+            return false;
+        };
+        let machine = u16::from_le_bytes(header[4..6].try_into().unwrap());
+        let flags = u16::from_le_bytes(header[22..24].try_into().unwrap());
+        let kind = u16::from_le_bytes(header[24..26].try_into().unwrap());
+        let entry = u32::from_le_bytes(header[40..44].try_into().unwrap());
+        pe >= 64
+            && header.starts_with(b"PE\0\0")
+            && flags & 0x2002 == 2
+            && entry != 0
+            && matches!(
+                (std::env::consts::ARCH, machine, kind),
+                ("x86_64", 0x8664, 0x20b) | ("aarch64", 0xaa64, 0x20b) | ("x86", 0x014c, 0x10b)
+            )
+    } else if cfg!(target_os = "macos") {
+        bytes.starts_with(b"\xcf\xfa\xed\xfe")
+            && bytes[12..16] == [2, 0, 0, 0]
+            && matches!(
+                (std::env::consts::ARCH, &bytes[4..8]),
+                ("aarch64", [12, 0, 0, 1]) | ("x86_64", [7, 0, 0, 1])
+            )
+    } else {
+        bytes.starts_with(b"\x7fELF")
+            && bytes[5] == 1
+            && matches!(&bytes[16..18], [2 | 3, 0])
+            && matches!(
+                (std::env::consts::ARCH, &bytes[18..20]),
+                ("x86_64", [62, 0])
+                    | ("aarch64", [183, 0])
+                    | ("x86", [3, 0])
+                    | ("riscv64", [243, 0])
+            )
     }
 }
 

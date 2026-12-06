@@ -118,6 +118,38 @@
                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Assembly ou código C"/>
         </DockPanel>
       </TabItem>
+      <TabItem Name="ProgramTab" Header="_Programa">
+        <DockPanel Margin="10">
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                     Text="Analise o fluxo e gere um executável para este computador. Use um endereço de código e informe os destinos de chamadas indiretas que o programa pode usar."/>
+          <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="145"/>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Label Content="E_ntrada" Target="{Binding ElementName=ProgramAddress}" VerticalAlignment="Center"/>
+            <TextBox Name="ProgramAddress" Grid.Column="1" ToolTip="Em branco, usa o endereço de entrada do ELF quando disponível."/>
+            <Label Grid.Column="2" Content="_Destinos indiretos" Target="{Binding ElementName=ProgramTargets}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            <TextBox Name="ProgramTargets" Grid.Column="3" ToolTip="Endereços separados por espaços. Exemplo: 0x10100 0x10200."/>
+          </Grid>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Label DockPanel.Dock="Left" Content="_Compilador" Target="{Binding ElementName=ProgramCompiler}" VerticalAlignment="Center"/>
+            <Button Name="ProgramCompilerBrowse" DockPanel.Dock="Right" Content="_Procurar…" Margin="8,0,0,0"/>
+            <TextBox Name="ProgramCompiler" ToolTip="Clang ou MSVC configurado. A saída LLVM exige o Clang."/>
+          </DockPanel>
+          <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button Name="ProgramPlan" Content="_Analisar fluxo" Margin="0,0,8,4"/>
+            <Button Name="ProgramIr" Content="Ver _IR" Margin="0,0,8,4"/>
+            <Button Name="ProgramSaveC" Content="Salvar _C…" Margin="0,0,8,4"/>
+            <Button Name="ProgramSaveLlvm" Content="Salvar _LLVM…" Margin="0,0,8,4"/>
+            <Button Name="ProgramBuild" Content="_Gerar executável…" Margin="0,0,0,4" Style="{StaticResource Primary}"/>
+          </WrapPanel>
+          <TextBox Name="ProgramContent" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="{StaticResource F.Mono}"
+                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Fluxo ou representação intermediária"/>
+        </DockPanel>
+      </TabItem>
     </TabControl>
     <DockPanel Grid.Row="2" Margin="0,11,0,0">
       <Button Name="ReverseClose" DockPanel.Dock="Right" Content="_Fechar" MinWidth="88" Margin="8,0,0,0"/>

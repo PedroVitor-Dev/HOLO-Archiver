@@ -2,9 +2,15 @@
 
 O Reverse Engine usa o executável Rust do HOLO para analisar binários locais. O HOLO Studio abre os resultados em uma janela WPF com seções, hexadecimal, strings e código. Uma entrada em um `.holo` é lida por intervalo, com as mesmas verificações usadas pelo leitor do arquivo compactado. O recurso dispensa IA e funciona com o formato de arquivo atual.
 
-A primeira entrega é voltada a análise e ports de homebrew. A partir de uma rotina compatível de PS3 ou Switch, o HOLO gera C e pode compilá-lo em um arquivo objeto para ligar a um projeto no computador. O usuário informa o endereço da função e confirma que ela usa a assinatura de dois inteiros sem sinal de 32 bits e retorna um valor do mesmo tipo.
+A primeira entrega é voltada a análise e ports de homebrew. No modo de rotina isolada, o HOLO gera C a partir de uma rotina compatível de PS3 ou Switch e pode compilá-lo em um arquivo objeto para ligar a um projeto no computador. O usuário informa o endereço da função e confirma que ela usa a assinatura de dois inteiros sem sinal de 32 bits e retorna um valor do mesmo tipo.
 
 O [PS3 to PS5 Recompiler Studio](https://github.com/Michele-M-Media/PS3-TO-PS5-RECOMPILER-STUDIO) empacota jogos com um runtime derivado do RPCS3, que oferece execução e tradução gráfica. O fluxo inicial do HOLO traduz funções isoladas de forma estática. Um port completo ainda precisa da camada de execução e das APIs de gráficos, áudio, entrada, arquivos e sistemas da plataforma.
+
+## Modo Programa
+
+A aba **Programa** do Studio e `holo reverse program` traduzem caminhos e chamadas alcançáveis de um programa AArch64 ou PowerPC64 compatível. O fluxo usa a pilha do convidado para memória e gera C, LLVM IR ou um executável para o computador. É possível abrir também uma entrada em `.holo`. A cobertura inclui a lógica CPU validada nas amostras próprias.
+
+[Como usar o modo Programa](recompiler/STATIC_RECOMPILATION.md) · [Roteiro do Universal Recompiler](recompiler/ROADMAP.md) · [Validação](recompiler/TESTING.md)
 
 ## Matriz inicial
 

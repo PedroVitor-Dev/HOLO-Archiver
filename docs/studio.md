@@ -56,6 +56,8 @@ Use **Ferramentas → Analisar arquivo ou jogo…** para abrir um arquivo do dis
 
 A janela mostra as regiões reconhecidas, uma prévia hexadecimal e strings ASCII por página. Selecione uma região para ver seus bytes ou exportá-la. A aba **Código** aceita o endereço de uma rotina compatível, exibe assembly e C e pode gerar um objeto usando Clang ou MSVC local. [Matriz de formatos e exemplos](REVERSE_ENGINE.md)
 
+Na aba **Programa**, escolha o endereço inicial e os destinos indiretos quando necessários. **Analisar fluxo** mostra blocos e chamadas e **Ver IR** mostra as instruções com seus endereços. O Studio pode salvar C, LLVM IR ou um executável para o Windows. A exportação LLVM usa Clang. [Como recompilar um programa](recompiler/STATIC_RECOMPILATION.md)
+
 ## Histórico de snapshots
 
 Abra o .holo do projeto e solte a pasta atualizada sobre a janela. Escolha **Adicionar Snapshot** para gravar uma captura no mesmo arquivo. **Ferramentas → Histórico de snapshots** lista as datas e oferece restauração para uma pasta nova. Com a associação do HOLO e os comandos do Explorer instalados, você também pode soltar uma pasta no ícone do .holo no Explorer x64. O menu de contexto oferece **Adicionar snapshot…**. [Capturar e restaurar snapshots](snapshots.md)

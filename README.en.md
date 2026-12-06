@@ -50,7 +50,7 @@ To build from source, install [Rust](https://rustup.rs) and run `cargo build --l
 
 ## Binary analysis and game ports
 
-The Reverse Engine inspects binaries and game containers from the CLI or Windows Studio, including entries inside a `.holo` archive. Supported PowerPC64 and AArch64 routines can be translated to C and compiled to a host object. [Compatibility and examples](docs/REVERSE_ENGINE.md)
+The Reverse Engine inspects binaries and game containers from the CLI or Windows Studio, including entries inside a `.holo` archive. Supported PowerPC64 and AArch64 routines can be translated to C and compiled to a host object. Program mode follows branches and calls in supported code, uses a checked guest stack and can emit C, LLVM IR or a host executable. [Compatibility and examples](docs/REVERSE_ENGINE.md)
 
 ## Contributing
 

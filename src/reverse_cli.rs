@@ -1,3 +1,5 @@
+mod program_commands;
+
 use std::ffi::OsString;
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -12,10 +14,16 @@ pub const USAGE: &str = "\
   holo reverse disassemble INPUT --address ADDRESS
   holo reverse decompile INPUT [NEW_FILE.c] --address ADDRESS
   holo reverse recompile INPUT NEW_OBJECT --address ADDRESS [--compiler CLANG_OR_CL]
+  holo reverse program plan|ir|source|llvm|build INPUT ... (see reverse program --help)
 Reverse commands accept --entry ARCHIVE_PATH and --dict-dir CACHE for an entry in a .holo.
 Offsets and addresses accept decimal or hexadecimal with 0x.";
 
 pub fn run(args: &[OsString]) -> io::Result<()> {
+    if let [group, rest @ ..] = args
+        && group == "program"
+    {
+        return program_commands::run(rest);
+    }
     if args.is_empty() || matches!(args, [flag] if flag == "--help" || flag == "-h") {
         println!("{USAGE}");
         return Ok(());

@@ -52,6 +52,18 @@ holo reverse recompile .\jogo.nro .\rotina.obj --address 0x80 --compiler clang
 
 O exemplo usa um NRO de teste com a rotina no endereço `0x80`. Selecione o endereço real da função no seu binário. O índice de região começa em zero e segue a ordem de `inspect`. Use `--entry` com o caminho exato no `.holo`. Se houver um dicionário, informe seu cache com `--dict-dir`. Os destinos de extração, código C e objeto precisam ser novos. [Formatos e assinatura da rotina](REVERSE_ENGINE.md)
 
+### Recompilar um programa compatível
+
+```powershell
+holo reverse program plan .\programa.elf --address 0x10000 --target-address 0x10100 --json
+holo reverse program ir .\programa.elf --address 0x10000 --target-address 0x10100
+holo reverse program source .\programa.elf .\programa.c --address 0x10000 --target-address 0x10100
+holo reverse program llvm .\programa.elf .\programa.ll --address 0x10000 --target-address 0x10100 --compiler clang
+holo reverse program build .\programa.elf .\programa.exe --address 0x10000 --target-address 0x10100 --compiler clang
+```
+
+Use o endereço de código do seu programa. Os valores acima são os endereços da amostra ELF da suíte. Repita `--target-address` para os destinos indiretos que seu código pode chamar. O executável aceita até dois argumentos inteiros de 64 bits. [Escopo e diagnóstico](recompiler/STATIC_RECOMPILATION.md)
+
 ## Compactar e extrair
 
 Com uma pasta `Documentos` que contém `projetos/notas.txt`:

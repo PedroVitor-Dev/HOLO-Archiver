@@ -3,6 +3,7 @@
 mod compiler;
 mod formats;
 mod lift;
+mod program;
 
 use std::fs::File;
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
@@ -12,8 +13,9 @@ use serde::Serialize;
 
 use crate::archive::{Archive, RandomReader};
 
-pub use compiler::compile;
+pub use compiler::{ProgramArtifact, compile, compile_program};
 pub use lift::Routine;
+pub use program::{Program, ProgramReport};
 
 const SAMPLE_BYTES: usize = 64 * 1024;
 pub const HEX_BYTES: usize = 4 * 1024;
@@ -206,24 +208,61 @@ impl Source {
             return Err(argument("routine address must be aligned to 4 bytes"));
         }
         let report = self.inspect()?;
-        if report.code.is_empty() {
-            return Err(unsupported(
-                "no supported executable code range in this input",
-            ));
-        }
-        let mut candidates = report.code.iter().filter_map(|span| {
-            let delta = address.checked_sub(span.address)?;
-            (delta < span.len).then_some((span, delta))
-        });
-        let (span, delta) = candidates
-            .next()
-            .ok_or_else(|| argument("address is outside the supported executable ranges"))?;
-        if candidates.next().is_some() {
-            return Err(invalid("ambiguous executable address"));
-        }
+        let (span, delta) = report.code_location(address)?;
         let byte_count = (span.len - delta).min(lift::MAX_BYTES as u64) as usize;
         let bytes = self.bytes(span.offset + delta, byte_count)?;
         Ok(Routine::decode(span.isa, address, &bytes))
+    }
+
+    /// Follow statically reachable code in this executable image.
+    pub fn program(&mut self, start: Option<u64>, targets: &[u64]) -> io::Result<Program> {
+        use std::collections::btree_map::Entry;
+        const PAGE: u64 = 4096;
+
+        let report = self.inspect()?;
+        let start = start
+            .or(report.entry_address)
+            .ok_or_else(|| argument("this input needs an explicit executable --address"))?;
+        let (entry, _) = report.code_location(start)?;
+        let architecture = entry.isa;
+        let stack_end = program::STACK_BASE + program::STACK_LEN;
+        if report.regions.iter().any(|region| {
+            region.address.is_some_and(|address| {
+                region.size != 0
+                    && address < stack_end
+                    && program::STACK_BASE < address.saturating_add(region.size)
+            })
+        }) {
+            return Err(unsupported("image region overlaps the guest stack"));
+        }
+        let mut pages = std::collections::BTreeMap::new();
+        Program::discover(start, targets, architecture, |address| {
+            let (span, delta) = report.code_location(address).map_err(|err| {
+                invalid(format!(
+                    "cannot follow executable address {address:#x}: {err}"
+                ))
+            })?;
+            if span.isa != architecture || span.len - delta < 4 {
+                return Err(invalid(format!(
+                    "invalid instruction range at {address:#x}"
+                )));
+            }
+            let page = delta / PAGE * PAGE;
+            let index = (delta - page) as usize;
+            let bytes = match pages.entry((span.address, page)) {
+                Entry::Occupied(entry) => entry.into_mut(),
+                Entry::Vacant(entry) => entry.insert(
+                    self.bytes(span.offset + page, (span.len - page).min(PAGE + 3) as usize)?,
+                ),
+            };
+            let word = bytes[index..index + 4]
+                .try_into()
+                .expect("checked instruction range");
+            Ok(match architecture {
+                lift::Isa::Aarch64 => u32::from_le_bytes(word),
+                lift::Isa::PowerPc => u32::from_be_bytes(word),
+            })
+        })
     }
 
     pub fn extract_region(&mut self, index: usize, destination: &Path) -> io::Result<()> {
@@ -266,6 +305,27 @@ pub struct Report {
     pub can_translate: bool,
     #[serde(skip)]
     code: Vec<CodeSpan>,
+}
+
+impl Report {
+    fn code_location(&self, address: u64) -> io::Result<(&CodeSpan, u64)> {
+        if self.code.is_empty() {
+            return Err(unsupported(
+                "no supported executable code range in this input",
+            ));
+        }
+        let mut candidates = self.code.iter().filter_map(|span| {
+            let delta = address.checked_sub(span.address)?;
+            (delta < span.len).then_some((span, delta))
+        });
+        let found = candidates
+            .next()
+            .ok_or_else(|| argument("address is outside the supported executable ranges"))?;
+        if candidates.next().is_some() {
+            return Err(invalid("ambiguous executable address"));
+        }
+        Ok(found)
+    }
 }
 
 #[derive(Serialize)]

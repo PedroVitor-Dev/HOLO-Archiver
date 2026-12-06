@@ -10,21 +10,21 @@ use super::unsupported;
 
 pub(super) const MAX_BYTES: usize = 96 * 4;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
 pub(super) enum Isa {
     Aarch64,
     PowerPc,
 }
 
 impl Isa {
-    fn name(self) -> &'static str {
+    pub(super) fn name(self) -> &'static str {
         match self {
             Self::Aarch64 => "AArch64",
             Self::PowerPc => "PowerPC64",
         }
     }
 
-    fn args(self) -> (u8, u8) {
+    pub(super) fn args(self) -> (u8, u8) {
         match self {
             Self::Aarch64 => (0, 1),
             Self::PowerPc => (3, 4),
@@ -39,15 +39,15 @@ impl Isa {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Value {
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub(super) enum Value {
     Register(u8),
     Immediate(u32),
     Shifted(u8, Shift, u32),
 }
 
-#[derive(Clone, Copy)]
-enum Shift {
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub(super) enum Shift {
     Left,
     Right,
     RotateLeft,
@@ -55,12 +55,12 @@ enum Shift {
 }
 
 impl Value {
-    fn express(self, initialized: &[bool; 32]) -> Result<String, String> {
+    fn render(self, read: impl Fn(u8) -> Result<String, String>) -> Result<String, String> {
         match self {
-            Self::Register(r) => read_register(r, initialized),
+            Self::Register(r) => read(r),
             Self::Immediate(value) => Ok(format!("{value:#010x}u")),
             Self::Shifted(r, shift, amount) => {
-                let value = read_register(r, initialized)?;
+                let value = read(r)?;
                 if amount == 0 {
                     return Ok(value);
                 }
@@ -89,7 +89,8 @@ fn read_register(register: u8, initialized: &[bool; 32]) -> Result<String, Strin
     }
 }
 
-enum Expression {
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub(super) enum Expression {
     Value(Value),
     Binary(Value, char, Value),
     MultiplyAdd(Value, Value, Value, bool),
@@ -97,7 +98,16 @@ enum Expression {
 
 impl Expression {
     fn express(&self, initialized: &[bool; 32]) -> Result<String, String> {
-        let value = |v: Value| v.express(initialized);
+        self.render(|r| read_register(r, initialized))
+    }
+
+    pub(super) fn program_c(&self) -> String {
+        self.render(|r| Ok(format!("(uint32_t)g.r[{r}]")))
+            .expect("guest registers have a concrete representation")
+    }
+
+    fn render(&self, read: impl Fn(u8) -> Result<String, String>) -> Result<String, String> {
+        let value = |v: Value| v.render(&read);
         Ok(match *self {
             Self::Value(v) => value(v)?,
             Self::Binary(left, op, right) => format!("{} {op} {}", value(left)?, value(right)?),
@@ -109,15 +119,19 @@ impl Expression {
     }
 }
 
-enum Effect {
+pub(super) enum Effect {
     Assign(u8, Expression),
     Return,
     Nop,
 }
 
-struct Decoded {
+pub(super) struct Decoded {
     assembly: String,
-    effect: Effect,
+    pub(super) effect: Effect,
+}
+
+pub(super) fn arm_word(word: u32) -> Option<Decoded> {
+    aarch64::decode(word)
 }
 
 impl Decoded {
