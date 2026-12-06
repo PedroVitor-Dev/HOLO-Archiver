@@ -60,8 +60,8 @@ namespace HoloStudio
             if (string.IsNullOrWhiteSpace(local))
                 local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             data = Path.Combine(local, "HOLO", "GBA");
-            preferences = Path.Combine(data, "options.txt");
-            options = GbaOptions.Load(preferences);
+            preferences = Path.Combine(data, "options-v2.txt");
+            options = GbaOptions.Load(preferences, Path.Combine(data, "options.txt"));
             var settings = package.Settings;
             menu.Apply(settings.Title, settings.Subtitle, settings.PlayLabel, GbaPalette.Find(settings.Palette));
             window = new Window {
@@ -183,6 +183,7 @@ namespace HoloStudio
                     var start = new ProcessStartInfo(runtime, string.Join(" ", new[] {
                         "play", rom, "--no-bios", "--holo-library", code, "--holo-save", save,
                         "--holo-controller", options.Controller, "--holo-layout", options.Layout,
+                        "--holo-image", options.Image,
                         "--holo-fps", options.Limit, "--holo-vsync", options.Vsync ? "on" : "off", "--status"
                     }.Select(Quote).ToArray())) {
                         WorkingDirectory = work, UseShellExecute = false, CreateNoWindow = true,

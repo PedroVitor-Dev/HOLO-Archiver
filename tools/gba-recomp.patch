@@ -342,11 +342,43 @@ index 0000000..56a2a1f
 +}
 diff --git a/crates/recomp/src/holo_video.rs b/crates/recomp/src/holo_video.rs
 new file mode 100644
-index 0000000..dde7b14
+index 0000000..7d86c95
 --- /dev/null
 +++ b/crates/recomp/src/holo_video.rs
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,144 @@
 +use std::time::{Duration, Instant};
++
++use input_config::AvConfig;
++
++#[derive(Clone, Copy, Default)]
++pub enum ImageProfile {
++    #[default]
++    Original,
++    Lcd,
++}
++
++impl ImageProfile {
++    pub fn new(setting: &str) -> Result<Self, String> {
++        match setting {
++            "original" => Ok(Self::Original),
++            "lcd" => Ok(Self::Lcd),
++            _ => Err("HOLO image profile must be original or lcd".into()),
++        }
++    }
++
++    pub fn apply(self, av: &mut AvConfig) {
++        let (screen, response, grid, gamut) = match self {
++            Self::Original => ("raw", "off", "0", "srgb"),
++            Self::Lcd => ("frontlit", "smart", "auto", "auto"),
++        };
++        av.screen = screen.into();
++        av.screen_darken = "auto".into();
++        av.response = response.into();
++        av.response_keep = "auto".into();
++        av.grid = grid.into();
++        av.display_gamut = gamut.into();
++    }
++}
 +
 +/// Presentation deadlines, independent of CPU, PPU and audio scheduling.
 +pub struct FrameLimit {
@@ -394,6 +426,57 @@ index 0000000..dde7b14
 +    use super::*;
 +
 +    #[test]
++    fn original_image_preserves_framebuffer_colors_with_the_old_lcd_config() {
++        let mut av = AvConfig::parse(
++            "audio.enhanced = true\nvideo.vsync = true\nvideo.screen = frontlit\n\
++             video.grid = 0.8\nvideo.response = persistence\nvideo.gamut = display-p3",
++        );
++        ImageProfile::default().apply(&mut av);
++        assert!(av.audio_enhanced && av.video_vsync);
++        assert_eq!(av.display_gamut, "srgb");
++        let screen = screen::ScreenKind::by_name(&av.screen).unwrap();
++        let grid = screen::present::GridParams::with_strength(
++            AvConfig::knob(&av.grid).unwrap_or_else(|| screen.default_grid_strength()),
++        );
++        assert_eq!(grid.strength, 0.0);
++
++        let lut = screen::ColorLut::build(&screen::ColorSettings {
++            screen,
++            ..screen::ColorSettings::default()
++        });
++        let response = screen::ResponseMode::by_name(&av.response).unwrap();
++        let pixels = [0x0000, 0x001f, 0x03e0, 0x7c00, 0x7fff];
++        let mut temporal = screen::Temporal::new(pixels.len(), response, 0, 0.7);
++        temporal.push(&[0x7fff; 5], &lut);
++        temporal.push(&pixels, &lut);
++        let mut out = [[0; 4]; 5];
++        temporal.compose(&lut, &mut out);
++        assert_eq!(
++            out,
++            [
++                [0, 0, 0, 255],
++                [255, 0, 0, 255],
++                [0, 255, 0, 255],
++                [0, 0, 255, 255],
++                [255, 255, 255, 255],
++            ]
++        );
++    }
++
++    #[test]
++    fn lcd_profile_restores_the_optical_simulation() {
++        let mut av = AvConfig::default();
++        ImageProfile::new("original").unwrap().apply(&mut av);
++        ImageProfile::new("lcd").unwrap().apply(&mut av);
++        let screen = screen::ScreenKind::by_name(&av.screen).unwrap();
++        assert_eq!(screen, screen::ScreenKind::Frontlit);
++        assert!(screen.default_grid_strength() > 0.0);
++        assert_eq!(av.grid, "auto");
++        assert_eq!(av.response, "smart");
++        assert!(ImageProfile::new("unknown").is_err());
++    }
++
++    #[test]
 +    fn limits_presentation_without_catching_up_or_blocking() {
 +        let mut cap = FrameLimit::new("30").unwrap();
 +        let start = Instant::now();
@@ -408,7 +491,7 @@ index 0000000..dde7b14
 +    }
 +}
 diff --git a/crates/recomp/src/main.rs b/crates/recomp/src/main.rs
-index 9b511e5..00cbab8 100644
+index 9b511e5..58c8fe2 100644
 --- a/crates/recomp/src/main.rs
 +++ b/crates/recomp/src/main.rs
 @@ -9,6 +9,8 @@ use std::process::ExitCode;
@@ -425,7 +508,7 @@ index 9b511e5..00cbab8 100644
  fn main() -> ExitCode {
      let args: Vec<String> = std::env::args().skip(1).collect();
 +    if args.as_slice() == ["--holo-api"] {
-+        println!("holo-gba 2");
++        println!("holo-gba 3");
 +        return ExitCode::SUCCESS;
 +    }
      // Version probe (the launcher uses this as a stale-binary handshake).
@@ -451,7 +534,7 @@ index 9b511e5..00cbab8 100644
      eprint!(
          "\r\x1b[K  [{}{}] {pct:>3}%  {msg}",
 diff --git a/crates/recomp/src/play.rs b/crates/recomp/src/play.rs
-index 32db16d..f4a13dc 100644
+index 32db16d..888f420 100644
 --- a/crates/recomp/src/play.rs
 +++ b/crates/recomp/src/play.rs
 @@ -145,6 +145,8 @@ struct PlayApp {
@@ -494,7 +577,7 @@ index 32db16d..f4a13dc 100644
      }
  
      fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
-@@ -939,6 +954,12 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -939,6 +954,13 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
      let mut bios_arg: Option<String> = None;
      let mut no_bios = false;
      let mut gamedb_arg: Option<String> = None;
@@ -502,12 +585,13 @@ index 32db16d..f4a13dc 100644
 +    let mut holo_save = None;
 +    let mut holo_controller = "auto";
 +    let mut holo_layout = "gba";
++    let mut holo_image = crate::holo_video::ImageProfile::default();
 +    let mut holo_frame_limit = crate::holo_video::FrameLimit::new("0")?;
 +    let mut holo_vsync = None;
      let mut it = args.iter();
      while let Some(arg) = it.next() {
          match arg.as_str() {
-@@ -948,6 +969,20 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -948,6 +970,25 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
              "--record-labels" => FALLBACK_COLLECT.store(true, Ordering::Relaxed),
              "--bios" => bios_arg = Some(it.next().ok_or("--bios needs a value")?.to_string()),
              "--no-bios" => no_bios = true,
@@ -515,6 +599,11 @@ index 32db16d..f4a13dc 100644
 +            "--holo-save" => holo_save = Some(it.next().ok_or("--holo-save needs a path")?),
 +            "--holo-controller" => holo_controller = it.next().ok_or("--holo-controller needs a choice")?,
 +            "--holo-layout" => holo_layout = it.next().ok_or("--holo-layout needs a choice")?,
++            "--holo-image" => {
++                holo_image = crate::holo_video::ImageProfile::new(
++                    it.next().ok_or("--holo-image needs a choice")?,
++                )?;
++            }
 +            "--holo-fps" => {
 +                holo_frame_limit = crate::holo_video::FrameLimit::new(it.next().ok_or("--holo-fps needs a choice")?)?;
 +            }
@@ -528,7 +617,7 @@ index 32db16d..f4a13dc 100644
              "--gamedb" => gamedb_arg = Some(it.next().ok_or("--gamedb needs a value")?.to_string()),
              other if rom_path.is_none() => rom_path = Some(other.to_string()),
              other => return Err(format!("unexpected argument {other:?}")),
-@@ -968,6 +1003,11 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -968,6 +1009,11 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
          Some(Err(e)) => return Err(e),
          None => None,
      };
@@ -540,7 +629,7 @@ index 32db16d..f4a13dc 100644
      let rom_path = match (&rom_path, &manifest) {
          (Some(p), _) => p.clone(),
          (None, Some(m)) => {
-@@ -990,7 +1030,7 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+@@ -990,7 +1036,7 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
              ));
          }
      }
@@ -549,7 +638,7 @@ index 32db16d..f4a13dc 100644
  
      // Product boot path: real BIOS when an image is installed (explicit --bios
      // > the launcher-installed image via the shared resolution), BIOS HLE
-@@ -1049,7 +1089,14 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+@@ -1049,7 +1095,14 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
      // — under interpreter=false (a *full recomp*) failing to load it is fatal,
      // and so is any dispatch miss later. Developer path: per-user cache, built
      // on first launch. The product bar is full speed at full accuracy.
@@ -565,19 +654,22 @@ index 32db16d..f4a13dc 100644
          if interp_only && !m.interpreter {
              return Err("--interp is not available in a full-recomp package".into());
          }
-@@ -1118,7 +1165,10 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+@@ -1118,7 +1171,13 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
      // armed when the stock driver is present so the enhanced path is ready the
      // instant it's selected; it's read-only, so arming it always is free of
      // correctness risk.
 -    let av = input_config::AvConfig::load();
 +    let mut av = input_config::AvConfig::load();
++    if holo_library.is_some() {
++        holo_image.apply(&mut av);
++    }
 +    if let Some(vsync) = holo_vsync {
 +        av.video_vsync = vsync;
 +    }
      machine.bus.tap_channels = true;
      let desc = arm_audio_hle(
          &mut machine,
-@@ -1148,9 +1198,20 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+@@ -1148,9 +1207,20 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
              (key, b.bit())
          })
          .collect();
@@ -601,7 +693,7 @@ index 32db16d..f4a13dc 100644
      };
  
      // Screen simulation (see crates/screen): temporal response on the emulated-
-@@ -1219,6 +1280,8 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+@@ -1219,6 +1289,8 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
          icfg,
          key_pairs,
          pad,

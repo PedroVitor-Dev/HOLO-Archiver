@@ -15,7 +15,7 @@ use super::super::compiler::{executable_header, on_path, windows::CompilerJob};
 use super::super::{Source, invalid, write_new};
 use super::inspect;
 
-const API: &str = "holo-gba 2";
+const API: &str = "holo-gba 3";
 const CHECK_FRAMES: u32 = 120;
 const ARTIFACT_LIMIT: u64 = 256 * 1024 * 1024;
 const BUILD_TIMEOUT: Duration = Duration::from_secs(30 * 60);

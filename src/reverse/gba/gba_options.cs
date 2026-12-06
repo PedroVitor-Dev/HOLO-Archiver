@@ -31,24 +31,30 @@ namespace HoloStudio
             new GbaOption("0", "Cadência do jogo"),
             new GbaOption("30", "30 FPS"), new GbaOption("45", "45 FPS"), new GbaOption("60", "60 FPS"),
         };
+        private static readonly GbaOption[] Images = {
+            new GbaOption("original", "Cores originais (padrão)"),
+            new GbaOption("lcd", "Simulação do LCD do GBA"),
+        };
 
-        internal string Controller = "auto", Layout = "gba", Limit = "0";
+        internal string Controller = "auto", Layout = "gba", Limit = "0", Image = "original";
         internal bool Vsync = true;
 
         private static bool DeviceKey(string value) { return Regex.IsMatch(value, @"\A[0-9a-f]{64}\z"); }
 
-        internal static GbaOptions Load(string path)
+        internal static GbaOptions Load(string path, string legacyPath)
         {
             var result = new GbaOptions();
             try {
+                if (!File.Exists(path)) path = legacyPath;
                 if (!File.Exists(path) || new FileInfo(path).Length > 4096) return result;
                 string[] lines = File.ReadAllLines(path, Encoding.UTF8);
-                if (lines.Length != 4) return result;
+                if (lines.Length != 4 && lines.Length != 5) return result;
                 if (ControllerModes.Any(choice => choice.Id == lines[0]) || DeviceKey(lines[0]))
                     result.Controller = lines[0];
                 if (Layouts.Any(choice => choice.Id == lines[1])) result.Layout = lines[1];
                 if (Limits.Any(choice => choice.Id == lines[2])) result.Limit = lines[2];
                 result.Vsync = lines[3] != "off";
+                if (lines.Length == 5 && Images.Any(choice => choice.Id == lines[4])) result.Image = lines[4];
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -60,7 +66,7 @@ namespace HoloStudio
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temporary = path + "." + Guid.NewGuid().ToString("N");
             try {
-                File.WriteAllLines(temporary, new[] { Controller, Layout, Limit, Vsync ? "on" : "off" }, Encoding.UTF8);
+                File.WriteAllLines(temporary, new[] { Controller, Layout, Limit, Vsync ? "on" : "off", Image }, Encoding.UTF8);
                 if (File.Exists(path)) File.Replace(temporary, path, null);
                 else File.Move(temporary, path);
             }
@@ -92,6 +98,7 @@ namespace HoloStudio
             var input = Choice(inputs, Controller);
             var layout = Choice(Layouts, Layout);
             var limit = Choice(Limits, Limit);
+            var image = Choice(Images, Image);
             var vsync = new CheckBox {
                 Content = "Sincronizar com o monitor (VSync)", IsChecked = Vsync,
                 Foreground = GbaMenuLook.Brush("#EDF4FA"), Margin = new Thickness(0, 17, 0, 0)
@@ -116,6 +123,7 @@ namespace HoloStudio
             columns.Children.Add(Card(controls, 0));
             var video = new StackPanel();
             video.Children.Add(GbaMenuLook.Text("Vídeo", 17, "#EDF4FA", FontWeights.SemiBold));
+            AddField(video, "Imagem", image);
             AddField(video, "Limite de FPS", limit);
             video.Children.Add(vsync);
             AddNote(video, "O limite atua na imagem. O jogo e o áudio seguem na cadência do GBA.");
@@ -137,7 +145,8 @@ namespace HoloStudio
             content.Children.Add(actions);
             window.Content = content;
             if (window.ShowDialog() != true) return null;
-            return new GbaOptions { Controller = Pick(input), Layout = Pick(layout), Limit = Pick(limit), Vsync = vsync.IsChecked == true };
+            return new GbaOptions { Controller = Pick(input), Layout = Pick(layout), Limit = Pick(limit),
+                Image = Pick(image), Vsync = vsync.IsChecked == true };
         }
 
         private static ComboBox Choice(IEnumerable<GbaOption> options, string value)
