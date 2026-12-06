@@ -4,6 +4,8 @@ A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêine
 
 ## Não lançado
 
+- **Memória de ELF estático.** O modo Programa pode carregar dados globais e BSS com permissões por segmento. Use **Mapear dados ELF** ou `--map-elf`. [Limites do mapeamento](docs/recompiler/MEMORY_SYSTEM.md)
+
 - **Universal Recompiler.** A aba **Programa** e a CLI analisam blocos e chamadas em código AArch64 e PowerPC64 compatível. O motor usa IR com endereços originais, pilha verificada e ponto flutuante escalar e pode exportar C, LLVM IR e executáveis nativos. [Comandos e validação](docs/recompiler/STATIC_RECOMPILATION.md)
 
 - **HOLO Reverse Engine.** O Studio e a CLI inspecionam executáveis, seções e contêineres de jogos, incluindo entradas em `.holo`. A primeira versão traduz rotinas isoladas de PS3 e Switch para C e pode gerar um objeto nativo com um compilador local. [Formatos e limites](docs/REVERSE_ENGINE.md)

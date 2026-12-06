@@ -2,7 +2,7 @@
 
 O modo Programa convive com o tradutor de rotinas isoladas. Ambos reutilizam `Source`, os parsers de formato e o leitor por intervalos do `.holo`.
 
-1. `Source::program` resolve endereços em regiões executáveis validadas e lê páginas sob demanda.
+1. `Source::program` resolve endereços em regiões executáveis validadas e lê páginas sob demanda. O modo opcional de imagem reúne segmentos ELF estáticos, permissões, bytes iniciais e áreas zeradas.
 2. O descobridor segue o fluxo conhecido, registra entradas de funções e blocos e traduz as instruções em HOLO IR.
 3. O gerador emite C com operações e saltos explícitos, apoiado por um runtime pequeno de memória e estado do convidado.
 4. O compilador local gera o executável ou o LLVM IR. A CLI e o Studio apresentam erros com o endereço da instrução.

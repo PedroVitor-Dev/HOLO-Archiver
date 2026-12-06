@@ -12,7 +12,7 @@ O Reverse Engine permanece no binário `holo` e na janela WPF do Studio. As etap
 | 6. Outros destinos | Validar Linux, macOS, Android e destinos homebrew documentados, conforme as toolchains disponíveis | Gerar, executar e verificar um artefato em cada destino anunciado |
 | 7. Fluxo de projetos | Adicionar cache incremental, perfis compartilháveis, SDK e ferramentas opcionais de diagnóstico | Reconstruir um projeto a partir de versões fixadas e reproduzir o mesmo resultado com e sem cache |
 
-A etapa 1 já tem execução nativa dos programas CPU de teste e validação de C e LLVM IR no Windows x64. Esse resultado é a base para ampliar o conjunto de instruções e conectar a memória e os serviços de plataforma das etapas seguintes.
+A etapa 1 já tem execução nativa dos programas CPU de teste e validação de C e LLVM IR no Windows x64. O primeiro incremento da etapa 2 mapeia as áreas inicializadas e zeradas de ELF estático, com controle de acesso por região. Os próximos incrementos ampliam instruções e formatos e introduzem os serviços de plataforma.
 
 O maior bloqueio após a CPU é reproduzir o comportamento das APIs de cada console. O plano prioriza um homebrew conhecido com múltiplas funções e um runtime pequeno antes de um jogo comercial completo.
 

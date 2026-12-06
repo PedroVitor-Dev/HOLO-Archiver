@@ -62,7 +62,7 @@ holo reverse program llvm .\programa.elf .\programa.ll --address 0x10000 --targe
 holo reverse program build .\programa.elf .\programa.exe --address 0x10000 --target-address 0x10100 --compiler clang
 ```
 
-Use o endereço de código do seu programa. Os valores acima são os endereços da amostra ELF da suíte. Repita `--target-address` para os destinos indiretos que seu código pode chamar. O executável aceita até dois argumentos inteiros de 64 bits. [Escopo e diagnóstico](recompiler/STATIC_RECOMPILATION.md)
+Use o endereço de código do seu programa. Os valores acima são os endereços da amostra ELF da suíte. Repita `--target-address` para os destinos indiretos que seu código pode chamar e use `--map-elf` para carregar dados e BSS de um ELF estático. O executável aceita até dois argumentos inteiros de 64 bits. [Escopo e diagnóstico](recompiler/STATIC_RECOMPILATION.md)
 
 ## Compactar e extrair
 

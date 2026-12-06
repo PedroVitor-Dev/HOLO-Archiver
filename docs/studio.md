@@ -56,7 +56,7 @@ Use **Ferramentas → Analisar arquivo ou jogo…** para abrir um arquivo do dis
 
 A janela mostra as regiões reconhecidas, uma prévia hexadecimal e strings ASCII por página. Selecione uma região para ver seus bytes ou exportá-la. A aba **Código** aceita o endereço de uma rotina compatível, exibe assembly e C e pode gerar um objeto usando Clang ou MSVC local. [Matriz de formatos e exemplos](REVERSE_ENGINE.md)
 
-Na aba **Programa**, escolha o endereço inicial e os destinos indiretos quando necessários. **Analisar fluxo** mostra blocos e chamadas e **Ver IR** mostra as instruções com seus endereços. O Studio pode salvar C, LLVM IR ou um executável para o Windows. A exportação LLVM usa Clang. [Como recompilar um programa](recompiler/STATIC_RECOMPILATION.md)
+Na aba **Programa**, escolha o endereço inicial e os destinos indiretos quando necessários. **Analisar fluxo** mostra blocos e chamadas e **Ver IR** mostra as instruções com seus endereços. O Studio pode salvar C, LLVM IR ou um executável para o Windows. Para um ELF estático elegível, use **Mapear dados ELF** para carregar dados globais e regiões zeradas. A exportação LLVM usa Clang. [Como recompilar um programa](recompiler/STATIC_RECOMPILATION.md)
 
 ## Histórico de snapshots
 

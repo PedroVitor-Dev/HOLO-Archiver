@@ -19,6 +19,7 @@ pub(super) fn source(program: &Program) -> String {
         constant(STACK_BASE),
     );
     output.push_str(RUNTIME);
+    emit_image(&mut output, program);
     output.push_str("\nstatic int holo_indirect_target(uint64_t pc)\n{\n    switch (pc) {\n");
     for &address in &program.functions {
         writeln!(output, "    case {}:", constant(address)).unwrap();
@@ -35,10 +36,27 @@ pub(super) fn source(program: &Program) -> String {
         "\nHoloResult holo_recompiled_program(uint64_t a, uint64_t b)\n\
          {{\n    HoloGuest g = {{0}};\n    uint64_t pc = {};\n    int fault = HOLO_OK;\n\
              \x20   g.r[{a}] = a;\n    g.r[{b}] = b;\n    g.r[{sp}] = HOLO_STACK_BASE + HOLO_STACK_BYTES - 256;\n\
-             \x20   {} = {};\n    while (g.steps < UINT64_C(1000000)) {{\n\
-             \x20       ++g.steps;\n        switch (pc) {{",
+             \x20   {} = {};",
         constant(program.entry), register(lr), constant(ROOT_RETURN),
     ).unwrap();
+    if program.image.mapped_bytes != 0 {
+        writeln!(output,
+            "    g.image = calloc({}, 1);\n    if (g.image == NULL) {{ fault = HOLO_ALLOCATION; goto done; }}",
+            program.image.mapped_bytes).unwrap();
+        for (index, region) in program.image.segments.iter().enumerate() {
+            if !region.data.is_empty() {
+                writeln!(
+                    output,
+                    "    memcpy(g.image + {}, holo_initial_{index}, sizeof(holo_initial_{index}));",
+                    region.buffer_offset
+                )
+                .unwrap();
+            }
+        }
+    }
+    output.push_str(
+        "    while (g.steps < UINT64_C(1000000)) {\n        ++g.steps;\n        switch (pc) {\n",
+    );
     for instruction in &program.instructions {
         writeln!(
             output,
@@ -68,7 +86,7 @@ pub(super) fn source(program: &Program) -> String {
         output,
         "        default: fault = HOLO_ADDRESS; goto done;\n\
          \x20       }}\n    }}\n    fault = HOLO_BUDGET;\n\
-         done: {{\n        HoloResult result = {{g.r[{a}], pc, g.steps, fault}};\n        return result;\n    }}\n}}\n\
+         done: {{\n        HoloResult result = {{g.r[{a}], pc, g.steps, fault}};\n        free(g.image);\n        return result;\n    }}\n}}\n\
          \n#ifndef HOLO_NO_MAIN\nint main(int argc, char **argv)\n{{\n\
          \x20   uint64_t a = 0, b = 0;\n\
          \x20   if (argc > 3 || (argc > 1 && !holo_parse(argv[1], &a)) || (argc > 2 && !holo_parse(argv[2], &b))) {{\n\
@@ -76,6 +94,50 @@ pub(super) fn source(program: &Program) -> String {
          \x20   return holo_print(holo_recompiled_program(a, b));\n}}\n#endif",
     ).unwrap();
     output
+}
+
+fn emit_image(output: &mut String, program: &Program) {
+    writeln!(
+        output,
+        "\n#define HOLO_IMAGE_REGIONS {}u",
+        program.image.segments.len()
+    )
+    .unwrap();
+    output.push_str("static const HoloImageRange holo_regions[] = {\n");
+    if program.image.segments.is_empty() {
+        output.push_str("    {0}\n");
+    }
+    for region in &program.image.segments {
+        writeln!(
+            output,
+            "    {{{}, {}u, {}u, {}, {}}},",
+            constant(region.address),
+            region.size,
+            region.buffer_offset,
+            u8::from(region.readable),
+            u8::from(region.writable)
+        )
+        .unwrap();
+    }
+    output.push_str("};\n");
+    for (index, region) in program.image.segments.iter().enumerate() {
+        if region.data.is_empty() {
+            continue;
+        }
+        writeln!(
+            output,
+            "static const unsigned char holo_initial_{index}[] = {{"
+        )
+        .unwrap();
+        for row in region.data.chunks(16) {
+            output.push_str("    ");
+            for byte in row {
+                write!(output, "0x{byte:02x},").unwrap();
+            }
+            output.push('\n');
+        }
+        output.push_str("};\n");
+    }
 }
 
 fn emit(output: &mut String, op: Op, next: u64, lr: Register, isa: Isa) -> bool {
@@ -155,20 +217,18 @@ fn emit(output: &mut String, op: Op, next: u64, lr: Register, isa: Isa) -> bool 
                 format!("base + {delta}")
             };
             let count = if pair.is_some() { 2 } else { 1 };
+            let write = u8::from(!load);
             writeln!(output,
-                "            size_t offset;\n            if (!holo_stack_offset({effective}, {size}, {count}, &offset)) {{ fault = HOLO_MEMORY; goto done; }}").unwrap();
+                "            unsigned char *mem = holo_memory(&g, holo_regions, HOLO_IMAGE_REGIONS, {effective}, {size}, {count}, {write});\n\
+                 \x20           if (mem == NULL) {{ fault = HOLO_MEMORY; goto done; }}").unwrap();
             for (index, register) in [Some(reg), pair].into_iter().flatten().enumerate() {
                 let pos = index * usize::from(size);
                 if load {
-                    assign(
-                        output,
-                        register,
-                        format!("holo_load(&g, offset + {pos}, {size})"),
-                    );
+                    assign(output, register, format!("holo_load(mem + {pos}, {size})"));
                 } else {
                     writeln!(
                         output,
-                        "            holo_store(&g, offset + {pos}, {size}, {});",
+                        "            holo_store(mem + {pos}, {size}, {});",
                         self::register(register)
                     )
                     .unwrap();

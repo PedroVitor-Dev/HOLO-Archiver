@@ -13,7 +13,8 @@ const USAGE: &str = "\
   holo reverse program llvm INPUT NEW_FILE.ll [--compiler CLANG] [options]
   holo reverse program build INPUT NEW_EXECUTABLE [--compiler CLANG_OR_CL] [options]
 Program options: --address ADDRESS, --target-address ADDRESS (repeat for indirect destinations),
---entry ARCHIVE_PATH and --dict-dir CACHE. Addresses accept decimal or hexadecimal with 0x.";
+--map-elf (load a static ELF image), --entry ARCHIVE_PATH and --dict-dir CACHE.
+Addresses accept decimal or hexadecimal with 0x.";
 
 pub(super) fn run(args: &[OsString]) -> io::Result<()> {
     if args.is_empty() || matches!(args, [flag] if flag == "--help" || flag == "-h") {
@@ -42,7 +43,13 @@ pub(super) fn run(args: &[OsString]) -> io::Result<()> {
     let mut dictionary = None;
     let mut compiler = None;
     let mut json = false;
+    let mut map_elf = false;
     while let Some((flag, next)) = options.split_first() {
+        if flag == "--map-elf" && !map_elf {
+            map_elf = true;
+            options = next;
+            continue;
+        }
         if flag == "--json" && command == "plan" && !json {
             json = true;
             options = next;
@@ -67,7 +74,11 @@ pub(super) fn run(args: &[OsString]) -> io::Result<()> {
         return Err(usage());
     }
     let mut source = Source::open(Path::new(input), entry, dictionary)?;
-    let program = source.program(address, &targets)?;
+    let program = if map_elf {
+        source.program_with_elf(address, &targets)?
+    } else {
+        source.program(address, &targets)?
+    };
     let mut stdout = io::stdout().lock();
     match command {
         "plan" if json => write_json(stdout, &program.report()),
@@ -90,6 +101,13 @@ pub(super) fn run(args: &[OsString]) -> io::Result<()> {
                 "{} direct calls, {} indirect calls, {} indirect jumps",
                 report.direct_calls, report.indirect_calls, report.indirect_jumps
             )?;
+            if report.mapped_segments != 0 {
+                writeln!(
+                    stdout,
+                    "{} ELF memory segments, {} mapped bytes ({} initialized)",
+                    report.mapped_segments, report.mapped_bytes, report.initialized_image_bytes
+                )?;
+            }
             for address in report.functions {
                 writeln!(stdout, "  {address:#x}")?;
             }

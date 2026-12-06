@@ -65,6 +65,7 @@ namespace HoloStudio
         [DataMember(Name = "evidence")] public string[] Evidence { get; set; }
         [DataMember(Name = "regions")] public ReverseRegion[] Regions { get; set; }
         [DataMember(Name = "can_translate")] public bool CanTranslate { get; set; }
+        [DataMember(Name = "can_map_elf")] public bool CanMapElf { get; set; }
     }
 
     [DataContract]
@@ -188,6 +189,7 @@ namespace HoloStudio
             if (report.Regions.Length != 0) regions.SelectedIndex = 0;
             Find<TabItem>("CodeTab").IsEnabled = report.CanTranslate;
             Find<TabItem>("ProgramTab").IsEnabled = report.CanTranslate;
+            Find<CheckBox>("ProgramMapElf").IsEnabled = report.CanMapElf;
             status.Text = report.Regions.Length == 0
                 ? "Use Hexadecimal ou Strings para explorar os bytes."
                 : "Selecione uma região para inspecionar ou exportar.";

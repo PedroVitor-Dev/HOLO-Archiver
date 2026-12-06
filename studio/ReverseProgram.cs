@@ -57,6 +57,8 @@ namespace HoloStudio
             var args = new List<string> { "reverse", "program", verb, path };
             if (destination != null)
                 args.Add(destination);
+            if (Find<CheckBox>("ProgramMapElf").IsChecked == true)
+                args.Add("--map-elf");
             string start = Find<TextBox>("ProgramAddress").Text.Trim();
             if (start.Length != 0)
                 args.AddRange(new[] { "--address", start });

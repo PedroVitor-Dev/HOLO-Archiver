@@ -11,13 +11,20 @@
 typedef char holo_requires_binary64[
     FLT_RADIX == 2 && DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024 && sizeof(double) == 8 ? 1 : -1];
 
-enum HoloFault { HOLO_OK, HOLO_MEMORY = 2, HOLO_ADDRESS, HOLO_BUDGET, HOLO_FLOAT };
+enum HoloFault { HOLO_OK, HOLO_MEMORY = 2, HOLO_ADDRESS, HOLO_BUDGET, HOLO_FLOAT, HOLO_ALLOCATION };
 
 typedef struct {
     uint64_t r[32], f[32], lr, ctr, steps;
     unsigned nzcv, cr;
     unsigned char stack[HOLO_STACK_BYTES];
+    unsigned char *image;
 } HoloGuest;
+
+typedef struct {
+    uint64_t address, size;
+    size_t buffer_offset;
+    int readable, writable;
+} HoloImageRange;
 
 typedef struct {
     uint64_t value, pc, steps;
@@ -34,21 +41,40 @@ static int holo_stack_offset(uint64_t address, unsigned size, unsigned count, si
     return 1;
 }
 
-static uint64_t holo_load(const HoloGuest *g, size_t offset, unsigned size)
+static unsigned char *holo_memory(HoloGuest *g, const HoloImageRange *ranges, size_t range_count,
+                                  uint64_t address, unsigned size, unsigned count, int write)
+{
+    size_t offset;
+    if (holo_stack_offset(address, size, count, &offset))
+        return g->stack + offset;
+    if (address % size) return NULL;
+    uint64_t len = (uint64_t)size * count;
+    for (size_t i = 0; i < range_count; ++i) {
+        const HoloImageRange *range = &ranges[i];
+        if (!(write ? range->writable : range->readable) || address < range->address)
+            continue;
+        uint64_t delta = address - range->address;
+        if (delta <= range->size && len <= range->size - delta)
+            return g->image + range->buffer_offset + (size_t)delta;
+    }
+    return NULL;
+}
+
+static uint64_t holo_load(const unsigned char *data, unsigned size)
 {
     uint64_t value = 0;
     for (unsigned i = 0; i < size; ++i) {
         unsigned shift = 8 * (HOLO_BIG_ENDIAN ? size - i - 1 : i);
-        value |= (uint64_t)g->stack[offset + i] << shift;
+        value |= (uint64_t)data[i] << shift;
     }
     return value;
 }
 
-static void holo_store(HoloGuest *g, size_t offset, unsigned size, uint64_t value)
+static void holo_store(unsigned char *data, unsigned size, uint64_t value)
 {
     for (unsigned i = 0; i < size; ++i) {
         unsigned shift = 8 * (HOLO_BIG_ENDIAN ? size - i - 1 : i);
-        g->stack[offset + i] = (unsigned char)(value >> shift);
+        data[i] = (unsigned char)(value >> shift);
     }
 }
 
@@ -111,10 +137,11 @@ static int holo_print(HoloResult result)
         printf("result=%" PRIu64 " steps=%" PRIu64 "\n", result.value, result.steps);
         return 0;
     }
-    const char *reason = result.fault == HOLO_MEMORY ? "memory range or alignment"
+    const char *reason = result.fault == HOLO_MEMORY ? "memory range, alignment or permissions"
         : result.fault == HOLO_ADDRESS ? "untranslated branch target"
         : result.fault == HOLO_BUDGET ? "instruction budget"
-        : "unsupported floating-point state";
+        : result.fault == HOLO_FLOAT ? "unsupported floating-point state"
+        : "guest image allocation";
     fprintf(stderr, "guest stopped at 0x%" PRIx64 " after %" PRIu64 " instructions (%s)\n",
             result.pc, result.steps, reason);
     return result.fault;

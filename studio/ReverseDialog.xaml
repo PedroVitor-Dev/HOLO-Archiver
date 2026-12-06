@@ -144,7 +144,9 @@
             <Button Name="ProgramIr" Content="Ver _IR" Margin="0,0,8,4"/>
             <Button Name="ProgramSaveC" Content="Salvar _C…" Margin="0,0,8,4"/>
             <Button Name="ProgramSaveLlvm" Content="Salvar _LLVM…" Margin="0,0,8,4"/>
-            <Button Name="ProgramBuild" Content="_Gerar executável…" Margin="0,0,0,4" Style="{StaticResource Primary}"/>
+            <Button Name="ProgramBuild" Content="_Gerar executável…" Margin="0,0,8,4" Style="{StaticResource Primary}"/>
+            <CheckBox Name="ProgramMapElf" Content="_Mapear dados ELF" VerticalAlignment="Center" Margin="0,0,0,4"
+                      Foreground="{DynamicResource B.Text}" ToolTip="Carrega os segmentos de um ELF estático com suas permissões de memória."/>
           </WrapPanel>
           <TextBox Name="ProgramContent" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="{StaticResource F.Mono}"
                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Fluxo ou representação intermediária"/>

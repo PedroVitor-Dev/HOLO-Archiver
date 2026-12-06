@@ -13,6 +13,10 @@ cargo test --release --locked --test reverse_program -- --include-ignored
 
 O teste LLVM gera `.ll`, liga o arquivo com Clang e executa o binário. A validação local usou Clang/LLD 23.1.7 de [llvm-mingw 20261202](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202). Os casos de rotina de 32 bits existentes continuam em `tests/reverse_cli.rs`.
 
+## Dados globais de ELF
+
+`cargo test --release --locked --test reverse_elf_memory -- --include-ignored` verifica o loader com o mesmo `HOLO_TEST_CC`. O executável de teste lê um valor global inicializado, lê e grava BSS e produz o resultado esperado a partir de uma entrada dentro de `.holo`. O teste confere a recusa de escrita em segmento de leitura. A suíte padrão verifica limites de tamanho, sobreposição, permissões conflitantes e dependência de loader dinâmico.
+
 ## Reproduzir as amostras
 
 As fontes originais estão em `tests/fixtures/recompiler`. Monte a fonte em `aarch64-unknown-linux-gnu` ou `powerpc64-unknown-linux-gnu` com LLVM configurado para o alvo. Vincule com `ld.lld -m aarch64linux` ou `ld.lld -m elf64ppc`, passando `--image-base=0 -z max-page-size=4096 -Ttext=0x10000 -e _start`. Extraia só `.text` com `llvm-objcopy --only-section=.text -O binary`. Use o executável ELF vinculado para executar os exemplos da CLI.

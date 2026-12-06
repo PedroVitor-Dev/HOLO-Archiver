@@ -2,6 +2,7 @@
 
 mod arm;
 mod emit;
+mod image;
 mod ir;
 mod ppc;
 
@@ -12,6 +13,7 @@ use serde::Serialize;
 
 use super::lift::Isa;
 use super::{argument, invalid, unsupported};
+pub(in crate::reverse) use image::{ElfLoad, MemoryImage};
 use ir::{Op, Target};
 
 pub(super) const STACK_BASE: u64 = 0x7fff_0000;
@@ -37,6 +39,7 @@ pub struct Program {
     direct_calls: usize,
     indirect_calls: usize,
     indirect_jumps: usize,
+    image: MemoryImage,
     instructions: Vec<Instruction>,
 }
 
@@ -50,6 +53,9 @@ pub struct ProgramReport<'a> {
     pub direct_calls: usize,
     pub indirect_calls: usize,
     pub indirect_jumps: usize,
+    pub mapped_segments: usize,
+    pub mapped_bytes: usize,
+    pub initialized_image_bytes: usize,
 }
 
 impl Program {
@@ -57,6 +63,7 @@ impl Program {
         entry: u64,
         known_targets: &[u64],
         architecture: Isa,
+        image: MemoryImage,
         mut word_at: impl FnMut(u64) -> io::Result<u32>,
     ) -> io::Result<Self> {
         if known_targets.len() > MAX_TARGETS {
@@ -140,6 +147,7 @@ impl Program {
             direct_calls,
             indirect_calls,
             indirect_jumps,
+            image,
             instructions: visited.into_values().collect(),
         })
     }
@@ -154,6 +162,9 @@ impl Program {
             direct_calls: self.direct_calls,
             indirect_calls: self.indirect_calls,
             indirect_jumps: self.indirect_jumps,
+            mapped_segments: self.image.segments.len(),
+            mapped_bytes: self.image.mapped_bytes,
+            initialized_image_bytes: self.image.initialized_bytes,
         }
     }
 

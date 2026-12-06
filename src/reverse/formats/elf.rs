@@ -1,7 +1,7 @@
 use std::io;
 
 use super::{MAX_NAME_TABLE, Order, View, name, table};
-use crate::reverse::{CodeSpan, Region, Report, Source, invalid, lift::Isa};
+use crate::reverse::{CodeSpan, Region, Report, Source, invalid, lift::Isa, program::ElfLoad};
 
 pub(super) fn inspect(source: &mut Source, sample: &[u8], report: &mut Report) -> io::Result<()> {
     let wide = match sample.get(4) {
@@ -76,10 +76,16 @@ pub(super) fn inspect(source: &mut Source, sample: &[u8], report: &mut Report) -
         _ => None,
     };
     let programs = table(source, ph_offset, ph_count, ph_stride, program_size)?;
+    let mut map_static = kind == 2 && isa.is_some();
     for (index, bytes) in programs.chunks_exact(ph_stride.max(1)).enumerate() {
         let p = View { bytes, order };
-        if p.u32(0) != 1 {
-            continue;
+        match p.u32(0) {
+            1 => {}
+            2 | 3 => {
+                map_static = false; // PT_DYNAMIC or PT_INTERP
+                continue;
+            }
+            _ => continue,
         }
         let offset = p.word(wide, 4, 8);
         let address = p.word(wide, 8, 16);
@@ -91,6 +97,15 @@ pub(super) fn inspect(source: &mut Source, sample: &[u8], report: &mut Report) -
         }
         if len != 0 {
             source.check(offset, len)?;
+        }
+        if map_static && size != 0 {
+            report.elf_loads.push(ElfLoad {
+                address,
+                file_offset: offset,
+                file_size: len,
+                size,
+                flags,
+            });
         }
         let executable = flags & 1 != 0;
         report.regions.push(Region {
@@ -110,6 +125,10 @@ pub(super) fn inspect(source: &mut Source, sample: &[u8], report: &mut Report) -
                 len,
             });
         }
+    }
+
+    if !map_static {
+        report.elf_loads.clear();
     }
 
     let sections = table(source, sh_offset, sh_count, sh_stride, section_size)?;

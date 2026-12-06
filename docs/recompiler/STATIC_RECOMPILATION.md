@@ -15,4 +15,4 @@ Os endereços do exemplo correspondem à amostra de teste compilada no formato E
 
 A análise segue as duas saídas de desvios condicionais, as chamadas diretas e os destinos indiretos informados. Os destinos indiretos são conferidos em execução. A geração é limitada a 4.096 instruções descobertas e 64 destinos declarados. As contagens do relatório descrevem o grafo alcançado, incluindo os pontos explicitamente informados.
 
-O modo assume código já vinculado e opera com a [arena de memória](MEMORY_SYSTEM.md). Código com relocações ainda pendentes, memória global do executável, imports de sistema, threads e APIs de console exige uma etapa posterior. A geração de executável não inicia o programa.
+O modo assume código já vinculado e opera com a [arena de memória](MEMORY_SYSTEM.md). Acrescente `--map-elf` ou marque **Mapear dados ELF** no Studio para carregar os segmentos de um ELF estático e disponibilizar seus dados globais. Dados de NRO/NSO, relocações dinâmicas, imports, threads e APIs de console exigem adaptadores adicionais. A geração de executável não inicia o programa.

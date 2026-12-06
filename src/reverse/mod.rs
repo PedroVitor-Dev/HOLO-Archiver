@@ -137,7 +137,9 @@ impl Source {
             sample_bytes: sample.len(),
             sample_entropy: entropy(&sample),
             can_translate: false,
+            can_map_elf: false,
             code: Vec::new(),
+            elf_loads: Vec::new(),
         };
         formats::identify(self, &sample, &mut report)?;
         if self.ps3_folder {
@@ -146,6 +148,7 @@ impl Source {
                 .push("PS3 disc layout (USRDIR/EBOOT.BIN)".to_owned());
         }
         report.can_translate = !report.code.is_empty();
+        report.can_map_elf = report.can_translate && !report.elf_loads.is_empty();
         Ok(report)
     }
 
@@ -216,6 +219,20 @@ impl Source {
 
     /// Follow statically reachable code in this executable image.
     pub fn program(&mut self, start: Option<u64>, targets: &[u64]) -> io::Result<Program> {
+        self.discover_program(start, targets, false)
+    }
+
+    /// Recompile with the initialization bytes and access permissions of a static ELF.
+    pub fn program_with_elf(&mut self, start: Option<u64>, targets: &[u64]) -> io::Result<Program> {
+        self.discover_program(start, targets, true)
+    }
+
+    fn discover_program(
+        &mut self,
+        start: Option<u64>,
+        targets: &[u64],
+        map_elf: bool,
+    ) -> io::Result<Program> {
         use std::collections::btree_map::Entry;
         const PAGE: u64 = 4096;
 
@@ -235,8 +252,13 @@ impl Source {
         }) {
             return Err(unsupported("image region overlaps the guest stack"));
         }
+        let image = if map_elf {
+            program::MemoryImage::read(self, &report.elf_loads)?
+        } else {
+            program::MemoryImage::default()
+        };
         let mut pages = std::collections::BTreeMap::new();
-        Program::discover(start, targets, architecture, |address| {
+        Program::discover(start, targets, architecture, image, |address| {
             let (span, delta) = report.code_location(address).map_err(|err| {
                 invalid(format!(
                     "cannot follow executable address {address:#x}: {err}"
@@ -303,8 +325,11 @@ pub struct Report {
     pub sample_bytes: usize,
     pub sample_entropy: f64,
     pub can_translate: bool,
+    pub can_map_elf: bool,
     #[serde(skip)]
     code: Vec<CodeSpan>,
+    #[serde(skip)]
+    elf_loads: Vec<program::ElfLoad>,
 }
 
 impl Report {
