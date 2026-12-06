@@ -1,0 +1,130 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Análise avançada — HOLO Studio" Width="870" Height="640" MinWidth="690" MinHeight="470"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        Background="{DynamicResource B.Raised}" Foreground="{DynamicResource B.Text}"
+        FontFamily="{DynamicResource F.Ui}" FontSize="13">
+  <Window.Resources>
+    <Style TargetType="Label">
+      <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
+    </Style>
+    <Style TargetType="TabItem">
+      <Setter Property="Foreground" Value="{DynamicResource B.Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabItem">
+            <Border Name="TabFrame" Background="{DynamicResource B.Chrome}" BorderBrush="{DynamicResource B.Border}"
+                    BorderThickness="1" CornerRadius="5,5,0,0" Padding="12,6" Margin="0,0,3,0">
+              <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="TabFrame" Property="BorderBrush" Value="{DynamicResource B.Accent}"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="TabFrame" Property="Background" Value="{DynamicResource B.Input}"/>
+                <Setter TargetName="TabFrame" Property="BorderBrush" Value="{DynamicResource B.Accent}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="TabFrame" Property="BorderBrush" Value="{DynamicResource B.Accent}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="TabFrame" Property="Opacity" Value="0.46"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Grid Margin="22,18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <StackPanel Margin="0,0,0,12">
+      <TextBlock Name="ReverseName" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      <TextBlock Name="ReverseSummary" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+    </StackPanel>
+    <TabControl Name="ReverseTabs" Grid.Row="1" Background="{DynamicResource B.Raised}" BorderBrush="{DynamicResource B.Border}">
+      <TabItem Header="_Estrutura" AutomationProperties.AutomationId="ReverseStructureTab">
+        <Grid Margin="10">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <TextBlock Name="Evidence" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+          <ListView Name="Regions" Grid.Row="1" SelectionMode="Single" AutomationProperties.Name="Regiões do arquivo">
+            <ListView.View>
+              <GridView>
+                <GridViewColumn Header="Região" Width="216" DisplayMemberBinding="{Binding Name}"/>
+                <GridViewColumn Header="Offset no arquivo" Width="128" DisplayMemberBinding="{Binding FileOffset}"/>
+                <GridViewColumn Header="Endereço" Width="113" DisplayMemberBinding="{Binding VirtualAddress}"/>
+                <GridViewColumn Header="Bytes armazenados" Width="139" DisplayMemberBinding="{Binding StoredSize}"/>
+                <GridViewColumn Header="Tipo" Width="105" DisplayMemberBinding="{Binding Kind}"/>
+              </GridView>
+            </ListView.View>
+          </ListView>
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Name="RegionHex" Content="Ver _bytes" Margin="0,0,8,0"/>
+            <Button Name="RegionExtract" Content="_Exportar região…"/>
+          </StackPanel>
+        </Grid>
+      </TabItem>
+      <TabItem Name="HexTab" Header="_Hexadecimal">
+        <DockPanel Margin="10">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <Label Content="_Offset" Target="{Binding ElementName=HexOffset}" VerticalAlignment="Center"/>
+            <TextBox Name="HexOffset" Text="0x0" Width="155"/>
+            <Button Name="HexRead" Content="_Ler" Margin="8,0"/>
+            <Button Name="HexPrevious" Content="Página _anterior" Margin="0,0,8,0"/>
+            <Button Name="HexNext" Content="Pró_xima página"/>
+          </StackPanel>
+          <TextBox Name="HexContent" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="{StaticResource F.Mono}"
+                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Bytes e ASCII"/>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="_Strings" AutomationProperties.AutomationId="ReverseStringsTab">
+        <DockPanel Margin="10">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <Label Content="_Offset" Target="{Binding ElementName=StringsOffset}" VerticalAlignment="Center"/>
+            <TextBox Name="StringsOffset" Text="0x0" Width="155"/>
+            <Button Name="StringsRead" Content="_Ler página ASCII" Margin="8,0"/>
+          </StackPanel>
+          <TextBox Name="StringsContent" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="{StaticResource F.Mono}"
+                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Strings encontradas"/>
+        </DockPanel>
+      </TabItem>
+      <TabItem Name="CodeTab" Header="_Código">
+        <DockPanel Margin="10">
+          <TextBlock DockPanel.Dock="Top" Text="Informe o endereço de uma função que recebe dois inteiros sem sinal de 32 bits e retorna outro. O objeto gerado pode ser ligado a um projeto no computador."
+                     Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+          <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <Label Content="_Endereço" Target="{Binding ElementName=RoutineAddress}" VerticalAlignment="Center"/>
+            <TextBox Name="RoutineAddress" Width="140" ToolTip="Endereço virtual ou relativo ao módulo, em decimal ou com prefixo 0x."/>
+            <Button Name="AssemblyRead" Content="_Desmontar" Margin="8,0"/>
+            <Button Name="DecompileRead" Content="_Ver C" Margin="0,0,8,0"/>
+            <Button Name="DecompileExport" Content="Exportar _C…" Margin="0,0,8,0"/>
+            <Button Name="RecompileSave" Content="_Recompilar objeto…"/>
+          </WrapPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Label DockPanel.Dock="Left" Content="_Compilador" Target="{Binding ElementName=CompilerPath}" VerticalAlignment="Center"/>
+            <Button Name="CompilerBrowse" DockPanel.Dock="Right" Content="_Procurar…" Margin="8,0,0,0"/>
+            <TextBox Name="CompilerPath" ToolTip="Caminho do Clang ou MSVC. Em branco, procura no PATH."/>
+          </DockPanel>
+          <TextBox Name="CodeContent" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="{StaticResource F.Mono}"
+                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Assembly ou código C"/>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+    <DockPanel Grid.Row="2" Margin="0,11,0,0">
+      <Button Name="ReverseClose" DockPanel.Dock="Right" Content="_Fechar" MinWidth="88" Margin="8,0,0,0"/>
+      <Button Name="ReverseCancel" DockPanel.Dock="Right" Content="_Cancelar tarefa" Visibility="Collapsed" Margin="8,0,0,0"/>
+      <TextBlock Name="ReverseStatus" Style="{StaticResource Muted}" VerticalAlignment="Center" MaxHeight="62"
+                 TextWrapping="Wrap" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"
+                 ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    </DockPanel>
+  </Grid>
+</Window>

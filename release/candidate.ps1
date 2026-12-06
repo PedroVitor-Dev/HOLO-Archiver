@@ -28,7 +28,7 @@ if ($Action -eq 'Package') {
         (Join-Path $root 'benchmarks/components-v1.json'), (Join-Path $root 'docs/release-format.md'),
         (Join-Path $root 'docs/cli.md'), (Join-Path $root 'docs/compatibilidade.md'),
         (Join-Path $root 'docs/format-v0.8.md'), (Join-Path $root 'docs/snapshots.md'),
-        (Join-Path $root 'docs/chameleon.md') -Destination $package
+        (Join-Path $root 'docs/chameleon.md'), (Join-Path $root 'docs/REVERSE_ENGINE.md') -Destination $package
     [IO.File]::WriteAllText((Join-Path $package 'COMMIT'), "$commit`n")
     if ($windows) {
         Compress-Archive -Path (Join-Path $package '*') -DestinationPath $bundle -ErrorAction Stop

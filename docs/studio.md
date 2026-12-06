@@ -50,6 +50,12 @@ O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e 
 
 No Explorador, o comando **Montar como unidade** faz o mesmo sem abrir o Studio. Uma janela pequena mostra a letra, abre a unidade de novo e desmonta. Fechar a janela também desmonta.
 
+## Análise avançada de jogos e binários
+
+Use **Ferramentas → Analisar arquivo ou jogo…** para abrir um arquivo do disco. **Analisar pasta de PS3…** abre o `EBOOT.BIN` pelo layout da pasta. Para uma entrada em `.holo`, use **Análise avançada…** no menu de contexto da lista. O botão **Analisar** na barra usa a entrada selecionada ou abre o seletor de arquivos.
+
+A janela mostra as regiões reconhecidas, uma prévia hexadecimal e strings ASCII por página. Selecione uma região para ver seus bytes ou exportá-la. A aba **Código** aceita o endereço de uma rotina compatível, exibe assembly e C e pode gerar um objeto usando Clang ou MSVC local. [Matriz de formatos e exemplos](REVERSE_ENGINE.md)
+
 ## Histórico de snapshots
 
 Abra o .holo do projeto e solte a pasta atualizada sobre a janela. Escolha **Adicionar Snapshot** para gravar uma captura no mesmo arquivo. **Ferramentas → Histórico de snapshots** lista as datas e oferece restauração para uma pasta nova. Com a associação do HOLO e os comandos do Explorer instalados, você também pode soltar uma pasta no ícone do .holo no Explorer x64. O menu de contexto oferece **Adicionar snapshot…**. [Capturar e restaurar snapshots](snapshots.md)

@@ -1,4 +1,5 @@
 mod compat;
+mod reverse_cli;
 
 use std::env;
 use std::ffi::OsStr;
@@ -78,8 +79,9 @@ fn run() -> io::Result<()> {
     let directory = directory.as_deref();
     match args.as_slice() {
         [command, rest @ ..] if command == "compat" => compat::run(rest),
+        [command, rest @ ..] if command == "reverse" => reverse_cli::run(rest),
         [flag] if flag == "--help" || flag == "-h" => {
-            println!("{}\n{}", usage(), compat::USAGE);
+            println!("{}\n{}\n{}", usage(), compat::USAGE, reverse_cli::USAGE);
             Ok(())
         }
         [flag] if flag == "--version" || flag == "-V" => {

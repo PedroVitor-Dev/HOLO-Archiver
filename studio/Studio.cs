@@ -1070,6 +1070,8 @@ namespace HoloStudio
             Enable("Mount", idle && (native || mounted != null));
             Enable("Index", idle && native && Archive.SnapshotCount == 0 && Archive.Protection != "chameleon");
             Enable("Dictionaries", idle);
+            Enable("Reverse", idle);
+            Enable("ReverseFolder", idle);
             Enable("Open", idle);
             Enable("Recent", idle && settings.Recent.Count > 0);
             Enable("Close", idle && open);

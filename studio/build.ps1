@@ -26,7 +26,7 @@ try {
         "[assembly: System.Reflection.AssemblyVersion(""$version.0"")]",
         "[assembly: System.Reflection.AssemblyFileVersion(""$version.0"")]",
         "[assembly: System.Reflection.AssemblyInformationalVersion(""$version"")]"))
-    $references = @('System.Windows.Forms.dll', 'System.Xaml.dll', 'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll',
+    $references = @('System.Windows.Forms.dll', 'System.Runtime.Serialization.dll', 'System.Xaml.dll', 'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll',
         'WPF\PresentationFramework.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
     $black = Join-Path $root 'assets\logo\Logo preto SF.png'
     $white = Join-Path $root 'assets\logo\Logo branco SF.png'
@@ -60,7 +60,7 @@ try {
         @((Join-Path $root 'LICENSE'), 'LICENSE'), @((Join-Path $root 'docs\studio.md'), 'studio.md'),
         @((Join-Path $root 'docs\cli.md'), 'cli.md'), @((Join-Path $root 'docs\compatibilidade.md'), 'compatibilidade.md'),
         @((Join-Path $root 'docs\format-v0.8.md'), 'format-v0.8.md'), @((Join-Path $root 'docs\snapshots.md'), 'snapshots.md'),
-        @((Join-Path $root 'docs\chameleon.md'), 'chameleon.md')
+        @((Join-Path $root 'docs\chameleon.md'), 'chameleon.md'), @((Join-Path $root 'docs\REVERSE_ENGINE.md'), 'REVERSE_ENGINE.md')
     ) | ForEach-Object { '/resource:' + $_[0] + ',payload/' + $_[1] }
     if ($ExplorerDrop) {
         $payload += "/resource:$output\HoloExplorer.dll,payload/HoloExplorer.dll"

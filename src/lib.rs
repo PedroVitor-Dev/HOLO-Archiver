@@ -1,6 +1,7 @@
 pub mod archive;
 pub mod mount;
 pub mod profile;
+pub mod reverse;
 
 use std::collections::HashSet;
 use std::io::{self, ErrorKind};

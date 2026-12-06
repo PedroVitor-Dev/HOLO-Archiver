@@ -38,6 +38,20 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 
 Os comandos de criação, extração e reparo exigem um destino novo e um diretório pai existente. Arquivos de origem e contêineres passados para reparo são preservados. O `pack` informa bytes originais, bytes únicos após deduplicação, bytes armazenados antes da proteção e tamanho final do contêiner. Use este último para comparar com outros arquivadores. A segunda linha informa os codecs escolhidos e os atalhos do roteador. Se houver um pacote externo, inclua seu tamanho quando o destinatário precisar recebê-lo.
 
+## Inspecionar binários e recompilar rotinas
+
+```powershell
+holo reverse inspect .\jogo.nro --json
+holo reverse hex .\jogo.nro --offset 0x80 --length 512
+holo reverse strings .\jogos.holo --entry jogo.nro
+holo reverse extract-region .\jogo.nro 0 .\text.bin
+holo reverse disassemble .\jogo.nro --address 0x80
+holo reverse decompile .\jogo.nro .\rotina.c --address 0x80
+holo reverse recompile .\jogo.nro .\rotina.obj --address 0x80 --compiler clang
+```
+
+O exemplo usa um NRO de teste com a rotina no endereço `0x80`. Selecione o endereço real da função no seu binário. O índice de região começa em zero e segue a ordem de `inspect`. Use `--entry` com o caminho exato no `.holo`. Se houver um dicionário, informe seu cache com `--dict-dir`. Os destinos de extração, código C e objeto precisam ser novos. [Formatos e assinatura da rotina](REVERSE_ENGINE.md)
+
 ## Compactar e extrair
 
 Com uma pasta `Documentos` que contém `projetos/notas.txt`:

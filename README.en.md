@@ -48,6 +48,10 @@ holo compat export zip Documents docs.zip # create an interoperable archive
 
 To build from source, install [Rust](https://rustup.rs) and run `cargo build --locked --release`.
 
+## Binary analysis and game ports
+
+The Reverse Engine inspects binaries and game containers from the CLI or Windows Studio, including entries inside a `.holo` archive. Supported PowerPC64 and AArch64 routines can be translated to C and compiled to a host object. [Compatibility and examples](docs/REVERSE_ENGINE.md)
+
 ## Contributing
 
 Testing with your own folders and reporting size and speed is as valuable as code. Rust (engine), C#/WPF (Studio), documentation, translation and design are all welcome. Start with the [contribution guide](CONTRIBUTING.md) and the [`good first issue`](https://github.com/PedroVitor-Dev/HOLO-Archiver/labels/good%20first%20issue) label, and follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in the [security policy](SECURITY.md).

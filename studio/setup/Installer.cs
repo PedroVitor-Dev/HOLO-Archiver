@@ -20,8 +20,8 @@ namespace HoloStudio
         private const string DropHandler = @"Software\Classes\" + ProgId + @"\shellex\DropHandler";
         private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HoloStudio";
         private const string MarkerName = ".holo-studio-install";
-        private static readonly string[] Payload = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md", "compatibilidade.md", "format-v0.8.md", "snapshots.md", "chameleon.md" };
-        private static readonly string[] Removable = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md", "compatibilidade.md", "format-v0.8.md", "snapshots.md", "chameleon.md", "setup.ps1", SelfName };
+        private static readonly string[] Payload = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md", "compatibilidade.md", "format-v0.8.md", "snapshots.md", "chameleon.md", "REVERSE_ENGINE.md" };
+        private static readonly string[] Removable = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md", "compatibilidade.md", "format-v0.8.md", "snapshots.md", "chameleon.md", "REVERSE_ENGINE.md", "setup.ps1", SelfName };
         private static readonly string[][] Verbs = {
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere", "Extrair aqui", "--explorer-extract-here" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo", "Extrair para nova pasta", "--explorer-extract-to" },

@@ -153,6 +153,9 @@
           <MenuItem Name="MenuIndex" Header="Gravar cópia com _índice semântico…"/>
           <MenuItem Name="MenuMountOnOpen" Header="Montar .holo por _duplo clique"/>
           <MenuItem Name="MenuDictionaries" Header="_Dicionários…"/>
+          <Separator/>
+          <MenuItem Name="MenuReverse" Header="_Analisar arquivo ou jogo…"/>
+          <MenuItem Name="MenuReverseFolder" Header="Analisar _pasta de PS3…"/>
         </MenuItem>
         <MenuItem Header="E_xibir">
           <MenuItem Header="_Tema">
@@ -214,6 +217,9 @@
           <Button Name="ToolIndex" Style="{StaticResource ToolButton}" Content="Indexar"
                   h:Glyph.Line="{StaticResource G.SparkleSmall}" h:Glyph.Accent="{StaticResource G.Sparkle}"
                   ToolTip="Gravar uma cópia com índice para a busca semântica offline"/>
+          <Button Name="ToolReverse" Style="{StaticResource ToolButton}" Content="Analisar"
+                  h:Glyph.Line="{StaticResource G.Search}" h:Glyph.Accent="{StaticResource G.SearchHandle}"
+                  ToolTip="Inspecionar cabeçalhos, bytes e código de uma entrada ou arquivo"/>
           <Button Name="ToolDictionaries" Style="{StaticResource ToolButton}" Content="Dicionários"
                   h:Glyph.Line="{StaticResource G.Book}" h:Glyph.Accent="{StaticResource G.BookLines}"
                   ToolTip="Inspecionar e importar dicionários .hdict locais"/>
