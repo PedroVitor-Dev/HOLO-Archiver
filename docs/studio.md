@@ -66,7 +66,9 @@ Abra **Ferramentas → Recompilar jogo…** ou use **Recompilar** na barra. A se
 2. **Analisar programa.** Confira formato e arquitetura, revise o endereço inicial e informe destinos indiretos conhecidos quando necessários. A análise mostra as instruções, os blocos e as chamadas encontradas. **Ver HOLO IR** abre a representação intermediária.
 3. **Exportar.** Escolha C, LLVM IR ou um executável para Windows x64. Para LLVM IR, selecione o Clang. Para o executável, use Clang ou MSVC configurado. **Mostrar no Explorer** localiza o arquivo gerado.
 
-A conversão de CPU está disponível para entradas compatíveis de Switch e PS3 PPU. O assistente mostra Xbox 360 como identificação XEX, e GBA, Nintendo 64, GameCube e Wii como planejados. Os executáveis usam o runtime limitado de CPU e memória. O suporte a jogos completos depende das APIs de cada console. [Plataformas e prioridades](recompiler/ROADMAP.md#prioridade-por-plataforma) · [Limites e comandos](recompiler/STATIC_RECOMPILATION.md)
+Para **Game Boy Advance**, selecione a ROM, confira o cartucho e avance para **Personalizar menu**. O Studio mostra a prévia do EXE enquanto você ajusta o título, o subtítulo, a paleta e o botão principal. Configure o motor GBA e o Clang em **Ferramentas locais**, depois escolha **Gerar executável…**. Ao abrir o resultado, selecione a mesma ROM para jogar. [Preparação e recompilação offline](REVERSE_ENGINE.md#game-boy-advance)
+
+A conversão de CPU usa o runtime de CPU e memória do HOLO para entradas compatíveis de Switch e PS3 PPU. O assistente identifica Xbox 360 XEX. Nintendo 64, GameCube e Wii seguem no roteiro. [Plataformas e prioridades](recompiler/ROADMAP.md#prioridade-por-plataforma) · [Limites e comandos](recompiler/STATIC_RECOMPILATION.md)
 
 ## Histórico de snapshots
 

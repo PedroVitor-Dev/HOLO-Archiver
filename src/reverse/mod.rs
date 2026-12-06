@@ -2,6 +2,7 @@
 
 mod compiler;
 mod formats;
+pub mod gba;
 mod lift;
 mod program;
 

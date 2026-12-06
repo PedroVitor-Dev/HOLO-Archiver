@@ -103,6 +103,49 @@ fn nro(words: [u32; 4]) -> Vec<u8> {
 }
 
 #[test]
+fn validates_gba_headers_on_disk_and_in_archives() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut bytes = [0u8; 0x200];
+    put(&mut bytes, 0, &0xea00_002eu32.to_le_bytes());
+    put(&mut bytes, 0xa0, b"HOLO CART");
+    put(&mut bytes, 0xac, b"H0LE");
+    bytes[0xb2] = 0x96;
+    bytes[0xbc] = 3;
+    bytes[0xbd] = bytes[0xa0..0xbd]
+        .iter()
+        .fold(0xe7u8, |value, byte| value.wrapping_sub(*byte));
+    let rom = write(dir.path(), "cartucho.bin", &bytes);
+    let general = json(reverse("inspect", &rom).arg("--json"));
+    assert_eq!(general["format"], "Game Boy Advance ROM");
+    assert_eq!(general["architecture"], "ARM7TDMI");
+
+    let expected =
+        serde_json::json!({"title": "HOLO CART", "game_code": "H0LE", "revision": 3, "size": 512});
+    assert_eq!(
+        json(holo().args(["reverse", "gba", "inspect"]).arg(&rom)),
+        expected
+    );
+    let archive = dir.path().join("jogos.holo");
+    run(holo().arg("pack").arg(&rom).arg(&archive));
+    assert_eq!(
+        json(
+            holo()
+                .args(["reverse", "gba", "inspect"])
+                .arg(&archive)
+                .args(["--entry", "cartucho.bin"])
+        ),
+        expected
+    );
+
+    bytes[0xbd] ^= 1;
+    fs::write(&rom, bytes).unwrap();
+    let invalid = failure(holo().args(["reverse", "gba", "inspect"]).arg(&rom));
+    assert!(String::from_utf8_lossy(&invalid.stderr).contains("checksum"));
+    fs::write(&rom, &bytes[..191]).unwrap();
+    failure(holo().args(["reverse", "gba", "inspect"]).arg(&rom));
+}
+
+#[test]
 fn analyzes_guest_code_and_exports_only_the_requested_region() {
     let dir = tempfile::tempdir().unwrap();
     let binary = write(dir.path(), "PS3 program.dat", &ps3());

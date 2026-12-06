@@ -12,10 +12,33 @@ A aba **Programa** do Studio e `holo reverse program` traduzem caminhos e chamad
 
 [Como usar o modo Programa](recompiler/STATIC_RECOMPILATION.md) · [Roteiro do Universal Recompiler](recompiler/ROADMAP.md) · [Validação](recompiler/TESTING.md)
 
+## Game Boy Advance
+
+No Windows x64, abra **Recompilar**, selecione uma ROM `.gba` ou uma entrada equivalente em um `.holo` e avance para **Personalizar menu**. Título, subtítulo, texto do botão principal e paleta aparecem na prévia enquanto você edita. O progresso acompanha o perfil de execução, a tradução ARM/Thumb, as unidades compiladas, a validação e a gravação.
+
+Para preparar o motor, use Git, Rust com destino MSVC x64 e Visual Studio Build Tools com C++. A exportação usa Clang com linker Windows x64, como a distribuição LLVM-MinGW. O motor preparado fica em `%LOCALAPPDATA%\HOLO\GBA\tools`. Você também pode pôr `holo-gba-recomp.exe` ao lado de `holo.exe` ou escolhê-lo no Studio.
+
+~~~powershell
+pwsh -File .\tools\setup-gba.ps1 -Fetch
+$env:HOLO_GBA_CC = 'C:\LLVM-MinGW\bin\clang.exe'
+holo reverse gba inspect '.\meu-jogo.gba'
+holo reverse gba build '.\meu-jogo.gba' '.\meu-jogo.exe' `
+  --title 'Meu jogo' --subtitle 'Edição para Windows' --play-label 'Iniciar' --palette violet --progress
+~~~
+
+Em uma máquina offline, use o script com `-SourceDir` apontando para um checkout local que contenha o commit fixado do motor e com as dependências de Cargo no cache. As exportações executam ferramentas locais e dispensam modelos de IA.
+
+O EXE inclui o menu, a DLL de código nativo e o runtime. Ao jogar, selecione a mesma ROM usada na compilação. O launcher procura uma cópia compatível ao lado do EXE e confere tamanho e SHA-256. Os saves ficam em `%LOCALAPPDATA%\HOLO\GBA\saves`. A execução usa BIOS de alto nível, sem arquivo de BIOS externo.
+
+O adaptador usa o mesmo processo para cada ROM. Ele perfila saltos em memória, recompila blocos alcançáveis e interpreta caminhos que ainda não têm tradução. Antes de publicar o EXE, o HOLO compara a imagem do quadro 120 entre o interpretador e a tradução e exige que a tradução tenha executado código nativo. A verificação cobre o início do jogo. A compatibilidade com o restante depende da ROM e do hardware que ela usa. [Motor fixado e código-fonte](https://github.com/JRickey/gba-recomp/tree/de4edf59b872d887046d6a3b005e2df551b6d44c)
+
+O desenho do fluxo tomou como referências a tradução estática com runtime compartilhado do GBARecomp e o launcher com ROM separada do port de Avatar. [GBARecomp](https://github.com/mstan/gbarecomp) · [The Last Airbender Recomp](https://github.com/PedroVitor-Dev/The_Last_Airbender_Recomp)
+
 ## Matriz inicial
 
 | Entrada | Identificação | Estrutura e exportação | Desmontagem, C e objeto |
 | --- | --- | --- | --- |
+| ROM Game Boy Advance | Cabeçalho, revisão e código de jogo | EXE Windows x64 pelo adaptador GBA | Tradução ARM/Thumb no fluxo GBA |
 | ELF PowerPC 64 bits, big-endian | Cabeçalho e arquitetura PPU compatível | Seções e segmentos | Rotinas selecionadas em segmentos executáveis de um ELF vinculado |
 | ELF AArch64, little-endian | Cabeçalho e arquitetura | Seções e segmentos | Mesmo fluxo para rotinas AArch64 compatíveis |
 | Switch NRO | Cabeçalho, arquitetura e tamanho | Segmentos e regiões ASET, quando presentes | Rotinas compatíveis em `.text` após o cabeçalho |

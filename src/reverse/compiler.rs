@@ -223,7 +223,7 @@ fn resolve_compiler(explicit: Option<&Path>) -> io::Result<(PathBuf, Driver)> {
     ))
 }
 
-fn on_path(name: &OsStr) -> Option<PathBuf> {
+pub(super) fn on_path(name: &OsStr) -> Option<PathBuf> {
     let mut file = PathBuf::from(name);
     if cfg!(windows) && file.extension().is_none() {
         file.set_extension("exe");
@@ -280,7 +280,7 @@ fn object_header(bytes: &[u8]) -> bool {
     }
 }
 
-fn executable_header(bytes: &[u8]) -> bool {
+pub(super) fn executable_header(bytes: &[u8]) -> bool {
     if cfg!(windows) {
         let Some(dos) = bytes.get(..64).filter(|dos| dos.starts_with(b"MZ")) else {
             return false;
@@ -323,7 +323,7 @@ fn executable_header(bytes: &[u8]) -> bool {
 }
 
 #[cfg(windows)]
-mod windows {
+pub(super) mod windows {
     use std::io;
     use std::mem::size_of;
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -338,10 +338,17 @@ mod windows {
     };
     use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
-    pub(super) struct CompilerJob(OwnedHandle);
+    pub(in crate::reverse) struct CompilerJob(OwnedHandle);
 
     impl CompilerJob {
-        pub(super) fn new(command: &mut Command) -> io::Result<Self> {
+        pub(in crate::reverse) fn new(command: &mut Command) -> io::Result<Self> {
+            Self::limited(command, 512 * 1024 * 1024)
+        }
+
+        pub(in crate::reverse) fn limited(
+            command: &mut Command,
+            max_bytes: usize,
+        ) -> io::Result<Self> {
             command.creation_flags(CREATE_NO_WINDOW);
             let raw = unsafe { CreateJobObjectW(null_mut(), null()) };
             if raw.is_null() {
@@ -352,7 +359,7 @@ mod windows {
             let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
             limits.BasicLimitInformation.LimitFlags =
                 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_JOB_MEMORY;
-            limits.JobMemoryLimit = 512 * 1024 * 1024;
+            limits.JobMemoryLimit = max_bytes;
             let configured = unsafe {
                 SetInformationJobObject(
                     handle.as_raw_handle(),
@@ -367,7 +374,7 @@ mod windows {
             Ok(Self(handle))
         }
 
-        pub(super) fn track(&self, child: &mut Child) -> io::Result<()> {
+        pub(in crate::reverse) fn track(&self, child: &mut Child) -> io::Result<()> {
             if unsafe { AssignProcessToJobObject(self.0.as_raw_handle(), child.as_raw_handle()) }
                 != 0
             {

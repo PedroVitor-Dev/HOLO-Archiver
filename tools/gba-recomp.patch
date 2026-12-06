@@ -1,0 +1,85 @@
+diff --git a/crates/recomp/src/main.rs b/crates/recomp/src/main.rs
+index 9b511e5..eeb718f 100644
+--- a/crates/recomp/src/main.rs
++++ b/crates/recomp/src/main.rs
+@@ -31,6 +31,10 @@ const LIB_EXT: &str = if cfg!(windows) {
+ 
+ fn main() -> ExitCode {
+     let args: Vec<String> = std::env::args().skip(1).collect();
++    if args.as_slice() == ["--holo-api"] {
++        println!("holo-gba 1");
++        return ExitCode::SUCCESS;
++    }
+     // Version probe (the launcher uses this as a stale-binary handshake).
+     if args.first().map(String::as_str) == Some("--version") {
+         println!("recomp {}", env!("CARGO_PKG_VERSION"));
+@@ -2565,6 +2569,10 @@ names only; the local iwram snapshot is never exported)",
+ /// Single-line terminal build progress: bar, percent, phase label.
+ fn term_progress(pct: u8, msg: &str) {
+     use std::io::Write;
++    if std::env::var_os("HOLO_GBA_PROGRESS").is_some() {
++        println!("holo-gba\t{pct}\t{msg}");
++        return;
++    }
+     let filled = pct as usize * 28 / 100;
+     eprint!(
+         "\r\x1b[K  [{}{}] {pct:>3}%  {msg}",
+diff --git a/crates/recomp/src/play.rs b/crates/recomp/src/play.rs
+index 32db16d..91c0ab2 100644
+--- a/crates/recomp/src/play.rs
++++ b/crates/recomp/src/play.rs
+@@ -939,6 +939,8 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+     let mut bios_arg: Option<String> = None;
+     let mut no_bios = false;
+     let mut gamedb_arg: Option<String> = None;
++    let mut holo_library = None;
++    let mut holo_save = None;
+     let mut it = args.iter();
+     while let Some(arg) = it.next() {
+         match arg.as_str() {
+@@ -948,6 +950,8 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+             "--record-labels" => FALLBACK_COLLECT.store(true, Ordering::Relaxed),
+             "--bios" => bios_arg = Some(it.next().ok_or("--bios needs a value")?.to_string()),
+             "--no-bios" => no_bios = true,
++            "--holo-library" => holo_library = Some(it.next().ok_or("--holo-library needs a path")?),
++            "--holo-save" => holo_save = Some(it.next().ok_or("--holo-save needs a path")?),
+             "--gamedb" => gamedb_arg = Some(it.next().ok_or("--gamedb needs a value")?.to_string()),
+             other if rom_path.is_none() => rom_path = Some(other.to_string()),
+             other => return Err(format!("unexpected argument {other:?}")),
+@@ -968,6 +972,11 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+         Some(Err(e)) => return Err(e),
+         None => None,
+     };
++    if holo_library.is_some() != holo_save.is_some()
++        || holo_library.is_some() && (interp_only || !no_bios || bios_arg.is_some() || manifest.is_some())
++    {
++        return Err("HOLO requires a prebuilt library, save path and --no-bios".into());
++    }
+     let rom_path = match (&rom_path, &manifest) {
+         (Some(p), _) => p.clone(),
+         (None, Some(m)) => {
+@@ -990,7 +999,7 @@ pub fn cmd_play(args: &[String]) -> Result<(), String> {
+             ));
+         }
+     }
+-    let sav_path = format!("{}.sav", rom_path.trim_end_matches(".gba"));
++    let sav_path = holo_save.cloned().unwrap_or_else(|| format!("{}.sav", rom_path.trim_end_matches(".gba")));
+ 
+     // Product boot path: real BIOS when an image is installed (explicit --bios
+     // > the launcher-installed image via the shared resolution), BIOS HLE
+@@ -1049,7 +1058,14 @@ Place your own dump as gba_bios.bin next to the executable:\n  {}",
+     // — under interpreter=false (a *full recomp*) failing to load it is fatal,
+     // and so is any dispatch miss later. Developer path: per-user cache, built
+     // on first launch. The product bar is full speed at full accuracy.
+-    let native = if let Some(m) = &manifest {
++    let native = if let Some(path) = holo_library {
++        let translation = load_native(Path::new(path))?;
++        if translation.1.len == 0 {
++            return Err("HOLO translation has no native blocks".into());
++        }
++        eprintln!("native translation: {} blocks (HOLO)", translation.1.len);
++        Some(translation)
++    } else if let Some(m) = &manifest {
+         if interp_only && !m.interpreter {
+             return Err("--interp is not available in a full-recomp package".into());
+         }

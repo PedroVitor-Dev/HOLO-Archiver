@@ -232,8 +232,71 @@
         </StackPanel>
 
         <StackPanel Name="ExportPage" Visibility="Collapsed">
-          <TextBlock Text="Escolha a saída" Style="{StaticResource WizardTitle}" Margin="0,0,0,4"/>
+          <TextBlock Name="ExportTitle" Text="Escolha a saída" Style="{StaticResource WizardTitle}" Margin="0,0,0,4"/>
           <TextBlock Name="ExportSource" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,13"/>
+          <StackPanel Name="GbaExport" Visibility="Collapsed">
+            <Grid Margin="0,0,0,10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="0.85*"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource RecompileCard}" Margin="0,0,12,0">
+                <StackPanel>
+                  <Label Content="_Título do jogo" Target="{Binding ElementName=GbaTitle}"/>
+                  <TextBox Name="GbaTitle" MaxLength="64" Margin="0,0,0,10"/>
+                  <Label Content="_Subtítulo" Target="{Binding ElementName=GbaSubtitle}"/>
+                  <TextBox Name="GbaSubtitle" MaxLength="108" Margin="0,0,0,10"/>
+                  <Label Content="Texto do _botão principal" Target="{Binding ElementName=GbaPlayLabel}"/>
+                  <TextBox Name="GbaPlayLabel" MaxLength="24" Margin="0,0,0,10"/>
+                  <Label Content="_Paleta" Target="{Binding ElementName=GbaPalette}"/>
+                  <ListBox Name="GbaPalette" Style="{StaticResource RecompileGrid}" Margin="0,0,-8,0"
+                           AutomationProperties.Name="Paleta de cores do menu">
+                    <ListBox.ItemsPanel>
+                      <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel HorizontalAlignment="Center">
+                          <Border CornerRadius="4" Background="{Binding Swatch}" Width="25" Height="17" Margin="0,0,0,5"
+                                  HorizontalAlignment="Center"/>
+                          <TextBlock Text="{Binding Label}" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </StackPanel>
+              </Border>
+              <Border Grid.Column="1" Style="{StaticResource RecompileCard}">
+                <StackPanel>
+                  <TextBlock Text="Prévia do executável" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                  <Border CornerRadius="8" Background="#101826" ClipToBounds="True" Padding="3">
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" IsHitTestVisible="False" Focusable="False"
+                             KeyboardNavigation.TabNavigation="None" MaxHeight="245">
+                      <ContentControl Name="GbaPreview"/>
+                    </Viewbox>
+                  </Border>
+                  <TextBlock Text="O menu usa a ROM original, conferida antes de abrir o jogo." Style="{StaticResource Muted}"
+                             Margin="0,8,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Border Style="{StaticResource RecompileCard}" Margin="0,0,0,9">
+              <Expander Name="GbaTools" Header="Ferramentas locais" Padding="2">
+                <StackPanel Margin="0,8,0,0">
+                  <TextBlock Name="GbaToolsHint" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,7"
+                             Text="Prepare o motor com tools/setup-gba.ps1 e selecione um Clang para Windows x64."/>
+                  <DockPanel Margin="0,0,0,7">
+                    <Button Name="PickGbaBackend" DockPanel.Dock="Right" Content="Escolher motor…" Margin="10,0,0,0"/>
+                    <TextBlock Name="GbaBackendPath" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  </DockPanel>
+                  <DockPanel>
+                    <Button Name="PickGbaCompiler" DockPanel.Dock="Right" Content="Escolher Clang…" Margin="10,0,0,0"/>
+                    <TextBlock Name="GbaCompilerPath" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  </DockPanel>
+                </StackPanel>
+              </Expander>
+            </Border>
+          </StackPanel>
           <ListBox Name="OutputFormats" Style="{StaticResource RecompileGrid}" AutomationProperties.Name="Formato do resultado">
             <ListBox.ItemTemplate>
               <DataTemplate>
@@ -261,10 +324,14 @@
           <Border Name="ResultPanel" Style="{StaticResource RecompileCard}" BorderBrush="{DynamicResource B.Accent}" Margin="0,4,0,0"
                   Visibility="Collapsed">
             <DockPanel>
-              <Button Name="RevealOutput" DockPanel.Dock="Right" Content="Mostrar no Explorer" VerticalAlignment="Center" Margin="12,0,0,0"/>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                <Button Name="PlayGbaOutput" Content="Abrir jogo" Margin="0,0,8,0" Visibility="Collapsed"/>
+                <Button Name="RevealOutput" Content="Mostrar no Explorer"/>
+              </StackPanel>
               <StackPanel>
                 <TextBlock Name="ResultName" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Name="ResultPath" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                <TextBlock Name="GbaResult" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"/>
               </StackPanel>
             </DockPanel>
           </Border>

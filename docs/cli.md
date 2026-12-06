@@ -64,6 +64,15 @@ holo reverse program build .\programa.elf .\programa.exe --address 0x10000 --tar
 
 Use o endereço de código do seu programa. Os valores acima são os endereços da amostra ELF da suíte. Repita `--target-address` para os destinos indiretos que seu código pode chamar e use `--map-elf` para carregar dados e BSS de um ELF estático. O executável aceita até dois argumentos inteiros de 64 bits. [Escopo e diagnóstico](recompiler/STATIC_RECOMPILATION.md)
 
+### Recompilar Game Boy Advance offline
+
+~~~powershell
+holo reverse gba inspect .\cartucho.gba
+holo reverse gba build .\cartucho.gba .\Jogo.exe --title "Meu jogo" --palette mint --progress
+~~~
+
+Gere um EXE Windows x64 com um motor GBA local e Clang. Use `--entry` para selecionar uma ROM em `.holo`. `--progress` adiciona linhas tabuladas antes do JSON final, que informa blocos, instruções e o resultado da validação. [Preparar dependências e personalizar o menu](REVERSE_ENGINE.md#game-boy-advance)
+
 ## Compactar e extrair
 
 Com uma pasta `Documentos` que contém `projetos/notas.txt`:

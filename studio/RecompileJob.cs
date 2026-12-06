@@ -15,7 +15,7 @@ namespace HoloStudio
     internal sealed class RecompileSource
     {
         private static readonly HashSet<string> ExecutableExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { ".bin", ".elf", ".nro", ".nso", ".self", ".sprx", ".dol", ".xex" };
+            { ".bin", ".elf", ".nro", ".nso", ".self", ".sprx", ".dol", ".xex", ".gba" };
 
         internal readonly string Path, Entry;
 
@@ -40,6 +40,7 @@ namespace HoloStudio
         }
 
         internal string FullName { get { return Entry == null ? Path : Path + " · " + Entry; } }
+        internal bool IsGba { get { return Name.EndsWith(".gba", StringComparison.OrdinalIgnoreCase); } }
 
         internal async Task<ReverseReport> Inspect(Engine engine)
         {
@@ -52,6 +53,30 @@ namespace HoloStudio
             var args = ProgramArguments("plan", options);
             args.Add("--json");
             return Parse<RecompilePlan>(await Read(engine, args));
+        }
+
+        internal async Task<GbaCartridge> InspectGba(Engine engine)
+        {
+            return Parse<GbaCartridge>(await engine.Read(GbaArguments("inspect")));
+        }
+
+        internal async Task<GbaBuildReport> BuildGba(Engine engine, string destination, GbaBuildSettings settings, Func<string, bool> observe)
+        {
+            var args = GbaArguments("build", destination, "--backend", settings.Backend, "--compiler", settings.Compiler,
+                "--title", settings.Title, "--subtitle", settings.Subtitle, "--play-label", settings.PlayLabel,
+                "--palette", settings.Palette, "--progress", "--cancel-on-eof");
+            EngineReply reply = await engine.RunObserved(observe, args);
+            if (reply.ExitCode != 0) throw new IOException(reply.Error.Trim(), reply.ExitCode);
+            return Parse<GbaBuildReport>(reply.Output);
+        }
+
+        private string[] GbaArguments(string verb, params string[] values)
+        {
+            var args = new List<string> { "reverse", "gba", verb, Path };
+            args.AddRange(values);
+            if (Entry == null) return args.ToArray();
+            args.AddRange(new[] { "--entry", Entry });
+            return Paths.Reader(args.ToArray());
         }
 
         internal Task<string> Run(Engine engine, string verb, RecompileOptions options, string destination, string compiler)
