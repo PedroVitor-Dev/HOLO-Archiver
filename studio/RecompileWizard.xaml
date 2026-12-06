@@ -264,6 +264,13 @@
                       </DataTemplate>
                     </ListBox.ItemTemplate>
                   </ListBox>
+                  <DockPanel Margin="0,6,0,3">
+                    <Button Name="PickGbaArtwork" DockPanel.Dock="Right" Content="Escolher imagem…" Margin="8,0,0,0"/>
+                    <TextBlock Name="GbaArtworkName" Text="Quadro automático do jogo" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+                  </DockPanel>
+                  <Button Name="ClearGbaArtwork" Content="Usar quadro automático" HorizontalAlignment="Left"
+                          Visibility="Collapsed" Margin="0,3,0,0"/>
                 </StackPanel>
               </Border>
               <Border Grid.Column="1" Style="{StaticResource RecompileCard}">

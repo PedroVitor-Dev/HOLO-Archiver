@@ -8,7 +8,7 @@ const USAGE: &str = "\
   holo reverse gba inspect INPUT [--entry ENTRY] [--dict-dir CACHE]
   holo reverse gba build INPUT NEW_EXE [--entry ENTRY] [--dict-dir CACHE]
     [--backend FILE] [--compiler CLANG] [--title TITLE] [--subtitle TEXT]
-    [--play-label TEXT] [--palette mint|violet|blue|amber] [--progress]
+    [--play-label TEXT] [--palette mint|violet|blue|amber] [--art IMAGE] [--progress]
 Both commands return JSON. Build runs on Windows x64 with local tools only.";
 
 pub(super) fn run(args: &[OsString]) -> io::Result<()> {
@@ -74,6 +74,7 @@ struct Options<'a> {
     subtitle: Option<&'a str>,
     play_label: Option<&'a str>,
     palette: Option<&'a str>,
+    art: Option<&'a Path>,
     progress: bool,
     cancel_on_eof: bool,
 }
@@ -93,6 +94,7 @@ impl<'a> Options<'a> {
             "--palette" if self.palette.is_none() => {
                 self.palette = Some(super::super::utf8(value)?)
             }
+            "--art" if self.art.is_none() => self.art = Some(Path::new(value)),
             _ => return Err(argument()),
         }
         Ok(())
@@ -120,6 +122,7 @@ fn export(source: &mut Source, output: &Path, options: Options<'_>) -> io::Resul
         subtitle: options.subtitle,
         play_label: options.play_label,
         palette: options.palette,
+        art: options.art,
     };
     let show_progress = options.progress;
     let report = gba::build(

@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 namespace HoloStudio
@@ -43,45 +44,71 @@ namespace HoloStudio
         internal readonly Button Play, ChooseRom, Controls, Exit;
         internal readonly TextBlock Status;
         private readonly TextBlock title, subtitle, platform;
-        private readonly Border hero;
+        private readonly Border hero, light;
+        private readonly Viewbox display;
+        private readonly Grid heroContent;
+        private readonly StackPanel heroText;
         private readonly Path cartridge;
+        private readonly Image artwork;
+        private bool narrow;
 
         internal GbaMenuLook()
         {
-            Root.Background = Brush("#101826");
+            Root.Background = Brush("#151326");
             Root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             TextOptions.SetTextFormattingMode(Root, TextFormattingMode.Display);
             Root.SetValue(TextElement.FontFamilyProperty, new FontFamily("Segoe UI"));
 
-            var heroContent = new Grid { Margin = new Thickness(26, 18, 26, 18) };
-            hero = new Border { Margin = new Thickness(16, 16, 16, 0), CornerRadius = new CornerRadius(13),
-                ClipToBounds = true, Child = heroContent };
+            heroContent = new Grid { Margin = new Thickness(20) };
+            heroContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.08, GridUnitType.Star) });
+            heroContent.ColumnDefinitions.Add(new ColumnDefinition {});
+            heroContent.RowDefinitions.Add(new RowDefinition {});
+            heroContent.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0) });
+            hero = new Border { Margin = new Thickness(14, 14, 14, 0), CornerRadius = new CornerRadius(18),
+                BorderThickness = new Thickness(1), Child = heroContent };
             Root.Children.Add(hero);
 
+            var screen = new Grid { Width = 240, Height = 160, ClipToBounds = true, Background = Brush("#17152C") };
+            artwork = new Image { Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+            RenderOptions.SetBitmapScalingMode(artwork, BitmapScalingMode.NearestNeighbor);
+            screen.Children.Add(artwork);
             cartridge = new Path {
-                Width = 121, Height = 94, Stretch = Stretch.Uniform,
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0), StrokeThickness = 1.5, Opacity = 0.33,
+                Width = 91, Height = 72, Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                StrokeThickness = 1.6, Opacity = 0.68,
                 StrokeLineJoin = PenLineJoin.Round, IsHitTestVisible = false,
                 Data = Geometry.Parse("M9,8 H94 L106,20 V83 H9 Z M20,18 H82 L95,30 V56 H20 Z M29,83 V68 H86 V83 M36,72 V79 M45,72 V79 M54,72 V79 M63,72 V79 M72,72 V79 M81,72 V79")
             };
-            heroContent.Children.Add(cartridge);
+            screen.Children.Add(cartridge);
+            var bezel = new Border {
+                Background = Brush("#201B34"), BorderBrush = Brush("#584A78"),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(7), Child = screen
+            };
+            display = new Viewbox { Child = bezel, Stretch = Stretch.Uniform, Margin = new Thickness(8, 0, 0, 0) };
+            Grid.SetColumn(display, 1);
+            heroContent.Children.Add(display);
 
-            var heroText = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 78, 0) };
-            platform = Text("GAME BOY ADVANCE", 11, "#C5D7E6", FontWeights.SemiBold);
-            title = Text("", 31, "#F3F8FE", FontWeights.SemiBold);
+            heroText = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            var badge = new StackPanel { Orientation = Orientation.Horizontal };
+            light = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3),
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
+            platform = Text("GAME BOY ADVANCE", 10, "#E6DCF7", FontWeights.Bold);
+            badge.Children.Add(light);
+            badge.Children.Add(platform);
+            title = Text("", 27, "#FAF7FF", FontWeights.SemiBold);
             title.Margin = new Thickness(0, 7, 0, 0);
             title.TextWrapping = TextWrapping.Wrap;
             title.TextTrimming = TextTrimming.CharacterEllipsis;
-            title.MaxHeight = 78;
-            subtitle = Text("", 14, "#D1DFEA", FontWeights.Normal);
+            title.MaxHeight = 96;
+            subtitle = Text("", 13, "#DFD6EB", FontWeights.Normal);
             subtitle.Margin = new Thickness(0, 6, 0, 0);
             subtitle.TextWrapping = TextWrapping.Wrap;
             subtitle.TextTrimming = TextTrimming.CharacterEllipsis;
             subtitle.MaxHeight = 40;
-            heroText.Children.Add(platform);
+            heroText.Children.Add(badge);
             heroText.Children.Add(title);
             heroText.Children.Add(subtitle);
             heroContent.Children.Add(heroText);
@@ -119,7 +146,48 @@ namespace HoloStudio
             footer.Children.Add(Status);
             Grid.SetRow(footer, 2);
             Root.Children.Add(footer);
+            Root.SizeChanged += (sender, args) => Reflow(args.NewSize.Width < 500);
             Apply("Seu jogo", "", "Jogar", GbaPalette.All[0]);
+        }
+
+        private void Reflow(bool stack)
+        {
+            if (stack == narrow) return;
+            narrow = stack;
+            Grid.SetColumn(display, stack ? 0 : 1);
+            Grid.SetColumnSpan(display, stack ? 2 : 1);
+            Grid.SetColumnSpan(heroText, stack ? 2 : 1);
+            Grid.SetRow(heroText, stack ? 1 : 0);
+            heroContent.RowDefinitions[1].Height = stack ? GridLength.Auto : new GridLength(0);
+            display.Margin = stack ? new Thickness(0, 0, 0, 10) : new Thickness(8, 0, 0, 0);
+            heroText.Margin = stack ? new Thickness(0) : new Thickness(0, 0, 12, 0);
+            title.FontSize = stack ? 22 : 27;
+        }
+
+        internal static BitmapSource LoadArtwork(System.IO.Stream stream)
+        {
+            long position = stream.Position;
+            var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+            var first = decoder.Frames[0];
+            if (first.PixelWidth < 16 || first.PixelHeight < 16 || first.PixelWidth > 4096 || first.PixelHeight > 4096)
+                throw new System.IO.InvalidDataException("Use uma imagem com 16 a 4096 pixels em cada lado.");
+            stream.Position = position;
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.StreamSource = stream;
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            if (first.PixelWidth >= first.PixelHeight && first.PixelWidth > 960) bitmap.DecodePixelWidth = 960;
+            else if (first.PixelHeight > 960) bitmap.DecodePixelHeight = 960;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return bitmap;
+        }
+
+        internal void UseArtwork(ImageSource source)
+        {
+            artwork.Source = source;
+            artwork.Visibility = source == null ? Visibility.Collapsed : Visibility.Visible;
+            cartridge.Visibility = source == null ? Visibility.Visible : Visibility.Collapsed;
         }
 
         internal void Apply(string menuTitle, string menuSubtitle, string playLabel, GbaPalette palette)
@@ -133,8 +201,10 @@ namespace HoloStudio
             Play.ToolTip = playLabel;
             Play.Background = new SolidColorBrush(palette.Accent);
             platform.Foreground = new SolidColorBrush(palette.Accent);
+            light.Background = new SolidColorBrush(palette.Accent);
             cartridge.Stroke = new SolidColorBrush(palette.Accent);
-            hero.Background = new LinearGradientBrush(palette.Glow, (Color)ColorConverter.ConvertFromString("#172235"), 26);
+            hero.Background = new LinearGradientBrush(palette.Glow, (Color)ColorConverter.ConvertFromString("#241C38"), 34);
+            hero.BorderBrush = new SolidColorBrush(Color.FromArgb(120, palette.Accent.R, palette.Accent.G, palette.Accent.B));
         }
 
         internal static Brush Brush(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
@@ -144,17 +214,17 @@ namespace HoloStudio
             return new TextBlock { Text = value, FontSize = size, Foreground = Brush(color), FontWeight = weight };
         }
 
-        internal static Button Action(string content, bool primary)
+        internal static Button Action(string content, bool primary, double radius = 8)
         {
             var button = new Button {
                 Content = content, Height = 45, MinWidth = primary ? 0 : 66, Padding = new Thickness(13, 0, 13, 0),
                 Foreground = Brush(primary ? "#101B22" : "#E7EFF8"),
-                Background = Brush("#213046"), BorderBrush = Brush("#42536A"),
+                Background = Brush("#2A233D"), BorderBrush = Brush("#56496D"),
                 BorderThickness = new Thickness(primary ? 0 : 1), FontWeight = FontWeights.SemiBold,
                 Cursor = System.Windows.Input.Cursors.Hand
             };
             var border = new FrameworkElementFactory(typeof(Border), "Surface");
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
             border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
             border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
             border.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding("BorderThickness") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });

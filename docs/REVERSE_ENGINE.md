@@ -23,16 +23,22 @@ pwsh -File .\tools\setup-gba.ps1 -Fetch
 $env:HOLO_GBA_CC = 'C:\LLVM-MinGW\bin\clang.exe'
 holo reverse gba inspect '.\meu-jogo.gba'
 holo reverse gba build '.\meu-jogo.gba' '.\meu-jogo.exe' `
-  --title 'Meu jogo' --subtitle 'Edição para Windows' --play-label 'Iniciar' --palette violet --progress
+  --title 'Meu jogo' --subtitle 'Edição para Windows' --play-label 'Iniciar' --palette violet --art '.\capa.png' --progress
 ~~~
 
 Em uma máquina offline, use o script com `-SourceDir` apontando para um checkout local que contenha o commit fixado do motor e com as dependências de Cargo no cache. As exportações executam ferramentas locais e dispensam modelos de IA.
 
 O EXE inclui o menu, a DLL de código nativo e o runtime. Ao jogar, selecione a mesma ROM usada na compilação. O launcher procura uma cópia compatível ao lado do EXE e confere tamanho e SHA-256. Os saves ficam em `%LOCALAPPDATA%\HOLO\GBA\saves`. A execução usa BIOS de alto nível, sem arquivo de BIOS externo.
 
+**Escolher imagem** aceita PNG ou JPEG para a capa do menu e o ícone do EXE no Windows. Com a opção automática, o HOLO tenta usar um quadro renderizado localmente a partir da ROM. O ícone genérico é usado quando o quadro é simples demais para ilustrar o jogo.
+
 Em **Configurações**, selecione um controle detectado, o modo automático ou só teclado. O SDL3 mapeia 8BitDo em modos reconhecidos e controles PlayStation como DualShock 4 e DualSense. No DualShock 3, a detecção depende do driver instalado no Windows. O padrão GBA/Nintendo usa A no botão da direita. O padrão Xbox/PlayStation usa A no botão de baixo. Em **Vídeo**, escolha a cadência do jogo ou limite a apresentação a 30, 45 ou 60 FPS. O VSync é aplicado quando o renderizador gráfico o oferece. O EXE lembra essas preferências por usuário. [SDL Gamepads](https://wiki.libsdl.org/SDL3/CategoryGamepad) · [Driver do DualShock 3](https://wiki.libsdl.org/SDL3/SDL_HINT_JOYSTICK_HIDAPI_PS3_SIXAXIS_DRIVER)
 
 Em **Configurações → Vídeo → Imagem**, **Cores originais** é o padrão. Esse modo apresenta as cores digitais da ROM, sem grade RGB nem mistura de quadros. **Simulação do LCD do GBA** aplica o filtro Frontlit, incluindo a grade da tela.
+
+Em **Configurações → Controles**, clique no botão do GBA que quer remapear ou escolha **Definir todos**. O avanço rápido funciona enquanto a tecla estiver pressionada. Começa em **Espaço · 2×**, com atalho editável e opção de 3×, 4× ou desativado. O áudio pausa durante o avanço e volta ao soltar.
+
+Use **Shift + F1 a F12** para gravar o estado do jogo e a tecla **F1 a F12** correspondente para carregar. Cada cartucho tem 12 slots persistentes, identificados pelo hash da ROM. O runtime valida a versão e a integridade do estado antes de restaurar. **Alt + Enter** alterna a tela cheia.
 
 O adaptador usa o mesmo processo para cada ROM. Ele perfila saltos em memória, recompila blocos alcançáveis e interpreta caminhos que ainda não têm tradução. Antes de publicar o EXE, o HOLO compara a imagem do quadro 120 entre o interpretador e a tradução e exige que a tradução tenha executado código nativo. A verificação cobre o início do jogo. A compatibilidade com o restante depende da ROM e do hardware que ela usa. [Motor fixado e código-fonte](https://github.com/JRickey/gba-recomp/tree/de4edf59b872d887046d6a3b005e2df551b6d44c)
 

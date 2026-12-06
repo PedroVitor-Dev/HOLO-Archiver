@@ -62,9 +62,11 @@ namespace HoloStudio
 
         internal async Task<GbaBuildReport> BuildGba(Engine engine, string destination, GbaBuildSettings settings, Func<string, bool> observe)
         {
-            var args = GbaArguments("build", destination, "--backend", settings.Backend, "--compiler", settings.Compiler,
+            var values = new List<string> { destination, "--backend", settings.Backend, "--compiler", settings.Compiler,
                 "--title", settings.Title, "--subtitle", settings.Subtitle, "--play-label", settings.PlayLabel,
-                "--palette", settings.Palette, "--progress", "--cancel-on-eof");
+                "--palette", settings.Palette, "--progress", "--cancel-on-eof" };
+            if (settings.Artwork != null) values.AddRange(new[] { "--art", settings.Artwork });
+            var args = GbaArguments("build", values.ToArray());
             EngineReply reply = await engine.RunObserved(observe, args);
             if (reply.ExitCode != 0) throw new IOException(reply.Error.Trim(), reply.ExitCode);
             return Parse<GbaBuildReport>(reply.Output);

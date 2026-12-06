@@ -30,7 +30,7 @@ namespace HoloStudio
 
     internal sealed class GbaBuildSettings
     {
-        internal string Backend, Compiler, Title, Subtitle, PlayLabel, Palette;
+        internal string Backend, Compiler, Title, Subtitle, PlayLabel, Palette, Artwork;
     }
 
     internal sealed partial class RecompileWizard
@@ -38,6 +38,7 @@ namespace HoloStudio
         private GbaCartridge gbaCartridge;
         private RecompileSource menuSource;
         private GbaMenuLook gbaPreview;
+        private string gbaArtwork;
         private string gbaBackend, gbaCompiler;
         private int gbaProgress;
         private string gbaPhase;
@@ -71,6 +72,8 @@ namespace HoloStudio
                 UpdateExport();
             };
             Find<Button>("PlayGbaOutput").Click += (s, e) => OpenGbaOutput();
+            Find<Button>("PickGbaArtwork").Click += (s, e) => PickGbaArtwork();
+            Find<Button>("ClearGbaArtwork").Click += (s, e) => SetGbaArtwork(null);
         }
 
         private async Task InspectGba()
@@ -84,6 +87,7 @@ namespace HoloStudio
                 Find<TextBox>("GbaSubtitle").Clear();
                 Find<TextBox>("GbaPlayLabel").Text = "Jogar";
                 Find<ListBox>("GbaPalette").SelectedIndex = 0;
+                SetGbaArtwork(null);
                 menuSource = source;
             }
             Find<TextBlock>("AnalysisTitle").Text = gbaCartridge.Title.Length == 0 ? source.Name : gbaCartridge.Title;
@@ -139,7 +143,7 @@ namespace HoloStudio
             var palette = Find<ListBox>("GbaPalette").SelectedItem as GbaPalette;
             if (backend == null || compiler == null || title.Length == 0 || play.Length == 0 || palette == null) return null;
             return new GbaBuildSettings { Backend = backend, Compiler = compiler, Title = title, PlayLabel = play,
-                Subtitle = Find<TextBox>("GbaSubtitle").Text.Trim(), Palette = palette.Id };
+                Subtitle = Find<TextBox>("GbaSubtitle").Text.Trim(), Palette = palette.Id, Artwork = gbaArtwork };
         }
 
         private string SelectedGbaBackend()
@@ -174,6 +178,30 @@ namespace HoloStudio
             gbaPreview.Apply(title.Length == 0 ? "Seu jogo" : title, Find<TextBox>("GbaSubtitle").Text.Trim(),
                 play.Length == 0 ? "Jogar" : play, palette);
             if (page == Page.Export && gbaCartridge != null) UpdateNext();
+        }
+
+        private void PickGbaArtwork()
+        {
+            var picker = new OpenFileDialog { Title = "Imagem do jogo", Filter = "Imagem PNG ou JPEG|*.png;*.jpg;*.jpeg" };
+            if (picker.ShowDialog(window) == true) SetGbaArtwork(picker.FileName);
+        }
+
+        private void SetGbaArtwork(string path)
+        {
+            try {
+                if (path == null) gbaPreview.UseArtwork(null);
+                else using (var file = File.OpenRead(path)) {
+                    if (file.Length > 12 * 1024 * 1024) throw new IOException("Escolha uma imagem de até 12 MiB.");
+                    gbaPreview.UseArtwork(GbaMenuLook.LoadArtwork(file));
+                }
+                gbaArtwork = path;
+                var name = Find<TextBlock>("GbaArtworkName");
+                name.Text = path == null ? "Quadro automático do jogo" : Path.GetFileName(path);
+                name.ToolTip = path;
+                Find<Button>("ClearGbaArtwork").Visibility = path == null ? Visibility.Collapsed : Visibility.Visible;
+            } catch (Exception error) {
+                Status("Não foi possível abrir a imagem. " + Studio.Clean(error.Message), true);
+            }
         }
 
         private async Task SaveGbaOutput()
@@ -236,6 +264,7 @@ namespace HoloStudio
                 case "compile": phase = "Compilando código nativo" + (parts[3].Length == 0 ? "" : " · " + parts[3] + " unidades"); break;
                 case "link": phase = "Vinculando a tradução nativa"; break;
                 case "verify": phase = "Conferindo os quadros e a execução nativa"; break;
+                case "art": phase = "Preparando a capa e o ícone"; break;
                 case "menu": phase = "Gerando o menu personalizado"; break;
                 case "publish": phase = "Salvando o executável"; break;
                 case "ready": phase = "Recompilação concluída"; break;

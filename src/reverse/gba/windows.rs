@@ -15,7 +15,7 @@ use super::super::compiler::{executable_header, on_path, windows::CompilerJob};
 use super::super::{Source, invalid, write_new};
 use super::inspect;
 
-const API: &str = "holo-gba 3";
+const API: &str = "holo-gba 4";
 const CHECK_FRAMES: u32 = 120;
 const ARTIFACT_LIMIT: u64 = 256 * 1024 * 1024;
 const BUILD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
@@ -24,8 +24,12 @@ const PACKAGE_MARKER: &[u8; 16] = b"HOLO-GBA-EXE-001";
 const SHARED_MENU: &str = include_str!("../../../studio/GbaMenu.cs");
 const MENU_HOST: &str = include_str!("gba_launcher.cs");
 const MENU_OPTIONS: &str = include_str!("gba_options.cs");
+const MENU_CONTROLS: &str = include_str!("gba_controls.cs");
+const ARTWORK_TOOL: &str = include_str!("gba_artwork.cs");
+const ART_LIMIT: u64 = 12 * 1024 * 1024;
 const BACKEND_LICENSE: &str = include_str!("../../../tools/gba-recomp.LICENSE.txt");
 const GAMEPAD_LICENSE: &str = include_str!("../../../tools/gba-input.LICENSE.txt");
+const STATE_LICENSE: &str = include_str!("../../../tools/gba-state.LICENSE.txt");
 const BACKEND_NAME: &str = "holo-gba-recomp.exe";
 
 pub struct BuildSettings<'a> {
@@ -35,6 +39,7 @@ pub struct BuildSettings<'a> {
     pub subtitle: Option<&'a str>,
     pub play_label: Option<&'a str>,
     pub palette: Option<&'a str>,
+    pub art: Option<&'a Path>,
 }
 
 #[derive(Serialize)]
@@ -202,8 +207,36 @@ pub fn build(
         ));
     }
 
-    progress(91, "menu", "");
-    let launcher = compile_menu(work.path(), cancelled)?;
+    progress(90, "art", "");
+    let artwork = if let Some(path) = settings.art {
+        let mut input = File::open(path)?.take(ART_LIMIT + 1);
+        let mut output = File::create(work.path().join("chosen-image"))?;
+        if io::copy(&mut input, &mut output)? > ART_LIMIT {
+            return Err(invalid("GBA artwork exceeds 12 MiB"));
+        }
+        "chosen"
+    } else {
+        match run_tool(
+            runtime(&[
+                "runc",
+                "cartridge.gba",
+                "--frames",
+                "900",
+                "--out",
+                "frame.ppm",
+            ]),
+            work.path(),
+            Duration::from_secs(20),
+            cancelled,
+            &quiet,
+        ) {
+            Ok(_) if work.path().join("frame.ppm").is_file() => "capture",
+            Err(error) if error.kind() == ErrorKind::Interrupted => return Err(error),
+            _ => "default",
+        }
+    };
+    progress(94, "menu", "");
+    let launcher = compile_menu(work.path(), artwork, cancelled)?;
     let manifest = serde_json::to_vec(&Menu {
         title,
         subtitle,
@@ -339,7 +372,7 @@ fn check_binary(path: &Path, dll: bool) -> io::Result<()> {
     Ok(())
 }
 
-fn compile_menu(work: &Path, cancelled: &AtomicBool) -> io::Result<PathBuf> {
+fn compile_menu(work: &Path, artwork: &str, cancelled: &AtomicBool) -> io::Result<PathBuf> {
     let root = env::var_os("WINDIR").ok_or_else(|| invalid("Windows directory is unavailable"))?;
     let framework = PathBuf::from(root).join("Microsoft.NET/Framework64/v4.0.30319");
     let compiler = framework.join("csc.exe");
@@ -349,11 +382,31 @@ fn compile_menu(work: &Path, cancelled: &AtomicBool) -> io::Result<PathBuf> {
             ".NET Framework 4.x menu compiler is missing",
         ));
     }
+    fs::write(work.join("GbaArtwork.cs"), ARTWORK_TOOL)?;
+    let mut artist = Command::new(&compiler);
+    artist.current_dir(work).args([
+        "/nologo",
+        "/target:exe",
+        "/platform:x64",
+        "/codepage:65001",
+        "/utf8output",
+        "/reference:System.Drawing.dll",
+        "/out:artwork.exe",
+        "GbaArtwork.cs",
+    ]);
+    let quiet = |_: &str| {};
+    run_tool(artist, work, TOOL_TIMEOUT, cancelled, &quiet)?;
+    let mut artist = Command::new(work.join("artwork.exe"));
+    artist.current_dir(work).arg(artwork);
+    run_tool(artist, work, TOOL_TIMEOUT, cancelled, &quiet)?;
+
     fs::write(work.join("GbaMenu.cs"), SHARED_MENU)?;
     fs::write(work.join("GbaLauncher.cs"), MENU_HOST)?;
     fs::write(work.join("GbaOptions.cs"), MENU_OPTIONS)?;
+    fs::write(work.join("GbaControls.cs"), MENU_CONTROLS)?;
     fs::write(work.join("GbaRuntime.LICENSE.txt"), BACKEND_LICENSE)?;
     fs::write(work.join("GbaInput.LICENSE.txt"), GAMEPAD_LICENSE)?;
+    fs::write(work.join("GbaState.LICENSE.txt"), STATE_LICENSE)?;
     let mut command = Command::new(compiler);
     command.current_dir(work).args([
         "/nologo",
@@ -365,11 +418,18 @@ fn compile_menu(work: &Path, cancelled: &AtomicBool) -> io::Result<PathBuf> {
         "/warnaserror",
         "/resource:GbaRuntime.LICENSE.txt,GbaRuntime.LICENSE.txt",
         "/resource:GbaInput.LICENSE.txt,GbaInput.LICENSE.txt",
+        "/resource:GbaState.LICENSE.txt,GbaState.LICENSE.txt",
+        "/win32icon:game.ico",
         "/out:menu.exe",
         "GbaMenu.cs",
         "GbaLauncher.cs",
         "GbaOptions.cs",
+        "GbaControls.cs",
     ]);
+    if work.join("cover.png").is_file() {
+        command.arg("/resource:cover.png,GbaCover.png");
+    }
+    command.arg("/resource:game.ico,GbaIcon.ico");
     for reference in [
         "System.Runtime.Serialization.dll",
         "System.Xaml.dll",
@@ -381,7 +441,7 @@ fn compile_menu(work: &Path, cancelled: &AtomicBool) -> io::Result<PathBuf> {
         arg.push(framework.join(reference));
         command.arg(arg);
     }
-    run_tool(command, work, TOOL_TIMEOUT, cancelled, &|_| {})?;
+    run_tool(command, work, TOOL_TIMEOUT, cancelled, &quiet)?;
     Ok(work.join("menu.exe"))
 }
 

@@ -4,8 +4,11 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Markup;
 using System.Windows.Media;
 
 namespace HoloStudio
@@ -35,26 +38,38 @@ namespace HoloStudio
             new GbaOption("original", "Cores originais (padrão)"),
             new GbaOption("lcd", "Simulação do LCD do GBA"),
         };
+        private static readonly GbaOption[] Speeds = {
+            new GbaOption("0", "Desativado"),
+            new GbaOption("2", "2×"), new GbaOption("3", "3×"), new GbaOption("4", "4×"),
+        };
 
         internal string Controller = "auto", Layout = "gba", Limit = "0", Image = "original";
         internal bool Vsync = true;
+        internal string Keys = GbaControls.DefaultKeys, Pad = "", TurboKey = "Space", Speed = "2";
 
         private static bool DeviceKey(string value) { return Regex.IsMatch(value, @"\A[0-9a-f]{64}\z"); }
 
-        internal static GbaOptions Load(string path, string legacyPath)
+        internal static GbaOptions Load(string path, string priorPath, string legacyPath)
         {
             var result = new GbaOptions();
             try {
-                if (!File.Exists(path)) path = legacyPath;
+                if (!File.Exists(path)) path = File.Exists(priorPath) ? priorPath : legacyPath;
                 if (!File.Exists(path) || new FileInfo(path).Length > 4096) return result;
                 string[] lines = File.ReadAllLines(path, Encoding.UTF8);
-                if (lines.Length != 4 && lines.Length != 5) return result;
+                if (lines.Length != 4 && lines.Length != 5 && lines.Length != 9) return result;
                 if (ControllerModes.Any(choice => choice.Id == lines[0]) || DeviceKey(lines[0]))
                     result.Controller = lines[0];
                 if (Layouts.Any(choice => choice.Id == lines[1])) result.Layout = lines[1];
                 if (Limits.Any(choice => choice.Id == lines[2])) result.Limit = lines[2];
                 result.Vsync = lines[3] != "off";
-                if (lines.Length == 5 && Images.Any(choice => choice.Id == lines[4])) result.Image = lines[4];
+                if (lines.Length >= 5 && Images.Any(choice => choice.Id == lines[4])) result.Image = lines[4];
+                if (lines.Length == 9) {
+                    if (GbaControls.ValidMap(lines[5], false)) result.Keys = lines[5];
+                    if (GbaControls.ValidMap(lines[6], true)) result.Pad = lines[6];
+                    if (GbaControls.ValidKey(lines[7])) result.TurboKey = lines[7];
+                    if (Speeds.Any(choice => choice.Id == lines[8])) result.Speed = lines[8];
+                    if (result.Keys.Split(',').Contains(result.TurboKey)) result.Speed = "0";
+                }
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -66,7 +81,8 @@ namespace HoloStudio
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temporary = path + "." + Guid.NewGuid().ToString("N");
             try {
-                File.WriteAllLines(temporary, new[] { Controller, Layout, Limit, Vsync ? "on" : "off", Image }, Encoding.UTF8);
+                File.WriteAllLines(temporary, new[] { Controller, Layout, Limit, Vsync ? "on" : "off", Image,
+                    Keys, Pad, TurboKey, Speed }, Encoding.UTF8);
                 if (File.Exists(path)) File.Replace(temporary, path, null);
                 else File.Move(temporary, path);
             }
@@ -88,7 +104,8 @@ namespace HoloStudio
             return options;
         }
 
-        internal GbaOptions Show(Window owner, IList<GbaOption> detected)
+        internal GbaOptions Show(Window owner, IList<GbaOption> detected,
+            Func<string, CancellationToken, Task<string>> capture, GbaPalette palette)
         {
             var inputs = new List<GbaOption>(ControllerModes);
             if (detected != null) inputs.AddRange(detected);
@@ -99,18 +116,20 @@ namespace HoloStudio
             var layout = Choice(Layouts, Layout);
             var limit = Choice(Limits, Limit);
             var image = Choice(Images, Image);
+            var speed = Choice(Speeds, Speed);
             var vsync = new CheckBox {
                 Content = "Sincronizar com o monitor (VSync)", IsChecked = Vsync,
                 Foreground = GbaMenuLook.Brush("#EDF4FA"), Margin = new Thickness(0, 17, 0, 0)
             };
             var window = new Window {
-                Owner = owner, Title = "Configurações do jogo", Width = 680, MinWidth = 620,
+                Owner = owner, Title = "Configurações do jogo", Width = 760, MinWidth = 640,
                 SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                ShowInTaskbar = false, Background = GbaMenuLook.Brush("#101826"), ResizeMode = ResizeMode.NoResize
+                MaxHeight = Math.Max(350, SystemParameters.WorkArea.Height - 40),
+                ShowInTaskbar = false, Background = GbaMenuLook.Brush("#151326")
             };
-            var content = new StackPanel { Margin = new Thickness(20) };
-            var columns = new Grid { Margin = new Thickness(0, 0, 0, 14) };
-            columns.ColumnDefinitions.Add(new ColumnDefinition());
+            var content = new DockPanel { Margin = new Thickness(18) };
+            var columns = new Grid { Margin = new Thickness(0, 0, 5, 12) };
+            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
             columns.ColumnDefinitions.Add(new ColumnDefinition());
             var controls = new StackPanel();
             controls.Children.Add(GbaMenuLook.Text("Controles", 17, "#EDF4FA", FontWeights.SemiBold));
@@ -119,7 +138,11 @@ namespace HoloStudio
             string held = detected == null ? "Detecção indisponível. O teclado continua disponível."
                 : detected.Count == 0 ? "Nenhum controle detectado. O modo automático aceita conexões durante o jogo." : "";
             if (held.Length != 0) AddNote(controls, held);
-            AddNote(controls, "Teclado · setas, Z/X (A/B), A/S (L/R), Enter (Start), Shift direito (Select), Esc (menu).");
+            var bindings = new GbaControls(this, () => Pick(input), () => Pick(layout), capture, palette);
+            input.SelectionChanged += (sender, e) => { bindings.Cancel(); bindings.Refresh(); };
+            layout.SelectionChanged += (sender, e) => { bindings.Cancel(); bindings.Refresh(); };
+            controls.Children.Add(bindings.View);
+            AddField(controls, "Velocidade do avanço rápido", speed);
             columns.Children.Add(Card(controls, 0));
             var video = new StackPanel();
             video.Children.Add(GbaMenuLook.Text("Vídeo", 17, "#EDF4FA", FontWeights.SemiBold));
@@ -127,8 +150,9 @@ namespace HoloStudio
             AddField(video, "Limite de FPS", limit);
             video.Children.Add(vsync);
             AddNote(video, "O limite atua na imagem. O jogo e o áudio seguem na cadência do GBA.");
+            video.Children.Add(GbaMenuLook.Text("Atalhos do jogo", 15, "#EDF4FA", FontWeights.SemiBold));
+            AddNote(video, "Shift + F1–F12 · salvar no slot\nF1–F12 · carregar o slot\nAlt + Enter · tela cheia\nEsc · menu do jogo");
             columns.Children.Add(Card(video, 1));
-            content.Children.Add(columns);
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             var cancel = GbaMenuLook.Action("Cancelar", false);
@@ -136,29 +160,36 @@ namespace HoloStudio
             cancel.IsCancel = true;
             actions.Children.Add(cancel);
             var apply = GbaMenuLook.Action("Salvar", true);
-            apply.Background = GbaMenuLook.Brush("#6BE7BC");
+            apply.Background = new SolidColorBrush(palette.Accent);
             apply.Width = 108;
             apply.Margin = new Thickness(8, 0, 0, 0);
             apply.IsDefault = true;
             apply.Click += (sender, e) => window.DialogResult = true;
             actions.Children.Add(apply);
+            DockPanel.SetDock(actions, Dock.Bottom);
             content.Children.Add(actions);
+            content.Children.Add(new ScrollViewer { Content = columns, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
             window.Content = content;
+            window.PreviewKeyDown += bindings.KeyDown;
+            window.Closed += (sender, args) => bindings.Cancel();
             if (window.ShowDialog() != true) return null;
             return new GbaOptions { Controller = Pick(input), Layout = Pick(layout), Limit = Pick(limit),
-                Image = Pick(image), Vsync = vsync.IsChecked == true };
+                Image = Pick(image), Vsync = vsync.IsChecked == true, Keys = bindings.Keys, Pad = bindings.Pad,
+                TurboKey = bindings.TurboKey, Speed = Pick(speed) };
         }
 
-        private static ComboBox Choice(IEnumerable<GbaOption> options, string value)
+        internal static ComboBox Choice(IEnumerable<GbaOption> options, string value)
         {
             var entries = options.ToList();
             return new ComboBox { ItemsSource = entries, DisplayMemberPath = "Text",
-                SelectedItem = entries.FirstOrDefault(option => option.Id == value) ?? entries[0], MinHeight = 32 };
+                SelectedItem = entries.FirstOrDefault(option => option.Id == value) ?? entries[0],
+                MinHeight = 32, Style = ChoiceStyle() };
         }
 
-        private static string Pick(ComboBox field) { return ((GbaOption)field.SelectedItem).Id; }
+        internal static string Pick(ComboBox field) { return ((GbaOption)field.SelectedItem).Id; }
 
-        private static void AddField(StackPanel group, string name, ComboBox field)
+        internal static void AddField(StackPanel group, string name, ComboBox field)
         {
             group.Children.Add(new Label { Content = name, Target = field, Padding = new Thickness(0),
                 Foreground = GbaMenuLook.Brush("#EDF4FA"), Margin = new Thickness(0, 12, 0, 5) });
@@ -176,9 +207,57 @@ namespace HoloStudio
         private static Border Card(StackPanel fields, int column)
         {
             var card = new Border { Child = fields, Padding = new Thickness(14), CornerRadius = new CornerRadius(10),
-                Background = GbaMenuLook.Brush("#182437"), Margin = new Thickness(column == 0 ? 0 : 7, 0, column == 0 ? 7 : 0, 0) };
+                Background = GbaMenuLook.Brush("#241C36"), BorderBrush = GbaMenuLook.Brush("#443657"),
+                BorderThickness = new Thickness(1), Margin = new Thickness(column == 0 ? 0 : 7, 0, column == 0 ? 7 : 0, 0) };
             Grid.SetColumn(card, column);
             return card;
+        }
+
+        private static Style choiceStyle;
+        private static Style ChoiceStyle()
+        {
+            if (choiceStyle == null)
+                choiceStyle = (Style)XamlReader.Parse(@"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+ xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='{x:Type ComboBox}'>
+ <Setter Property='Foreground' Value='#F3EBFB'/>
+ <Setter Property='ItemContainerStyle'><Setter.Value><Style TargetType='{x:Type ComboBoxItem}'>
+  <Setter Property='Foreground' Value='#F3EBFB'/><Setter Property='Template'><Setter.Value>
+   <ControlTemplate TargetType='{x:Type ComboBoxItem}'>
+    <Border x:Name='Item' Padding='9,6' Background='Transparent'><ContentPresenter/></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='Item' Property='Background' Value='#514268'/></Trigger>
+     <Trigger Property='IsSelected' Value='True'><Setter TargetName='Item' Property='Background' Value='#3C3157'/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+ </Style></Setter.Value></Setter>
+ <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='{x:Type ComboBox}'>
+  <Grid>
+   <ToggleButton Focusable='False' ClickMode='Press' IsChecked='{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}'>
+    <ToggleButton.Template><ControlTemplate TargetType='{x:Type ToggleButton}'>
+     <Border x:Name='ButtonBody' Background='#181427' BorderBrush='#645380' BorderThickness='1' CornerRadius='6' Padding='9,6'>
+      <ContentPresenter VerticalAlignment='Center'/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='ButtonBody' Property='BorderBrush' Value='#A290CD'/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></ToggleButton.Template>
+    <DockPanel>
+     <TextBlock DockPanel.Dock='Right' Text='⌄' Foreground='#D1BFEE' Margin='8,0,0,0'/>
+     <TextBlock Foreground='#F3EBFB' TextTrimming='CharacterEllipsis'
+                Text='{Binding SelectedItem.Text, RelativeSource={RelativeSource AncestorType={x:Type ComboBox}}}'/>
+    </DockPanel>
+   </ToggleButton>
+   <Popup x:Name='PART_Popup' Placement='Bottom' IsOpen='{TemplateBinding IsDropDownOpen}' AllowsTransparency='True'
+          PlacementTarget='{Binding RelativeSource={RelativeSource TemplatedParent}}'>
+    <Border CornerRadius='6' Background='#241C36' BorderBrush='#766490' BorderThickness='1'
+            MinWidth='{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}'>
+     <ScrollViewer MaxHeight='220'><ItemsPresenter/></ScrollViewer>
+    </Border>
+   </Popup>
+  </Grid>
+ </ControlTemplate></Setter.Value></Setter>
+</Style>");
+            return choiceStyle;
         }
     }
 }

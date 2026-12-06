@@ -81,7 +81,7 @@ finally {
 }
 
 $binary = Join-Path $artifactDir "$target\dist\recomp.exe"
-if ((& $binary --holo-api) -ne 'holo-gba 3' -or $LASTEXITCODE -ne 0) { throw 'Invalid HOLO GBA backend.' }
+if ((& $binary --holo-api) -ne 'holo-gba 4' -or $LASTEXITCODE -ne 0) { throw 'Invalid HOLO GBA backend.' }
 [IO.Directory]::CreateDirectory($destinationPath) | Out-Null
 $destinationFile = Join-Path $destinationPath 'holo-gba-recomp.exe'
 $staging = Join-Path $destinationPath ('.gba-' + [Guid]::NewGuid().ToString('N') + '.tmp')
