@@ -16,7 +16,7 @@
 ![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20macOS-555)
 ![Feito em Rust](https://img.shields.io/badge/motor-Rust-b7410e)
 
-[Site](https://pedrovitor-dev.github.io/HOLO-Archiver/) · [Baixar](#baixar) · [Recursos](#por-que-o-holo) · [Como funciona](#como-funciona) · [Documentação](#documentação) · [Como ajudar](#como-ajudar) · [English](README.en.md)
+[Site](https://pedrovitor-dev.github.io/HOLO-Archiver/) · [Baixar](#baixar) · [Recompilar jogos](#recompilar-jogos-no-windows) · [Recursos](#por-que-o-holo) · [Como funciona](#como-funciona) · [Documentação](#documentação) · [Como ajudar](#como-ajudar) · [English](README.en.md)
 
 <img src="docs/images/studio-claro.png" alt="HOLO Studio no tema claro, com a lista de arquivos e a prévia de um documento" width="860">
 
@@ -36,7 +36,8 @@ Um `.holo` não é só uma caixa fechada. Você navega pelo conteúdo, pesquisa 
 | 🧩 **Compactação adaptativa** | FastCDC e deduplicação, delta entre blocos parecidos, Zstd com dicionários e um codec aritmético com preditor estatístico. O motor escolhe o melhor caminho para cada bloco. |
 | 🪟 **Integrado ao Windows** | O submenu **HOLO** do Explorador tem **Adicionar para o arquivo…** e **Adicionar para .holo**. O menu também oferece **Extrair aqui** e **Extrair para nova pasta**. O instalador funciona por usuário. |
 | 📦 **Arquivos de outros compactadores** | Abra, navegue, teste e extraia ZIP, 7z, RAR e TAR.GZ no Studio. A CLI também exporta ZIP e 7z, inclusive em volumes. [Formatos e requisitos](docs/compatibilidade.md) |
-| 🔒 **Seu, offline e aberto** | Nada sai do seu computador. Código aberto sob AGPL-3.0, formato especificado e testes reproduzíveis. |
+| 🗂️ **Histórico no mesmo .holo** | Adicione snapshots incrementais e restaure uma versão anterior sem manter uma cópia completa de cada pasta. [Snapshots](docs/snapshots.md) |
+| 🔒 **Seu, offline e aberto** | Compactação, montagem e recompilação rodam no computador. O código é aberto sob AGPL-3.0 e a busca online de capas é opcional. |
 
 > [!NOTE]
 > **Transparência sobre o tamanho.** Hoje o RAR ainda gera arquivos menores na maioria das famílias que medimos. A meta é ficar pelo menos 25% abaixo dele em texto, código e logs, sem desligar a proteção. Os números, o protocolo e os casos em que perdemos ficam públicos em [Desempenho contra o RAR](docs/desempenho-contra-rar.md). Quer ajudar a virar esse jogo? Veja [Como ajudar](#como-ajudar).
@@ -47,11 +48,18 @@ No [site do HOLO](https://pedrovitor-dev.github.io/HOLO-Archiver/#download), que
 
 | Você quer | Baixe |
 | --- | --- |
-| O aplicativo no Windows | `HOLO-Studio-Setup.exe`. É só abrir e avançar, sem permissão de administrador. [Guia do Studio](docs/studio.md) |
+| O aplicativo no Windows | `HOLO-Studio-Setup.exe`. A 1.3.0 inclui as ferramentas de GBA e Nintendo 64 e instala por usuário. [Guia do Studio](docs/studio.md) |
 | Instalar sem assistente | `HOLO-Studio-Windows-x64-offline.zip`, com o script `setup.ps1`. |
 | A linha de comando | O pacote `holo` para Windows x64, Linux x64 ou macOS com Apple Silicon. [Manual da CLI](docs/cli.md) |
+| Os fontes das ferramentas de jogos | `HOLO-Reverse-Sources.zip`, na mesma release dos binários. [Componentes e licenças](docs/components.md) |
 
 Cada arquivo publicado tem um `.sha256` ao lado para conferir o download. O Studio requer Windows 10 ou 11 x64 com .NET Framework 4.8, que já vem com o sistema.
+
+## Recompilar jogos no Windows
+
+Em **Ferramentas → Recompilar jogo…**, abra sua ROM de **Game Boy Advance** ou **Nintendo 64**, confira os dados do cartucho e personalize o menu, a capa e o ícone. O EXE abre com a mesma ROM usada na exportação. Ele oferece remapeamento de teclado e gamepad, FPS, VSync, avanço rápido de 4× com áudio e 12 slots de save state. [Guia de recompilação e atalhos](docs/REVERSE_ENGINE.md#game-boy-advance)
+
+O GBA usa tradução ARM/Thumb e requer um Clang para Windows x64. No N64, o EXE recompila MIPS durante o jogo e oferece proporção 4:3 ou 16:9. Para um port estático de N64, o assistente exporta C com um ELF ou com símbolos da ROM via N64Recomp. [Nintendo 64](docs/REVERSE_ENGINE.md#nintendo-64) · [Próximos consoles](docs/recompiler/ROADMAP.md#prioridade-por-plataforma)
 
 ## Uso rápido
 

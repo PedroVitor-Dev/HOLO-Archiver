@@ -2,7 +2,15 @@
 
 A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêineres 0.5 e 0.6 como estão especificados. As versões anteriores são marcos experimentais registrados no repositório. [Contrato de compatibilidade](docs/release-format.md)
 
-## Não lançado
+## 1.3.0
+
+- **Game Boy Advance e Nintendo 64.** O assistente do Studio gera EXEs Windows x64 com menu personalizável, capa, ícone, remapeamento de teclado e controle, FPS, VSync, avanço rápido de 4× com áudio e 12 slots de save state. O EXE usa a ROM original fornecida pelo usuário. O N64 oferece proporção 4:3 ou 16:9 e ajustes no menu de pausa. [Fluxos de cartucho](docs/REVERSE_ENGINE.md#game-boy-advance)
+
+- **Recompilação MIPS.** O EXE de Nintendo 64 recompila durante a execução. A exportação estática pelo N64Recomp gera C usando um ELF ou símbolos da revisão do cartucho. [Nintendo 64](docs/REVERSE_ENGINE.md#nintendo-64)
+
+- **Capas de jogos.** O Studio mostra as capas dos consoles na seleção e, junto da origem escolhida, busca a capa do jogo quando o usuário habilita a consulta. O cache permite reutilizar capas offline. [Seleção de origem](docs/studio.md#assistente-de-recompilação)
+
+- **Instalação offline.** O instalador Windows x64 e o ZIP incluem o motor de GBA, o runtime e o núcleo de Nintendo 64 e o N64Recomp. Para exportar GBA, indique um Clang compatível. As licenças acompanham os binários e os fontes correspondentes estão no `HOLO-Reverse-Sources.zip`. [Instalação](docs/studio.md#instalar) · [Componentes e licenças](docs/components.md)
 
 - **Assistente de recompilação.** O Studio guia a escolha da origem, a análise do HOLO IR e a exportação de C, LLVM IR ou executável. A tela mostra o suporte atual de cada console e permite selecionar entradas de um `.holo`. [Guia do Studio](docs/studio.md#assistente-de-recompilação)
 

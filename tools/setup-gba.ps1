@@ -65,10 +65,20 @@ Push-Location -LiteralPath $checkout
 $previousFlags = $env:CARGO_ENCODED_RUSTFLAGS
 $previousLto = $env:CARGO_PROFILE_DIST_LTO
 $previousGenerator = $env:CMAKE_GENERATOR
+$previousToolchain = $env:CMAKE_TOOLCHAIN_FILE
 try {
     $env:CARGO_ENCODED_RUSTFLAGS = "-C$([char]31)target-feature=+crt-static"
     $env:CARGO_PROFILE_DIST_LTO = 'thin'
     $env:CMAKE_GENERATOR = 'Ninja'
+    if (!$previousToolchain) {
+        New-Item -ItemType Directory -Path $artifactDir -Force | Out-Null
+        $toolchain = Join-Path $artifactDir 'holo-msvc.cmake'
+        [IO.File]::WriteAllLines($toolchain, @(
+            'set(CMAKE_TRY_COMPILE_CONFIGURATION Release)',
+            'set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)'
+        ))
+        $env:CMAKE_TOOLCHAIN_FILE = $toolchain.Replace('\', '/')
+    }
     if ($Fetch) { Invoke-Checked cargo @('fetch', '--locked', '--target', $target) }
     Invoke-Checked cargo @('build', '--offline', '--locked', '--profile', 'dist', '--target', $target,
         '--target-dir', $artifactDir, '-p', 'recomp')
@@ -77,6 +87,7 @@ finally {
     $env:CARGO_ENCODED_RUSTFLAGS = $previousFlags
     $env:CARGO_PROFILE_DIST_LTO = $previousLto
     $env:CMAKE_GENERATOR = $previousGenerator
+    $env:CMAKE_TOOLCHAIN_FILE = $previousToolchain
     Pop-Location
 }
 

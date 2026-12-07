@@ -271,9 +271,12 @@ async function run() {
       await shot(page, `${size.label}-menu`);
       const menu = await page.evaluate(() => ({
         expanded: document.querySelector('.nav-toggle')?.getAttribute('aria-expanded'),
-        links: [...document.querySelectorAll<HTMLElement>('#nav-list a')].filter((a) => a.offsetParent).length,
+        links: [...document.querySelectorAll<HTMLAnchorElement>('#nav-list a')]
+          .filter((a) => a.offsetParent)
+          .map((a) => a.getAttribute('href')),
       }));
-      check(menu.expanded === 'true' && menu.links === 5, `${size.label}: o menu abre com os cinco links`);
+      check(menu.expanded === 'true' && menu.links.length === 6 && menu.links.includes('#jogos'),
+        `${size.label}: o menu abre com os seis links, incluindo Jogos`);
       await page.keyboard.press('Escape');
       const closed = await page.$eval('.nav-toggle', (element) => element.getAttribute('aria-expanded'));
       check(closed === 'false', `${size.label}: Esc fecha o menu`);

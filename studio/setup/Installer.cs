@@ -2,6 +2,7 @@ using Microsoft.Win32;
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
@@ -20,8 +21,10 @@ namespace HoloStudio
         private const string DropHandler = @"Software\Classes\" + ProgId + @"\shellex\DropHandler";
         private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HoloStudio";
         private const string MarkerName = ".holo-studio-install";
-        private static readonly string[] Payload = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md", "compatibilidade.md", "format-v0.8.md", "snapshots.md", "chameleon.md", "REVERSE_ENGINE.md" };
-        private static readonly string[] Removable = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md", "compatibilidade.md", "format-v0.8.md", "snapshots.md", "chameleon.md", "REVERSE_ENGINE.md", "setup.ps1", SelfName };
+        private static readonly string[] Payload = { "HoloStudio.exe", "holo.exe", "LICENSE", "studio.md", "cli.md",
+            "compatibilidade.md", "format-v0.8.md", "snapshots.md", "chameleon.md", "REVERSE_ENGINE.md", "CHANGELOG.md", "components.md" };
+        private static readonly string[] GamePayload = { "holo-gba-recomp.exe", "holo-n64-runtime.exe",
+            "mupen64plus_next_libretro.dll", "N64Recomp.exe", "REVERSE-LICENSES.txt" };
         private static readonly string[][] Verbs = {
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere", "Extrair aqui", "--explorer-extract-here" },
             new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo", "Extrair para nova pasta", "--explorer-extract-to" },
@@ -87,13 +90,7 @@ namespace HoloStudio
             report("Copiando os arquivos…");
             Directory.CreateDirectory(Root);
             Assembly assembly = Assembly.GetExecutingAssembly();
-            foreach (string name in Payload) {
-                string target = Path.Combine(Root, name), staging = target + ".new";
-                using (Stream source = assembly.GetManifestResourceStream("payload/" + name))
-                using (FileStream output = File.Create(staging))
-                    source.CopyTo(output);
-                Replace(staging, target);
-            }
+            CopyProgramFiles(Root);
             string self = Process.GetCurrentProcess().MainModule.FileName;
             string installedSelf = Path.Combine(Root, SelfName);
             if (!string.Equals(Path.GetFullPath(self), installedSelf, StringComparison.OrdinalIgnoreCase)) {
@@ -122,13 +119,27 @@ namespace HoloStudio
             NotifyShell();
         }
 
+        internal static void CopyProgramFiles(string directory)
+        {
+            Assembly assembly = Assembly.GetExecutingAssembly();
+            bool includesGames = assembly.GetManifestResourceInfo("payload/" + GamePayload[0]) != null;
+            foreach (string name in includesGames ? Payload.Concat(GamePayload) : Payload) {
+                string target = Path.Combine(directory, name), staging = target + ".new";
+                using (Stream source = assembly.GetManifestResourceStream("payload/" + name)) {
+                    if (source == null) throw new IOException("Arquivo ausente no instalador: " + name);
+                    using (FileStream output = File.Create(staging))
+                        source.CopyTo(output);
+                }
+                Replace(staging, target);
+            }
+        }
+
         // Moves a staged file into place; a running Studio keeps its executable locked.
         private static void Replace(string staging, string target)
         {
             try {
-                if (File.Exists(target))
-                    File.Delete(target);
-                File.Move(staging, target);
+                if (File.Exists(target)) File.Replace(staging, target, null);
+                else File.Move(staging, target);
             } catch (UnauthorizedAccessException) {
                 File.Delete(staging);
                 throw new IOException("Feche o HOLO Studio e tente de novo: " + Path.GetFileName(target) + " está em uso.");
@@ -155,7 +166,7 @@ namespace HoloStudio
             if (File.Exists(shortcut))
                 File.Delete(shortcut);
             report("Removendo os arquivos…");
-            foreach (string name in Removable) {
+            foreach (string name in Payload.Concat(GamePayload).Concat(new[] { "setup.ps1", SelfName })) {
                 string path = Path.Combine(Root, name);
                 try {
                     if (File.Exists(path))

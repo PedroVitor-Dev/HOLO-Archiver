@@ -31,7 +31,7 @@ export const assetRules: AssetRule[] = [
     description: 'Instalador com assistente. Instala por usuário, sem pedir administrador.',
     priority: 0,
     notice:
-      'O instalador ainda não tem assinatura digital, então o SmartScreen pode mostrar “O Windows protegeu o computador”. Confira o SHA-256 e escolha Mais informações e depois Executar assim mesmo.',
+      'O instalador não tem assinatura digital. Confira o SHA-256 publicado junto do download.',
   },
   {
     id: 'studio-zip',

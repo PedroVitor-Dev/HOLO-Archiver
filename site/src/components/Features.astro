@@ -52,6 +52,18 @@ const extras = [
     href: links.incrementalFormat,
     label: 'Ver como funciona a edição',
   },
+  {
+    title: 'Snapshots incrementais',
+    text: 'Guarde a linha do tempo de uma pasta no mesmo .holo e escolha qual versão restaurar.',
+    href: links.snapshots,
+    label: 'Ver como restaurar uma versão',
+  },
+  {
+    title: 'Proteção adaptativa',
+    text: 'O modo Camaleão reserva mais proteção RaptorQ para documentos, bancos de dados e saves.',
+    href: links.chameleon,
+    label: 'Conhecer o modo Camaleão',
+  },
 ];
 ---
 
@@ -59,7 +71,7 @@ const extras = [
   <div class="wrap">
     <h2 id="recursos-title" class="section-title">O arquivo abre como uma pasta.</h2>
     <p class="section-lead">
-      A partir da 1.2.0, você pode abrir pacotes de outros compactadores no Studio. Em um .holo, também pode buscar no
+      Abra pacotes de outros compactadores no Studio. Em um .holo, você também pode buscar no
       conteúdo e visualizar texto, imagens, áudio e vídeo sem extrair o arquivo inteiro.
     </p>
 
@@ -400,7 +412,7 @@ const extras = [
 
   @media (min-width: 1200px) {
     .extras {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 </style>

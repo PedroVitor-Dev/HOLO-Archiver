@@ -92,7 +92,7 @@ if (!$RuntimeOnly) {
         if ($LASTEXITCODE) { throw 'Falha ao preparar as dependências do N64Recomp.' }
     }
     $staticBuild = Join-Path $BuildDir 'static'
-    & cmake -S $RecompilerSource -B $staticBuild @buildArgs
+    & cmake -S $RecompilerSource -B $staticBuild @buildArgs '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
     if ($LASTEXITCODE) { throw 'Falha ao configurar o N64Recomp.' }
     & cmake --build $staticBuild --target N64RecompCLI --parallel 4
     if ($LASTEXITCODE) { throw 'Falha ao compilar o N64Recomp.' }

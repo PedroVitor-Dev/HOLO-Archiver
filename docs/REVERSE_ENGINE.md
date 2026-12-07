@@ -16,7 +16,7 @@ A aba **Programa** do Studio e `holo reverse program` traduzem caminhos e chamad
 
 No Windows x64, abra **Recompilar**, selecione uma ROM `.gba` ou uma entrada equivalente em um `.holo` e avance para **Personalizar menu**. Título, subtítulo, texto do botão principal e paleta aparecem na prévia enquanto você edita. O progresso acompanha o perfil de execução, a tradução ARM/Thumb, as unidades compiladas, a validação e a gravação.
 
-Para preparar o motor, use Git, Rust com destino MSVC x64 e Visual Studio Build Tools com C++ e as ferramentas CMake para Windows. A exportação usa Clang com linker Windows x64, como a distribuição LLVM-MinGW. O motor preparado fica em `%LOCALAPPDATA%\HOLO\GBA\tools`. Você também pode pôr `holo-gba-recomp.exe` ao lado de `holo.exe` ou escolhê-lo no Studio.
+O instalador oficial a partir da 1.3.0 inclui o motor GBA. Para exportar, instale um Clang com linker Windows x64, como o LLVM-MinGW, e selecione `clang.exe` em **Ferramentas locais**. Se precisar compilar o motor, use Git, Rust com destino MSVC x64 e Visual Studio Build Tools com C++ e CMake. O script instala `holo-gba-recomp.exe` em `%LOCALAPPDATA%\HOLO\GBA\tools`. Você também pode pôr o motor ao lado de `holo.exe` ou escolhê-lo no Studio.
 
 ~~~powershell
 pwsh -File .\tools\setup-gba.ps1 -Fetch
@@ -54,7 +54,7 @@ No Studio, abra **Recompilar**, escolha **Nintendo 64** ou mantenha a detecção
 
 ### Preparação em Windows x64
 
-Use PowerShell 7, Git e Visual Studio Build Tools com C++, CMake e Ninja. O script instala as três ferramentas locais em `target/studio`, ao lado de `holo.exe` quando o Studio é compilado. Também é possível escolher o runtime e o núcleo em **Ferramentas locais**. Use `-RuntimeOnly` se precisar apenas do caminho do EXE.
+O instalador oficial a partir da 1.3.0 inclui as três ferramentas de N64, prontas para uso com sua ROM. Para compilar o runtime e o tradutor, use PowerShell 7, Git e Visual Studio Build Tools com C++, CMake e Ninja. O script instala as ferramentas em `target/studio`, ao lado de `holo.exe` quando o Studio é compilado. Também é possível selecionar o runtime e o núcleo em **Ferramentas locais**. Use `-RuntimeOnly` para preparar a exportação do EXE.
 
 ~~~powershell
 pwsh -File .\tools\setup-n64.ps1

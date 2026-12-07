@@ -28,13 +28,14 @@
 - **Search inside archives.** Exact text search, plus offline semantic search with an optional index stored in the archive.
 - **Adaptive compression.** Content-defined chunking (FastCDC), deduplication, deltas between similar chunks, Zstd with dictionaries and an arithmetic coder with a statistical predictor. The best route is chosen for each chunk.
 - **External archives.** Browse, test and extract ZIP, 7z, RAR and TAR.GZ in Studio. The CLI exports ZIP and 7z, including split volumes. [Format coverage](docs/compatibilidade.md)
+- **Incremental snapshots.** Keep a folder's history in one HOLO archive and restore earlier versions. [Snapshot guide](docs/snapshots.md)
 - **Windows integration.** The HOLO submenu gives you a compression dialog and a quick action for the entire selection. On Windows 11, find it under **Show more options**.
 
 **About size:** RAR still produces smaller archives in most of our benchmark families today. The goal is to be at least 25% smaller on text, code and logs with protection included. All measurements, including the losses, are public in [Desempenho contra o RAR](docs/desempenho-contra-rar.md).
 
 ## Quick start
 
-Download `HOLO-Studio-Setup.exe` (Windows) or the `holo` command-line package for Windows x64, Linux x64 or Apple Silicon from the [website](https://pedrovitor-dev.github.io/HOLO-Archiver/#download) or the [latest release](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest).
+Download `HOLO-Studio-Setup.exe` for Windows or the `holo` command-line package for Windows x64, Linux x64 or Apple Silicon. The 1.3.0 installer includes the GBA backend, the Nintendo 64 runtime and core, and N64Recomp. The release also provides `HOLO-Reverse-Sources.zip` with their sources and build scripts. [Website](https://pedrovitor-dev.github.io/HOLO-Archiver/#download) · [Latest release](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest)
 
 ```sh
 holo pack Documents documents.holo        # compress with normal protection
@@ -51,6 +52,8 @@ To build from source, install [Rust](https://rustup.rs) and run `cargo build --l
 ## Binary analysis and game ports
 
 The Reverse Engine inspects binaries and game containers from the CLI or Windows Studio, including entries inside a `.holo` archive. Supported PowerPC64 and AArch64 routines can be translated to C and compiled to a host object. Program mode follows branches and calls in supported code, uses a checked guest stack and can emit C, LLVM IR or a host executable. [Compatibility and examples](docs/REVERSE_ENGINE.md)
+
+On Windows x64, the **Recompile** wizard creates offline executables for **Game Boy Advance** and **Nintendo 64**. Personalize the launcher artwork and icon, then play with your original ROM. Both launchers have remappable keyboard and gamepad controls, FPS and VSync settings, 4× fast-forward with audio and 12 save slots. GBA requires a Windows x64 Clang toolchain. Nintendo 64 uses MIPS dynamic recompilation for gameplay and supports C source export through N64Recomp with a matching ELF or symbol table. [Game Boy Advance](docs/REVERSE_ENGINE.md#game-boy-advance) · [Nintendo 64](docs/REVERSE_ENGINE.md#nintendo-64)
 
 ## Contributing
 

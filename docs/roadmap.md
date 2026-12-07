@@ -2,11 +2,13 @@
 
 O HOLO é um arquivador desktop voltado ao uso cotidiano. A 1.0.0 entregou um formato aberto documentado, CLI, HOLO Studio para Windows e recuperação de danos verificável. A compactação padrão preserva os bytes originais. O roteador considera o tipo de conteúdo e o custo de armazená-lo.
 
-## Situação na 1.2.0
+## Situação na 1.3.0
 
 - **Formatos externos.** O Studio abre e extrai arquivos de outros compactadores. A CLI adiciona teste, exportação ZIP/7z, senha pela entrada padrão e volumes. A validação dos formatos menos comuns e a manipulação de contêineres externos seguem na [matriz de compatibilidade](compatibilidade.md).
 - **Unidade virtual.** O Studio monta .holo para leitura no Windows. A CLI permite gravar por WinFsp e FUSE, com publicação incremental no formato 0.8. A navegação por gerações anteriores ainda é uma proposta. [Edição incremental](format-v0.8.md)
 - **Integração no Windows.** A instalação oferece o submenu clássico HOLO. A extensão para o menu principal do Windows 11 precisa do pacote de identidade assinado. [Comandos do Explorador](studio.md#usar-pelo-explorador-de-arquivos)
+- **Histórico e proteção.** O arquivo guarda snapshots incrementais. O modo Camaleão ajusta a redundância RaptorQ por tipo de conteúdo. [Snapshots](snapshots.md) · [Modo Camaleão](chameleon.md)
+- **Recompilação de jogos.** O Studio oferece exportação offline para cartuchos de GBA e Nintendo 64. GameCube, Wii, Xbox 360, Switch e PS3 avançam conforme o suporte de CPU e runtime de cada console. [Roteiro dos consoles](recompiler/ROADMAP.md#prioridade-por-plataforma)
 
 As etapas abaixo registram o plano e a execução da primeira versão estável.
 

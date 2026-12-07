@@ -19,6 +19,8 @@ $InstallRoot = [IO.Path]::GetFullPath($InstallRoot)
 $exe = Join-Path $InstallRoot 'HoloStudio.exe'
 $marker = Join-Path $InstallRoot '.holo-studio-install'
 $files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'studio.md', 'cli.md', 'compatibilidade.md', 'format-v0.8.md', 'snapshots.md', 'chameleon.md', 'REVERSE_ENGINE.md')
+$releaseFiles = @('CHANGELOG.md', 'components.md')
+$gameFiles = @('holo-gba-recomp.exe', 'holo-n64-runtime.exe', 'mupen64plus_next_libretro.dll', 'N64Recomp.exe', 'REVERSE-LICENSES.txt')
 
 # Classic Explorer menu commands. They accept a selection and never replace existing files.
 $verbs = [ordered]@{
@@ -144,7 +146,7 @@ public static extern void SHChangeNotify(int eventId, uint flags, System.IntPtr 
 
 if ($Uninstall) {
     if (!(Test-Path -LiteralPath $marker -PathType Leaf)) { throw 'Studio installation not found.' }
-    foreach ($name in $files) {
+    foreach ($name in ($files + $releaseFiles + $gameFiles)) {
         $path = Join-Path $InstallRoot $name
         if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path }
     }
@@ -168,6 +170,10 @@ if ($Uninstall) {
 
 if (![Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -notin @('AMD64','ARM64')) {
     throw 'HOLO Studio requires Windows with x64 support.'
+}
+$files += @($releaseFiles | Where-Object { Test-Path -LiteralPath (Join-Path $PSScriptRoot $_) -PathType Leaf })
+if (@($gameFiles | Where-Object { Test-Path -LiteralPath (Join-Path $PSScriptRoot $_) -PathType Leaf }).Count -gt 0) {
+    $files += $gameFiles
 }
 foreach ($name in $files) {
     if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $name) -PathType Leaf)) {

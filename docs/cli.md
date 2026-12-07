@@ -19,7 +19,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo compat extract-entry ARQUIVO ENTRADA NOVO_ARQUIVO` | Extrai uma entrada pelo caminho listado. |
 | `holo compat export zip\|7z ORIGEM NOVO_ARQUIVO` | Exporta um arquivo ou pasta com o 7-Zip. |
 | `holo compat export-split zip\|7z ORIGEM NOVA_PASTA NOME TAMANHO` | Exporta em volumes e publica a pasta após verificar todas as partes. |
-| `holo --version` | Mostra a versão do executável, como `holo 1.2.0`. |
+| `holo --version` | Mostra a versão do executável, como `holo 1.3.0`. |
 | `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured | --no-structured] [--protection normal | high | none | chameleon] [--format 0.8 | 0.7 | 0.5]` | Empacota um arquivo ou o conteúdo de uma pasta no formato 0.7, com a proteção normal por padrão. Use 0.8 para criar um contêiner com gerações. O perfil chameleon seleciona 0.8 e aplica [proteção por tipo de arquivo](chameleon.md). A saída de uma pasta deve ficar fora da árvore de origem. |
 | `holo pack-items SAÍDA.holo ITEM ITEM... [opções do pack]` | Empacota vários arquivos e pastas como entradas de primeiro nível de um arquivo de pasta. Os nomes dos itens devem ser diferentes. |
 | `holo list ARQUIVO.holo [--long]` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. Com `--long`, acrescenta o resumo do contêiner, os bytes comprimidos e o BLAKE3 de cada arquivo. |

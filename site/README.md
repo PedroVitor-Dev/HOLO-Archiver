@@ -52,6 +52,7 @@ Os status do roadmap são `disponivel`, `parcial`, `em-desenvolvimento`, `planej
 
 - A logo vem de `../assets/logo/Logo branco SF.png`, sem redesenho. `src/lib/brand.ts` só recorta as margens transparentes e redimensiona. Os favicons, o ícone da Apple, a marca do cabeçalho (`logo-mark.png`) e a imagem de compartilhamento (`og.png`, 1200 por 630) saem de `src/pages/[icon].png.ts` no build. Para trocar a logo, substitua o arquivo em `assets/logo/` e rode o build.
 - As capturas do HOLO Studio vêm de `../docs/images/` e são refeitas com `studio/screenshots.ps1`.
+- A área **Jogos** também usa uma captura do launcher Nintendo 64 gerado com o cartucho de diagnóstico e a marca do HOLO. O roteiro por console fica na documentação do Reverse Engine.
 - Os arquivos fictícios da demonstração (`public/demo/orla.jpg`, `timelapse.webm` e o pôster) saem de `npm run demo-assets`, que não precisa de ffmpeg.
 
 ## Versões da cena

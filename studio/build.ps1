@@ -1,4 +1,4 @@
-param([switch]$StudioOnly, [switch]$ExplorerDrop)
+param([switch]$StudioOnly, [switch]$ExplorerDrop, [string]$GameToolsDir)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -6,6 +6,8 @@ $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $compiler = Join-Path $framework 'csc.exe'
 $output = Join-Path $root 'target\studio'
 $exe = Join-Path $output 'HoloStudio.exe'
+. (Join-Path $PSScriptRoot 'game-payload.ps1')
+$gameFiles = @(Resolve-GamePayload $GameToolsDir)
 
 # The Studio, the engine and the installer share the version from Cargo.toml.
 $manifest = [IO.File]::ReadAllText((Join-Path $root 'Cargo.toml'))
@@ -62,8 +64,10 @@ try {
         @((Join-Path $root 'LICENSE'), 'LICENSE'), @((Join-Path $root 'docs\studio.md'), 'studio.md'),
         @((Join-Path $root 'docs\cli.md'), 'cli.md'), @((Join-Path $root 'docs\compatibilidade.md'), 'compatibilidade.md'),
         @((Join-Path $root 'docs\format-v0.8.md'), 'format-v0.8.md'), @((Join-Path $root 'docs\snapshots.md'), 'snapshots.md'),
-        @((Join-Path $root 'docs\chameleon.md'), 'chameleon.md'), @((Join-Path $root 'docs\REVERSE_ENGINE.md'), 'REVERSE_ENGINE.md')
+        @((Join-Path $root 'docs\chameleon.md'), 'chameleon.md'), @((Join-Path $root 'docs\REVERSE_ENGINE.md'), 'REVERSE_ENGINE.md'),
+        @((Join-Path $root 'CHANGELOG.md'), 'CHANGELOG.md'), @((Join-Path $root 'docs\components.md'), 'components.md')
     ) | ForEach-Object { '/resource:' + $_[0] + ',payload/' + $_[1] }
+    $payload += @($gameFiles | ForEach-Object { '/resource:' + $_ + ',payload/' + [IO.Path]::GetFileName($_) })
     if ($ExplorerDrop) {
         $payload += "/resource:$output\HoloExplorer.dll,payload/HoloExplorer.dll"
     }

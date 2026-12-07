@@ -9,6 +9,9 @@ export const links = {
   releases: `${repoUrl}/releases`,
   license: `${blob}/LICENSE`,
   studioGuide: `${blob}/docs/studio.md`,
+  games: `${blob}/docs/REVERSE_ENGINE.md`,
+  snapshots: `${blob}/docs/snapshots.md`,
+  chameleon: `${blob}/docs/chameleon.md`,
   formats: `${blob}/docs/compatibilidade.md`,
   incrementalFormat: `${blob}/docs/format-v0.8.md`,
   cliManual: `${blob}/docs/cli.md`,
@@ -37,6 +40,7 @@ export const meta = {
 export const nav = [
   { href: '#demo', label: 'Demo' },
   { href: '#recursos', label: 'Recursos' },
+  { href: '#jogos', label: 'Jogos' },
   { href: '#roadmap', label: 'Roadmap' },
   { href: '#download', label: 'Download' },
 ];

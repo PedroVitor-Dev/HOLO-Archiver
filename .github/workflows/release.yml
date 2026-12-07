@@ -52,15 +52,53 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.tag || github.ref }}
+      - id: reverse
+        shell: pwsh
+        run: '"enabled=$((Test-Path tools/package-reverse-sources.ps1).ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT'
+      - id: msys
+        if: steps.reverse.outputs.enabled == 'true'
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        with:
+          msystem: MINGW64
+          install: >-
+            gawk
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-make
+            mingw-w64-x86_64-nasm
+      - name: Build the Nintendo 64 core from the pinned source
+        if: steps.reverse.outputs.enabled == 'true'
+        shell: pwsh
+        env:
+          MSYS2_ROOT: ${{ steps.msys.outputs.msys2-location }}
+        run: |
+          $env:Path = "$env:MSYS2_ROOT/mingw64/bin;$env:MSYS2_ROOT/usr/bin;$env:Path"
+          ./tools/build-n64-core.ps1 -SourceDir "$env:RUNNER_TEMP/mupen" -Destination "$env:RUNNER_TEMP/reverse-binaries"
+      - name: Build the game tools and collect their source and licenses
+        if: steps.reverse.outputs.enabled == 'true'
+        shell: pwsh
+        run: |
+          $games = "$env:RUNNER_TEMP/reverse-binaries"
+          $n64 = "$env:RUNNER_TEMP/n64-tools"
+          ./tools/setup-gba.ps1 -Fetch -Destination $games -BuildDir "$env:RUNNER_TEMP/gba-build"
+          ./tools/setup-n64.ps1 -Destination $games -BuildDir $n64 -Core "$games/mupen64plus_next_libretro.dll"
+          $patch = (Get-FileHash -LiteralPath tools/gba-recomp.patch).Hash.Substring(0, 12).ToLowerInvariant()
+          ./tools/package-reverse-sources.ps1 -GameToolsDir $games -GbaSource "target/gba-recomp-$patch" -N64BuildDir $n64 -MupenSource "$env:RUNNER_TEMP/mupen" -Output target/studio
       - name: Build the offline installer
         shell: pwsh
-        run: ./studio/package.ps1
+        run: |
+          if ('${{ steps.reverse.outputs.enabled }}' -eq 'true') {
+            ./studio/package.ps1 -GameToolsDir "$env:RUNNER_TEMP/reverse-binaries"
+            ./studio/verify-package.ps1 -GameTools
+          } else {
+            ./studio/package.ps1
+          }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-studio
           path: |
             target/studio/HOLO-Studio-Windows-x64-offline.zip*
             target/studio/HOLO-Studio-Setup.exe*
+            target/studio/HOLO-Reverse-Sources.zip*
           if-no-files-found: error
 
   publish:
@@ -95,6 +133,12 @@ jobs:
           $assets = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'assets') -File | ForEach-Object FullName)
           # Three CLI packages and the offline ZIP, each with its .sha256; tags from 1.0.1 on also carry the installer.
           if ($assets.Count -lt 8) { throw "Expected at least 8 release files, found $($assets.Count)." }
+          if (Test-Path tools/package-reverse-sources.ps1) {
+            $names = @($assets | ForEach-Object { [IO.Path]::GetFileName($_) })
+            if ($assets.Count -ne 12 -or 'HOLO-Reverse-Sources.zip' -notin $names -or 'HOLO-Reverse-Sources.zip.sha256' -notin $names) {
+              throw 'The release must include all Windows, CLI and corresponding source assets.'
+            }
+          }
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:TAG @assets --clobber

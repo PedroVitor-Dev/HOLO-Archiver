@@ -92,7 +92,9 @@ Abra o .holo do projeto e solte a pasta atualizada sobre a janela. Escolha **Adi
 
 Baixe o `HOLO-Studio-Setup.exe` da página da versão e abra o arquivo. O assistente mostra a pasta de instalação, a licença e duas opções, marcadas por padrão: abrir arquivos `.holo` com o Studio e adicionar os comandos do Explorador descritos abaixo. A instalação é por usuário, não pede permissão de administrador, inclui o motor Rust e aparece na lista de aplicativos do Windows com a versão instalada. Para atualizar, abra o instalador de uma versão nova. Requer Windows x64 com .NET Framework 4.8, que acompanha o Windows 10 e o 11.
 
-O instalador ainda não tem assinatura digital. Na primeira execução, o SmartScreen pode mostrar "O Windows protegeu o computador". Confira o SHA-256 publicado com o arquivo e escolha **Mais informações > Executar assim mesmo**.
+O instalador não tem assinatura digital. Confira o SHA-256 publicado ao lado do arquivo antes de executar.
+
+A partir da 1.3.0, o instalador e o ZIP oficial incluem o motor de GBA, o runtime e o núcleo de Nintendo 64 e o N64Recomp. A exportação de GBA também usa um Clang para Windows x64, que pode ser selecionado em **Ferramentas locais**. Os saves e as preferências de jogo ficam em `%LOCALAPPDATA%\HOLO\GBA` e `%LOCALAPPDATA%\HOLO\N64`. [Guia de recompilação](REVERSE_ENGINE.md#game-boy-advance)
 
 Para desinstalar, use a lista de aplicativos do Windows. A desinstalação remove o Studio, os comandos, a associação e o atalho, e preserva o cache de dicionários, as preferências e os arquivos do usuário.
 
@@ -148,7 +150,7 @@ O instalador clássico registra o submenu **HOLO** em **Mostrar mais opções** 
 .\studio\package.ps1
 ```
 
-O `build.ps1` também gera o `HOLO-Studio-Setup.exe`, com o Studio, o motor, a licença e este manual embutidos. O `package.ps1` gera o ZIP offline e o SHA-256 dos dois.
+O `build.ps1` também gera o `HOLO-Studio-Setup.exe` com o Studio, o motor, a licença e o manual embutidos. O `package.ps1` gera o ZIP offline e o SHA-256 dos dois. Para incluir as ferramentas de jogos em um build de distribuição, informe `-GameToolsDir` com os binários e `REVERSE-LICENSES.txt`. O workflow de release compila os componentes nas revisões fixadas e publica `HOLO-Reverse-Sources.zip` na mesma versão. [Componentes e licenças](components.md)
 
 O Studio usa WPF, compilado pelo .NET Framework 4.8 que acompanha o Windows. O `build.ps1` compila o motor Rust, lê a versão do `Cargo.toml` e gera o ícone a partir da logo branca. O Studio exige a versão `3` do protocolo exibida por `holo studio-protocol`, usa `holo list --long` para preencher a lista e `holo pack-items` para compactar uma seleção. O motor roda como subprocesso assíncrono, e a integração transporta código de saída, stdout e stderr.
 
