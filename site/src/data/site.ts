@@ -30,7 +30,7 @@ export const license = {
 };
 
 export const meta = {
-  title: 'HOLO Archiver: compacte, abra e encontre',
+  title: 'HOLO Archiver: compactar era só o começo',
   description:
     'Compactador de código aberto. Crie .holo, abra ZIP, 7z, RAR e TAR.GZ, monte arquivos como unidades virtuais e recupere dados danificados.',
   shareImage: 'og.png',

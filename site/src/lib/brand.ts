@@ -135,9 +135,9 @@ export async function shareImage(): Promise<Buffer> {
     );
   }
   const [title1, title2, title3, sub1, sub2, word] = await Promise.all([
-    textPath('Compacte.', 96, 268, 96, 800, -0.02),
-    textPath('Abra.', 96, 360, 96, 800, -0.02),
-    textPath('Encontre.', 96, 452, 96, 800, -0.02),
+    textPath('Compactar era', 96, 288, 72, 800, -0.02),
+    textPath('só o começo.', 96, 364, 72, 800, -0.02),
+    textPath('Compress. Explore. Rebuild. Recompile.', 96, 432, 26, 700),
     textPath('Crie arquivos .holo e visualize o', 96, 532, 27, 500),
     textPath('conteúdo antes de extrair.', 96, 568, 27, 500),
     textPath('HOLO Archiver', 160, 120, 30, 700),

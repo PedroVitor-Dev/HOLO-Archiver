@@ -596,18 +596,16 @@ class DemoController {
     this.kick();
   }
 
-  /** O título acompanha o passo: Compacte, Abra, Encontre. */
+  /** Os pilares sob o título acompanham o passo: Compress ao compactar, Explore do arquivo pronto em diante. */
   private updateStep() {
     if (!this.hero) return;
     const phase = this.phase;
     const step =
       phase === 'compressing' || (phase === 'loose' && this.touched)
         ? 'compress'
-        : phase === 'sealed'
-          ? 'open'
-          : phase === 'opening' || phase === 'open'
-            ? 'explore'
-            : '';
+        : phase === 'sealed' || phase === 'opening' || phase === 'open'
+          ? 'explore'
+          : '';
     this.hero.dataset.step = step;
   }
 
