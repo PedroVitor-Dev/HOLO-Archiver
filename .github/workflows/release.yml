@@ -129,7 +129,9 @@ jobs:
           $section = [regex]::Match($changelog, "(?ms)^## $([regex]::Escape($version))\s*\n(.*?)(?=^## |\z)")
           if (!$section.Success) { throw "CHANGELOG.md has no section for $version." }
           $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
-          [IO.File]::WriteAllText($notes, $section.Groups[1].Value.Trim() + "`n")
+          $docs = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/$env:TAG/docs/"
+          $body = $section.Groups[1].Value.Trim().Replace('](docs/', "]($docs")
+          [IO.File]::WriteAllText($notes, $body + "`n")
           $assets = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'assets') -File | ForEach-Object FullName)
           # Three CLI packages and the offline ZIP, each with its .sha256; tags from 1.0.1 on also carry the installer.
           if ($assets.Count -lt 8) { throw "Expected at least 8 release files, found $($assets.Count)." }
