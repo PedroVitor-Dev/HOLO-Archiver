@@ -23,6 +23,12 @@ namespace HoloStudio
             return Create(CoverPlatform.Gba, code, @"\A[A-Z0-9]{4}\z");
         }
 
+        internal static GameCoverIdentity N64(string code)
+        {
+            return code != null && code.Length == 4
+                ? Create(CoverPlatform.N64, code.Substring(1), @"\A[A-Z0-9]{3}\z") : null;
+        }
+
         internal static GameCoverIdentity ReadLocal(RecompileSource source)
         {
             if (source.Entry != null) return null;
@@ -34,7 +40,7 @@ namespace HoloStudio
 
             string extension = Path.GetExtension(source.Path).ToLowerInvariant();
             switch (extension) {
-                case ".z64": case ".n64": case ".v64":
+                case ".z64": case ".n64": case ".v64": case ".rom":
                     return ReadN64(ReadBytes(source.Path, 64));
                 case ".gcm": case ".iso":
                     return ReadNintendoDisc(ReadBytes(source.Path, 32));
@@ -54,9 +60,9 @@ namespace HoloStudio
                 default: return null;
             }
             // The country byte is part of the cartridge ID.
-            return Create(CoverPlatform.N64, Encoding.ASCII.GetString(new[] {
-                header[0x3c ^ order], header[0x3d ^ order], header[0x3e ^ order]
-            }), @"\A[A-Z0-9]{3}\z");
+            return N64(Encoding.ASCII.GetString(new[] {
+                header[0x3b ^ order], header[0x3c ^ order], header[0x3d ^ order], header[0x3e ^ order]
+            }));
         }
 
         private static GameCoverIdentity ReadNintendoDisc(byte[] header)

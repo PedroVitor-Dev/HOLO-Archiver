@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.20)
+project(holo_n64_runtime LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+set(SDL_STATIC ON CACHE BOOL "" FORCE)
+set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory("${HOLO_SDL_SOURCE}" sdl EXCLUDE_FROM_ALL)
+
+add_executable(holo-n64-runtime main.cpp video.cpp)
+target_include_directories(holo-n64-runtime PRIVATE "${HOLO_LIBRETRO_INCLUDE}")
+target_compile_definitions(holo-n64-runtime PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_options(holo-n64-runtime PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+target_link_libraries(holo-n64-runtime PRIVATE SDL3::SDL3-static bcrypt)

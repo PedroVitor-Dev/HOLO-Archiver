@@ -146,6 +146,50 @@ fn validates_gba_headers_on_disk_and_in_archives() {
 }
 
 #[test]
+fn recognizes_all_nintendo_64_byte_orders() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut bytes = vec![0; 0x1004];
+    put(&mut bytes, 0, b"\x80\x37\x12\x40");
+    put(&mut bytes, 8, &0x8000_0400u32.to_be_bytes());
+    put(&mut bytes, 0x20, b"HOLO CART");
+    put(&mut bytes, 0x3b, b"NHLE\x03");
+    let cartridge = |name: &str| {
+        let mut command = holo();
+        command
+            .args(["reverse", "n64", "inspect"])
+            .arg(dir.path().join(name));
+        command
+    };
+    for (order, unit) in [("z64", 1), ("v64", 2), ("n64", 4)] {
+        let mut encoded = bytes.clone();
+        encoded.chunks_exact_mut(unit).for_each(<[u8]>::reverse);
+        let name = format!("cartucho.{order}");
+        let rom = write(dir.path(), &name, &encoded);
+        let expected = serde_json::json!({
+            "title": "HOLO CART", "game_code": "NHLE", "revision": 3,
+            "entrypoint": 0x8000_0400u32, "byte_order": order, "size": 0x1004
+        });
+        assert_eq!(json(&mut cartridge(&name)), expected);
+        let report = json(reverse("inspect", &rom).arg("--json"));
+        assert_eq!(report["format"], "Nintendo 64 ROM");
+        assert_eq!(report["architecture"], "MIPS III");
+        if order == "v64" {
+            let archive = dir.path().join("jogos.holo");
+            run(holo().arg("pack").arg(&rom).arg(&archive));
+            assert_eq!(
+                json(cartridge("jogos.holo").args(["--entry", &name])),
+                expected
+            );
+        }
+    }
+    let short = write(dir.path(), "truncado.z64", &bytes[..0x1000]);
+    failure(holo().args(["reverse", "n64", "inspect"]).arg(short));
+    put(&mut bytes, 8, &0x8000_0401u32.to_be_bytes());
+    write(dir.path(), "entrada-invalida.z64", &bytes);
+    failure(&mut cartridge("entrada-invalida.z64"));
+}
+
+#[test]
 fn analyzes_guest_code_and_exports_only_the_requested_region() {
     let dir = tempfile::tempdir().unwrap();
     let binary = write(dir.path(), "PS3 program.dat", &ps3());

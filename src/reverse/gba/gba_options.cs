@@ -27,7 +27,11 @@ namespace HoloStudio
             new GbaOption("keyboard", "Somente teclado"),
         };
         private static readonly GbaOption[] Layouts = {
+#if HOLO_N64
+            new GbaOption("gba", "Nintendo 64 · A à direita"),
+#else
             new GbaOption("gba", "GBA / Nintendo · A à direita"),
+#endif
             new GbaOption("western", "Xbox / PlayStation · A embaixo"),
         };
         private static readonly GbaOption[] Limits = {
@@ -35,9 +39,20 @@ namespace HoloStudio
             new GbaOption("30", "30 FPS"), new GbaOption("45", "45 FPS"), new GbaOption("60", "60 FPS"),
         };
         private static readonly GbaOption[] Images = {
+#if HOLO_N64
+            new GbaOption("original", "Pixels originais (padrão)"),
+            new GbaOption("linear", "Filtragem suave"),
+#else
             new GbaOption("original", "Cores originais (padrão)"),
             new GbaOption("lcd", "Simulação do LCD do GBA"),
+#endif
         };
+#if HOLO_N64
+        private static readonly GbaOption[] Aspects = {
+            new GbaOption("original", "4:3 · original"), new GbaOption("wide", "16:9 · widescreen"),
+        };
+        internal string Aspect = "original";
+#endif
         private static readonly GbaOption[] Speeds = {
             new GbaOption("0", "Desativado"),
             new GbaOption("2", "2×"), new GbaOption("3", "3×"), new GbaOption("4", "4× (padrão)"),
@@ -56,6 +71,12 @@ namespace HoloStudio
                 if (!File.Exists(path)) path = File.Exists(priorPath) ? priorPath : legacyPath;
                 if (!File.Exists(path) || new FileInfo(path).Length > 4096) return result;
                 string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+#if HOLO_N64
+                if (lines.Length == 10) {
+                    if (Aspects.Any(choice => choice.Id == lines[9])) result.Aspect = lines[9];
+                    Array.Resize(ref lines, 9);
+                }
+#endif
                 if (lines.Length != 4 && lines.Length != 5 && lines.Length != 9) return result;
                 if (ControllerModes.Any(choice => choice.Id == lines[0]) || DeviceKey(lines[0]))
                     result.Controller = lines[0];
@@ -82,7 +103,11 @@ namespace HoloStudio
             string temporary = path + "." + Guid.NewGuid().ToString("N");
             try {
                 File.WriteAllLines(temporary, new[] { Controller, Layout, Limit, Vsync ? "on" : "off", Image,
-                    Keys, Pad, TurboKey, Speed }, Encoding.UTF8);
+                    Keys, Pad, TurboKey, Speed,
+#if HOLO_N64
+                    Aspect,
+#endif
+                }, Encoding.UTF8);
                 if (File.Exists(path)) File.Replace(temporary, path, null);
                 else File.Move(temporary, path);
             }
@@ -105,7 +130,7 @@ namespace HoloStudio
         }
 
         internal GbaOptions Show(Window owner, IList<GbaOption> detected,
-            Func<string, CancellationToken, Task<string>> capture, GbaPalette palette)
+            Func<string, CancellationToken, Task<string>> capture, GbaPalette palette, Action quit = null)
         {
             var inputs = new List<GbaOption>(ControllerModes);
             if (detected != null) inputs.AddRange(detected);
@@ -122,10 +147,11 @@ namespace HoloStudio
                 Foreground = GbaMenuLook.Brush("#EDF4FA"), Margin = new Thickness(0, 17, 0, 0)
             };
             var window = new Window {
-                Owner = owner, Title = "Configurações do jogo", Width = 760, MinWidth = 640,
-                SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = owner, Title = quit == null ? "Configurações do jogo" : "Jogo pausado", Width = 760, MinWidth = 640,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = owner == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
                 MaxHeight = Math.Max(350, SystemParameters.WorkArea.Height - 40),
-                ShowInTaskbar = false, Background = GbaMenuLook.Brush("#151326")
+                ShowInTaskbar = owner == null, Background = GbaMenuLook.Brush("#151326")
             };
             var content = new DockPanel { Margin = new Thickness(18) };
             var columns = new Grid { Margin = new Thickness(0, 0, 5, 12) };
@@ -147,21 +173,38 @@ namespace HoloStudio
             var video = new StackPanel();
             video.Children.Add(GbaMenuLook.Text("Vídeo", 17, "#EDF4FA", FontWeights.SemiBold));
             AddField(video, "Imagem", image);
+#if HOLO_N64
+            var aspect = Choice(Aspects, Aspect);
+            AddField(video, "Proporção", aspect);
+#endif
             AddField(video, "Limite de FPS", limit);
             video.Children.Add(vsync);
             AddNote(video, "O limite de FPS controla a exibição. No avanço rápido, o jogo e o áudio aceleram juntos.");
             video.Children.Add(GbaMenuLook.Text("Atalhos do jogo", 15, "#EDF4FA", FontWeights.SemiBold));
-            AddNote(video, "Shift + F1–F12 · salvar no slot\nF1–F12 · carregar o slot\nAlt + Enter · tela cheia\nEsc · menu do jogo");
+            string pause =
+#if HOLO_N64
+                "menu de pausa";
+#else
+                "menu do jogo";
+#endif
+            AddNote(video, "Shift + F1–F12 · salvar no slot\nF1–F12 · carregar o slot\nAlt + Enter · tela cheia\nEsc · " + pause);
             columns.Children.Add(Card(video, 1));
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var cancel = GbaMenuLook.Action("Cancelar", false);
+            if (quit != null) {
+                var exit = GbaMenuLook.Action("Voltar ao menu", false);
+                exit.Width = 132;
+                exit.Margin = new Thickness(0, 0, 8, 0);
+                exit.Click += (sender, e) => { quit(); window.DialogResult = false; };
+                actions.Children.Add(exit);
+            }
+            var cancel = GbaMenuLook.Action(quit == null ? "Cancelar" : "Retomar", false);
             cancel.Width = 100;
             cancel.IsCancel = true;
             actions.Children.Add(cancel);
-            var apply = GbaMenuLook.Action("Salvar", true);
+            var apply = GbaMenuLook.Action(quit == null ? "Salvar" : "Salvar e retomar", true);
             apply.Background = new SolidColorBrush(palette.Accent);
-            apply.Width = 108;
+            apply.Width = quit == null ? 108 : 138;
             apply.Margin = new Thickness(8, 0, 0, 0);
             apply.IsDefault = true;
             apply.Click += (sender, e) => window.DialogResult = true;
@@ -176,7 +219,11 @@ namespace HoloStudio
             if (window.ShowDialog() != true) return null;
             return new GbaOptions { Controller = Pick(input), Layout = Pick(layout), Limit = Pick(limit),
                 Image = Pick(image), Vsync = vsync.IsChecked == true, Keys = bindings.Keys, Pad = bindings.Pad,
-                TurboKey = bindings.TurboKey, Speed = Pick(speed) };
+                TurboKey = bindings.TurboKey, Speed = Pick(speed),
+#if HOLO_N64
+                Aspect = Pick(aspect),
+#endif
+            };
         }
 
         internal static ComboBox Choice(IEnumerable<GbaOption> options, string value)

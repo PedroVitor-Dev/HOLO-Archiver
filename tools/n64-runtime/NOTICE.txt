@@ -1,0 +1,15 @@
+HOLO Nintendo 64 runtime
+
+The source of this runtime is in tools/n64-runtime in HOLO Archiver. The
+standalone runtime code is available under GPL-2.0-or-later. Its SDL
+dependency is available under the zlib license. The libretro API header is MIT.
+
+SDL: https://github.com/libsdl-org/SDL/tree/release-3.4.22
+libretro API: https://github.com/libretro/RetroArch/tree/master/libretro-common
+Mupen64Plus-Next: https://github.com/libretro/mupen64plus-libretro-nx
+Official core binaries: https://buildbot.libretro.com/
+
+The user-selected Mupen64Plus-Next core is included as a separate runtime
+component. Its corresponding upstream source and license are available
+from its publisher. The packaged launcher requires the original cartridge
+image at launch.

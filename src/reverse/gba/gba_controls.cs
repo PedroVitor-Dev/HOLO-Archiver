@@ -14,17 +14,31 @@ namespace HoloStudio
 {
     internal sealed class GbaControls
     {
+#if HOLO_N64
+        private static readonly string[] PadTokens = ("a b x y back start leftstick rightstick leftshoulder rightshoulder "
+            + "dpup dpdown dpleft dpright lefttrigger righttrigger cright cleft cup cdown").Split(' ');
+        private static readonly string[] Roles = { "A", "B", "Z", "L", "R", "Start", "Direcional →", "Direcional ←", "Direcional ↑", "Direcional ↓",
+            "C →", "C ←", "C ↑", "C ↓", "Analógico →", "Analógico ←", "Analógico ↑", "Analógico ↓" };
+        private static readonly string[] Symbols = { "A", "B", "Z", "L", "R", "START", "→", "←", "↑", "↓",
+            "C→", "C←", "C↑", "C↓", "→", "←", "↑", "↓" };
+        internal const string DefaultKeys = "X,Z,C,Q,E,Enter,Right,Left,Up,Down,L,J,I,K,D,A,W,S";
+        private const int PadCount = 14;
+        private const int Turbo = 18;
+#else
         private static readonly string[] PadTokens = ("a b x y back start leftstick rightstick leftshoulder rightshoulder "
             + "dpup dpdown dpleft dpright misc1 misc2 misc3 misc4 misc5 misc6 paddle1 paddle2 paddle3 paddle4 touchpad").Split(' ');
         private static readonly string[] Roles = { "A", "B", "Select", "Start", "Direita", "Esquerda", "Acima", "Abaixo", "R", "L" };
         private static readonly string[] Symbols = { "A", "B", "SELECT", "START", "→", "←", "↑", "↓", "R", "L" };
         internal const string DefaultKeys = "Z,X,RightShift,Enter,Right,Left,Up,Down,S,A";
+        private const int PadCount = 10;
         private const int Turbo = 10;
+#endif
         private readonly Func<string> device, layout;
         private readonly Func<string, CancellationToken, Task<string>> capture;
         private readonly Queue<int> pending = new Queue<int>();
         private readonly TextBlock caption;
         private readonly TextBlock[] labels = new TextBlock[Roles.Length];
+        private readonly Button[] bindings = new Button[Roles.Length];
         private readonly Button turboButton;
         private readonly ComboBox mode;
         private string[] keys, buttons;
@@ -53,6 +67,9 @@ namespace HoloStudio
             caption.MinHeight = 22;
             AutomationProperties.SetLiveSetting(caption, AutomationLiveSetting.Polite);
 
+#if HOLO_N64
+            var shell = Nintendo64Diagram(palette);
+#else
             var shell = new Border { Background = GbaMenuLook.Brush("#392E59"), BorderBrush = GbaMenuLook.Brush("#645380"),
                 MinWidth = 336, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(26), Padding = new Thickness(12),
                 Margin = new Thickness(0, 12, 0, 9) };
@@ -101,6 +118,7 @@ namespace HoloStudio
             gameplay.Children.Add(actions);
             face.Children.Add(gameplay);
             shell.Child = face;
+#endif
             View.Children.Add(new Viewbox { Child = shell, StretchDirection = StretchDirection.DownOnly, Stretch = Stretch.Uniform });
             View.Children.Add(caption);
 
@@ -108,7 +126,7 @@ namespace HoloStudio
             var all = GbaMenuLook.Action("Definir todos", false);
             all.Height = 33;
             all.Margin = new Thickness(0, 0, 7, 0);
-            all.Click += (sender, args) => Begin(Enumerable.Range(0, Roles.Length));
+            all.Click += (sender, args) => Begin(Enumerable.Range(0, EditingPad ? PadCount : Roles.Length));
             edits.Children.Add(all);
             var defaults = GbaMenuLook.Action("Restaurar padrão", false);
             defaults.Height = 33;
@@ -152,14 +170,57 @@ namespace HoloStudio
             button.Content = stack;
             AutomationProperties.SetName(button, "Remapear " + Roles[index]);
             button.Click += (sender, args) => Begin(new[] { index });
+            bindings[index] = button;
             return button;
         }
+
+#if HOLO_N64
+        private Border Nintendo64Diagram(GbaPalette palette)
+        {
+            var layout = new StackPanel();
+            var top = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, 0, 8) };
+            foreach (int role in new[] { 3, 2, 5, 4 }) top.Children.Add(ButtonFor(role, 62, 38, palette));
+            layout.Children.Add(top);
+            var groups = new UniformGrid { Columns = 3 };
+            var names = new[] { "Direcional", "Analógico", "Botões C" };
+            int[][] positions = {
+                new[] { -1, 8, -1, 7, -1, 6, -1, 9, -1 },
+                new[] { -1, 16, -1, 15, -1, 14, -1, 17, -1 },
+                new[] { -1, 12, -1, 11, -1, 10, -1, 13, -1 }
+            };
+            for (int i = 0; i < names.Length; i++) {
+                var group = new StackPanel { Margin = new Thickness(4) };
+                group.Children.Add(GbaMenuLook.Text(names[i], 11, "#E6DCF7", FontWeights.SemiBold));
+                var keys = new UniformGrid { Rows = 3, Columns = 3, Margin = new Thickness(0, 5, 0, 0) };
+                foreach (int role in positions[i])
+                    keys.Children.Add(role < 0 ? (UIElement)new Border() : ButtonFor(role, 40, 34, palette));
+                group.Children.Add(keys);
+                groups.Children.Add(group);
+            }
+            layout.Children.Add(groups);
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var b = ButtonFor(1, 52, 50, palette);
+            b.Margin = new Thickness(0, 0, 5, 0);
+            b.Background = GbaMenuLook.Brush("#315042");
+            actions.Children.Add(b);
+            var a = ButtonFor(0, 52, 50, palette);
+            a.Background = GbaMenuLook.Brush("#354E83");
+            actions.Children.Add(a);
+            layout.Children.Add(actions);
+            return new Border {
+                Background = GbaMenuLook.Brush("#343344"), BorderBrush = GbaMenuLook.Brush("#66647B"),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(22),
+                Margin = new Thickness(0, 12, 0, 9), Padding = new Thickness(11), Child = layout
+            };
+        }
+#endif
 
         internal void Refresh()
         {
             string[] active = EditingPad ? buttons ?? PadDefaults(layout()) : keys;
             for (int i = 0; i < Roles.Length; i++) {
-                labels[i].Text = EditingPad ? PadLabel(active[i]) : KeyLabel(active[i]);
+                bindings[i].IsEnabled = !EditingPad || i < PadCount;
+                labels[i].Text = i >= active.Length ? "Stick" : EditingPad ? PadLabel(active[i]) : KeyLabel(active[i]);
                 labels[i].ToolTip = labels[i].Text;
             }
             turboButton.Content = "Atalho do avanço rápido · " + KeyLabel(TurboKey);
@@ -167,8 +228,13 @@ namespace HoloStudio
 
         private static string[] PadDefaults(string layout)
         {
+#if HOLO_N64
+            return ((layout == "western" ? "a,b" : "b,a")
+                + ",lefttrigger,leftshoulder,rightshoulder,start,dpright,dpleft,dpup,dpdown,cright,cleft,cup,cdown").Split(',');
+#else
             return ((layout == "western" ? "a,b" : "b,a")
                 + ",back,start,dpright,dpleft,dpup,dpdown,rightshoulder,leftshoulder").Split(',');
+#endif
         }
 
         internal void Cancel()
@@ -263,7 +329,8 @@ namespace HoloStudio
         internal static bool ValidMap(string map, bool pad)
         {
             var values = map.Split(',');
-            return values.Length == Roles.Length && values.Distinct().Count() == Roles.Length &&
+            int expected = pad ? PadCount : Roles.Length;
+            return values.Length == expected && values.Distinct().Count() == expected &&
                 values.All(value => pad ? PadTokens.Contains(value) : ValidKey(value));
         }
 
@@ -314,6 +381,12 @@ namespace HoloStudio
                 case "dpright": return "D-pad →";
                 case "leftshoulder": return "LB";
                 case "rightshoulder": return "RB";
+                case "lefttrigger": return "LT";
+                case "righttrigger": return "RT";
+                case "cright": return "Stick →";
+                case "cleft": return "Stick ←";
+                case "cup": return "Stick ↑";
+                case "cdown": return "Stick ↓";
                 default: return token;
             }
         }

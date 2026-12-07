@@ -237,6 +237,13 @@
             <Button Name="ViewIr" DockPanel.Dock="Right" Content="Ver HOLO IR" Margin="8,0,0,0"/>
             <TextBlock Name="RuntimeNote" Style="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
           </DockPanel>
+          <Border Name="N64StaticPanel" Style="{StaticResource RecompileCard}" Margin="0,0,0,10" Visibility="Collapsed">
+            <DockPanel LastChildFill="True">
+              <Button Name="ExportN64Static" DockPanel.Dock="Right" Content="Exportar C estático…" Margin="12,0,0,0"/>
+              <TextBlock Text="N64Recomp · Use um ELF MIPS ou uma tabela de símbolos do cartucho."
+                         TextWrapping="Wrap" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+            </DockPanel>
+          </Border>
           <Expander Name="TechnicalPanel" Header="Detalhes técnicos" Padding="2">
             <TextBox Name="TechnicalText" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="{StaticResource F.Mono}"
                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="194" MinHeight="58" Margin="0,6,0,0"

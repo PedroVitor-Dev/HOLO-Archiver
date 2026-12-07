@@ -70,7 +70,9 @@ Os cartões de **Selecionar origem** usam as capas dos consoles. Ao lado do arqu
 
 Para **Game Boy Advance**, selecione a ROM, confira o cartucho e avance para **Personalizar menu**. O Studio mostra a prévia do EXE enquanto você ajusta o título, o subtítulo, a paleta e o botão principal. Importe uma imagem PNG/JPEG para a capa e o ícone ou use um quadro automático do jogo. Configure o motor GBA e o Clang em **Ferramentas locais**, depois escolha **Gerar executável…**. As configurações do EXE permitem remapear os controles, ajustar o avanço rápido e consultar os atalhos dos 12 slots de save state. [Preparação e recompilação offline](REVERSE_ENGINE.md#game-boy-advance)
 
-A conversão de CPU usa o runtime de CPU e memória do HOLO para entradas compatíveis de Switch e PS3 PPU. O assistente identifica Xbox 360 XEX. Nintendo 64, GameCube e Wii seguem no roteiro. [Plataformas e prioridades](recompiler/ROADMAP.md#prioridade-por-plataforma) · [Limites e comandos](recompiler/STATIC_RECOMPILATION.md)
+Para **Nintendo 64**, abra um cartucho `.z64`, `.v64`, `.n64` ou `.rom`. **Personalizar menu** oferece as mesmas opções de capa, ícone e paleta, com prévia 4:3. **Gerar executável…** prepara um jogo Windows x64 com recompilação dinâmica, mapeamento de teclado e gamepad, FPS, VSync, proporção 4:3 ou 16:9, avanço rápido e 12 slots. Na análise, use **Gerar fontes com N64Recomp…** quando tiver o ELF ou a tabela de símbolos do cartucho. [Ferramentas e atalhos do Nintendo 64](REVERSE_ENGINE.md#nintendo-64)
+
+A conversão de CPU usa o runtime de CPU e memória do HOLO para entradas compatíveis de Switch e PS3 PPU. O assistente identifica Xbox 360 XEX. GameCube e Wii seguem no roteiro. [Plataformas e prioridades](recompiler/ROADMAP.md#prioridade-por-plataforma) · [Limites e comandos](recompiler/STATIC_RECOMPILATION.md)
 
 ## Histórico de snapshots
 

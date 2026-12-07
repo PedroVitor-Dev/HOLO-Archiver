@@ -2,8 +2,8 @@
 
 | Origem | Entrada legível | Operação disponível |
 | --- | --- | --- |
-| Game Boy Advance | ROM GBA | Adaptador ARM/Thumb planejado |
-| Nintendo 64 | ROM Z64, N64 ou V64 | Adaptador MIPS planejado |
+| Game Boy Advance | ROM GBA | EXE Windows x64 pelo adaptador ARM/Thumb |
+| Nintendo 64 | ROM Z64, N64 ou V64 | EXE Windows x64 com recompilação dinâmica MIPS ou exportação estática com ELF ou símbolos |
 | GameCube e Wii | DOL e formatos de disco | Adaptador PowerPC de 32 bits planejado |
 | Xbox 360 | XEX | Identificação de assinatura e visualização de bytes |
 | Nintendo Switch | ELF64 AArch64 little-endian, NRO ou NSO com `.text` sem compressão | Inspeção, rotinas e modo Programa para o subconjunto CPU |
@@ -12,4 +12,4 @@
 | Switch NCA/XCI, Sony SELF/PKG, NES | Assinaturas reconhecidas conforme o formato | Identificação e visualização de bytes |
 | Outros consoles planejados | Imagens, ROMs e executáveis autorizados | Acompanhamento no [roteiro](ROADMAP.md) |
 
-PS3 SPU, NSO comprimido, serviços de console, renderização, áudio, controles e jogos distribuídos comercialmente ainda precisam de adaptadores e testes. Compatibilidade de arquitetura permite investigar uma entrada e não determina a compatibilidade de um título.
+PS3 SPU, NSO comprimido e os serviços de Switch e PS3 ainda precisam de adaptadores e testes. A compatibilidade de jogos é medida por título, incluindo vídeo, áudio, controles e periféricos. [Fluxos de cartucho](../REVERSE_ENGINE.md)

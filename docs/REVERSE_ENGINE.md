@@ -44,11 +44,41 @@ O adaptador usa o mesmo processo para cada ROM. Ele perfila saltos em memória, 
 
 O desenho do fluxo tomou como referências a tradução estática com runtime compartilhado do GBARecomp e o launcher com ROM separada do port de Avatar. [GBARecomp](https://github.com/mstan/gbarecomp) · [The Last Airbender Recomp](https://github.com/PedroVitor-Dev/The_Last_Airbender_Recomp)
 
+## Nintendo 64
+
+No Studio, abra **Recompilar**, escolha **Nintendo 64** ou mantenha a detecção automática. Selecione seu cartucho `.z64`, `.v64`, `.n64` ou `.rom`, inclusive dentro de um `.holo`. Na tela de análise, confira título, código, revisão e ordem dos bytes. Em **Personalizar menu**, ajuste título, subtítulo, texto do botão e paleta. A capa e o ícone do EXE aceitam PNG ou JPEG. A opção automática tenta capturar um quadro local e usa um ícone genérico quando a imagem disponível é simples demais. A barra de progresso acompanha a validação, a preparação da capa, a montagem e a gravação do executável.
+
+**Gerar executável…** empacota um launcher para Windows x64 com o runtime do HOLO e o núcleo Mupen64Plus-Next. A CPU MIPS é recompilada durante a execução. O HOLO testa a execução do recompilador, a produção de quadros e a restauração de um save state antes de publicar o EXE. Para jogar, forneça o mesmo arquivo de ROM usado na exportação. O launcher confere tamanho e SHA-256 e tenta localizar a ROM ao lado do EXE. As configurações e os saves ficam em `%LOCALAPPDATA%\HOLO\N64`. [Mupen64Plus-Next](https://docs.libretro.com/library/mupen64plus/)
+
+**Gerar fontes com N64Recomp…**, disponível na tela de análise, traduz MIPS para C com um ELF MIPS de 32 bits big-endian ou uma tabela TOML de símbolos da mesma revisão da ROM. A pasta de destino deve ser nova. Use as fontes em um port com o runtime e as adaptações do jogo, incluindo gráficos, áudio e serviços do cartucho. [N64Recomp](https://github.com/N64Recomp/N64Recomp) · [N64ModernRuntime](https://github.com/N64Recomp/N64ModernRuntime)
+
+### Preparação em Windows x64
+
+Use PowerShell 7, Git e Visual Studio Build Tools com C++, CMake e Ninja. O script instala as três ferramentas locais em `target/studio`, ao lado de `holo.exe` quando o Studio é compilado. Também é possível escolher o runtime e o núcleo em **Ferramentas locais**. Use `-RuntimeOnly` se precisar apenas do caminho do EXE.
+
+~~~powershell
+pwsh -File .\tools\setup-n64.ps1
+holo reverse n64 inspect '.\jogo.z64'
+holo reverse n64 build '.\jogo.z64' '.\Jogo.exe' `
+  --title 'Meu jogo' --subtitle 'Edição para Windows' --play-label 'Jogar' --palette mint --art '.\capa.png' --progress
+holo reverse n64 static '.\jogo.z64' '.\fontes-jogo' --symbols '.\jogo.sym.toml'
+~~~
+
+Para preparar as ferramentas em um computador offline, aponte `-SdlSource`, `-LibretroInclude`, `-Core` e `-RecompilerSource` para cópias locais. O checkout do N64Recomp precisa incluir seus submódulos. A análise, a geração e a execução funcionam offline após a preparação. A busca de capas do Studio é opcional.
+
+### Controles, vídeo e saves
+
+- Em **Configurações → Controles**, escolha seleção automática, só teclado ou um controle SDL. Remapeie teclado e gamepad no diagrama e escolha o padrão Nintendo ou Xbox/PlayStation. O N64 usa o analógico esquerdo e os botões C no analógico direito por padrão. O SDL reconhece modelos compatíveis de 8BitDo, DualShock e DualSense. [SDL Gamepads](https://wiki.libsdl.org/SDL3/CategoryGamepad)
+- Em **Vídeo**, escolha a cadência do cartucho ou 30, 45 ou 60 FPS, VSync, filtro de imagem nítido ou suave e proporção 4:3 ou 16:9. **Alt + Enter** alterna tela cheia. **Esc** abre o menu de pausa, onde você pode ajustar as opções, retomar ou voltar ao launcher. O botão Guide também abre a pausa nos controles que repassam esse botão ao SDL.
+- Segure **Espaço** para avançar em **4×** com áudio acelerado. Você pode mudar o atalho e escolher 2×, 3×, 4× ou desligar o avanço.
+- **Shift + F1 a F12** grava um estado. **F1 a F12** carrega o slot correspondente. Os 12 slots persistem por cartucho e cada estado valida o hash do núcleo e o checksum antes de restaurar. O save normal do jogo é gravado separadamente.
+
 ## Matriz inicial
 
 | Entrada | Identificação | Estrutura e exportação | Desmontagem, C e objeto |
 | --- | --- | --- | --- |
 | ROM Game Boy Advance | Cabeçalho, revisão e código de jogo | EXE Windows x64 pelo adaptador GBA | Tradução ARM/Thumb no fluxo GBA |
+| ROM Nintendo 64 | Cabeçalho, ordem dos bytes, revisão e código de jogo | EXE Windows x64 com recompilação dinâmica MIPS | C estático com ELF ou símbolos via N64Recomp |
 | ELF PowerPC 64 bits, big-endian | Cabeçalho e arquitetura PPU compatível | Seções e segmentos | Rotinas selecionadas em segmentos executáveis de um ELF vinculado |
 | ELF AArch64, little-endian | Cabeçalho e arquitetura | Seções e segmentos | Mesmo fluxo para rotinas AArch64 compatíveis |
 | Switch NRO | Cabeçalho, arquitetura e tamanho | Segmentos e regiões ASET, quando presentes | Rotinas compatíveis em `.text` após o cabeçalho |

@@ -32,6 +32,12 @@ const GAMEPAD_LICENSE: &str = include_str!("../../../tools/gba-input.LICENSE.txt
 const STATE_LICENSE: &str = include_str!("../../../tools/gba-state.LICENSE.txt");
 const BACKEND_NAME: &str = "holo-gba-recomp.exe";
 
+#[derive(Clone, Copy)]
+pub(in crate::reverse) enum Launcher {
+    Gba,
+    N64,
+}
+
 pub struct BuildSettings<'a> {
     pub backend: Option<&'a Path>,
     pub compiler: Option<&'a Path>,
@@ -236,7 +242,7 @@ pub fn build(
         }
     };
     progress(94, "menu", "");
-    let launcher = compile_menu(work.path(), artwork, cancelled)?;
+    let launcher = compile_menu(work.path(), artwork, cancelled, Launcher::Gba)?;
     let manifest = serde_json::to_vec(&Menu {
         title,
         subtitle,
@@ -271,7 +277,7 @@ pub fn build(
     })
 }
 
-fn menu_text(text: &str, units: usize, optional: bool) -> io::Result<&str> {
+pub(in crate::reverse) fn menu_text(text: &str, units: usize, optional: bool) -> io::Result<&str> {
     let text = text.trim();
     if (!optional && text.is_empty())
         || text.encode_utf16().count() > units
@@ -339,7 +345,7 @@ fn find_clang(explicit: Option<&Path>) -> io::Result<PathBuf> {
     path.canonicalize()
 }
 
-fn check_binary(path: &Path, dll: bool) -> io::Result<()> {
+pub(in crate::reverse) fn check_binary(path: &Path, dll: bool) -> io::Result<()> {
     let file = File::open(path)?;
     let size = file.metadata()?.len();
     if !(64..=ARTIFACT_LIMIT).contains(&size) {
@@ -367,12 +373,17 @@ fn check_binary(path: &Path, dll: bool) -> io::Result<()> {
         executable_header(&header)
     };
     if !valid {
-        return Err(invalid("the GBA backend must produce Windows x64 binaries"));
+        return Err(invalid("the game backend requires Windows x64 binaries"));
     }
     Ok(())
 }
 
-fn compile_menu(work: &Path, artwork: &str, cancelled: &AtomicBool) -> io::Result<PathBuf> {
+pub(in crate::reverse) fn compile_menu(
+    work: &Path,
+    artwork: &str,
+    cancelled: &AtomicBool,
+    platform: Launcher,
+) -> io::Result<PathBuf> {
     let root = env::var_os("WINDIR").ok_or_else(|| invalid("Windows directory is unavailable"))?;
     let framework = PathBuf::from(root).join("Microsoft.NET/Framework64/v4.0.30319");
     let compiler = framework.join("csc.exe");
@@ -404,9 +415,6 @@ fn compile_menu(work: &Path, artwork: &str, cancelled: &AtomicBool) -> io::Resul
     fs::write(work.join("GbaLauncher.cs"), MENU_HOST)?;
     fs::write(work.join("GbaOptions.cs"), MENU_OPTIONS)?;
     fs::write(work.join("GbaControls.cs"), MENU_CONTROLS)?;
-    fs::write(work.join("GbaRuntime.LICENSE.txt"), BACKEND_LICENSE)?;
-    fs::write(work.join("GbaInput.LICENSE.txt"), GAMEPAD_LICENSE)?;
-    fs::write(work.join("GbaState.LICENSE.txt"), STATE_LICENSE)?;
     let mut command = Command::new(compiler);
     command.current_dir(work).args([
         "/nologo",
@@ -416,9 +424,6 @@ fn compile_menu(work: &Path, artwork: &str, cancelled: &AtomicBool) -> io::Resul
         "/utf8output",
         "/optimize+",
         "/warnaserror",
-        "/resource:GbaRuntime.LICENSE.txt,GbaRuntime.LICENSE.txt",
-        "/resource:GbaInput.LICENSE.txt,GbaInput.LICENSE.txt",
-        "/resource:GbaState.LICENSE.txt,GbaState.LICENSE.txt",
         "/win32icon:game.ico",
         "/out:menu.exe",
         "GbaMenu.cs",
@@ -426,6 +431,24 @@ fn compile_menu(work: &Path, artwork: &str, cancelled: &AtomicBool) -> io::Resul
         "GbaOptions.cs",
         "GbaControls.cs",
     ]);
+    let notices: &[(&str, &str)] = match platform {
+        Launcher::Gba => &[
+            ("GbaRuntime.LICENSE.txt", BACKEND_LICENSE),
+            ("GbaInput.LICENSE.txt", GAMEPAD_LICENSE),
+            ("GbaState.LICENSE.txt", STATE_LICENSE),
+        ],
+        Launcher::N64 => {
+            command.arg("/define:HOLO_N64");
+            &[(
+                "N64Runtime.NOTICE.txt",
+                include_str!("../../../tools/n64-runtime/NOTICE.txt"),
+            )]
+        }
+    };
+    for (name, text) in notices {
+        fs::write(work.join(name), text)?;
+        command.arg(format!("/resource:{name},{name}"));
+    }
     if work.join("cover.png").is_file() {
         command.arg("/resource:cover.png,GbaCover.png");
     }
@@ -445,7 +468,11 @@ fn compile_menu(work: &Path, artwork: &str, cancelled: &AtomicBool) -> io::Resul
     Ok(work.join("menu.exe"))
 }
 
-fn append_file(path: &Path, output: &mut File, cancelled: &AtomicBool) -> io::Result<u32> {
+pub(in crate::reverse) fn append_file(
+    path: &Path,
+    output: &mut File,
+    cancelled: &AtomicBool,
+) -> io::Result<u32> {
     let mut file = File::open(path)?;
     let size = file.metadata()?.len();
     if !(64..=ARTIFACT_LIMIT).contains(&size) {
@@ -464,7 +491,7 @@ fn append_file(path: &Path, output: &mut File, cancelled: &AtomicBool) -> io::Re
     Ok(size as u32)
 }
 
-fn check_cancelled(cancelled: &AtomicBool) -> io::Result<()> {
+pub(in crate::reverse) fn check_cancelled(cancelled: &AtomicBool) -> io::Result<()> {
     if cancelled.load(Ordering::Relaxed) {
         return Err(io::Error::new(
             ErrorKind::Interrupted,
@@ -474,7 +501,7 @@ fn check_cancelled(cancelled: &AtomicBool) -> io::Result<()> {
     Ok(())
 }
 
-fn run_tool(
+pub(in crate::reverse) fn run_tool(
     mut command: Command,
     work: &Path,
     timeout: Duration,
@@ -519,7 +546,7 @@ fn run_tool(
                 if start.elapsed() >= timeout {
                     return Err(io::Error::new(
                         ErrorKind::TimedOut,
-                        "GBA tool exceeded its time limit",
+                        "game tool exceeded its time limit",
                     ));
                 }
                 thread::sleep(Duration::from_millis(40));
@@ -535,7 +562,7 @@ fn run_tool(
             status,
             output
                 .join()
-                .map_err(|_| io::Error::other("GBA output reader stopped"))
+                .map_err(|_| io::Error::other("game output reader stopped"))
                 .and_then(|output| output),
         )
     });
@@ -549,7 +576,7 @@ fn run_tool(
             .read_to_end(&mut bytes)?;
         let stderr = String::from_utf8_lossy(&bytes);
         return Err(io::Error::other(format!(
-            "GBA tool failed ({status})\n{}\n{}",
+            "game tool failed ({status})\n{}\n{}",
             stderr.trim(),
             stdout.trim()
         )));

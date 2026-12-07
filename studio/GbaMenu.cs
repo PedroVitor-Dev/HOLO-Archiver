@@ -46,7 +46,7 @@ namespace HoloStudio
         private readonly TextBlock title, subtitle, platform;
         private readonly Border hero, light;
         private readonly Viewbox display;
-        private readonly Grid heroContent;
+        private readonly Grid heroContent, screen;
         private readonly StackPanel heroText;
         private readonly Path cartridge;
         private readonly Image artwork;
@@ -70,7 +70,7 @@ namespace HoloStudio
                 BorderThickness = new Thickness(1), Child = heroContent };
             Root.Children.Add(hero);
 
-            var screen = new Grid { Width = 240, Height = 160, ClipToBounds = true, Background = Brush("#17152C") };
+            screen = new Grid { Width = 240, Height = 160, ClipToBounds = true, Background = Brush("#17152C") };
             artwork = new Image { Stretch = Stretch.Uniform, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
             RenderOptions.SetBitmapScalingMode(artwork, BitmapScalingMode.NearestNeighbor);
             screen.Children.Add(artwork);
@@ -188,6 +188,12 @@ namespace HoloStudio
             artwork.Source = source;
             artwork.Visibility = source == null ? Visibility.Collapsed : Visibility.Visible;
             cartridge.Visibility = source == null ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        internal void UseNintendo64(bool selected)
+        {
+            platform.Text = selected ? "NINTENDO 64" : "GAME BOY ADVANCE";
+            screen.Height = selected ? 180 : 160;
         }
 
         internal void Apply(string menuTitle, string menuSubtitle, string playLabel, GbaPalette palette)

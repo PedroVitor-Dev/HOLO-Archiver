@@ -17,13 +17,13 @@ A etapa 1 já tem execução nativa dos programas CPU de teste e validação de 
 ## Prioridade por plataforma
 
 1. **Game Boy Advance.** O Studio já exporta um EXE offline com menu personalizado pelo adaptador ARM/Thumb. A próxima ampliação é medir a cobertura em mais ROMs, incluindo homebrews e cartuchos com periféricos. [Fluxo GBA](../REVERSE_ENGINE.md#game-boy-advance)
-2. **Nintendo 64.** Usar o ecossistema de recompilação estática como referência para o adaptador MIPS.
+2. **Nintendo 64.** O Studio gera um EXE offline com recompilação dinâmica MIPS e exporta C estático pelo N64Recomp. A próxima ampliação é medir a compatibilidade em jogos e validar ports estáticos com os serviços reais do console. [Fluxo N64](../REVERSE_ENGINE.md#nintendo-64)
 3. **GameCube e Wii.** Aproveitar o trabalho de PowerPC em um adaptador de 32 bits com ABI própria.
 4. **Xbox 360.** Avançar de identificação XEX para um perfil Xenon, com validação de suas particularidades.
 5. **Nintendo Switch.** Ampliar o recompilador AArch64 já integrado e a cobertura de módulos e serviços.
 6. **PlayStation 3.** Ampliar o caminho PowerPC64 PPU e validar SPUs e RSX separadamente.
 
-O **HOLO IR** e o **Universal Runtime** formam a infraestrutura planejada para os adaptadores nativos do HOLO. O GBA usa o runtime do seu adaptador para BIOS, vídeo, áudio e entrada. O assistente do Studio usa a mesma ordem e mostra o suporte disponível. [Assistente do Studio](../studio.md#assistente-de-recompilação)
+O **HOLO IR** e o **Universal Runtime** formam a infraestrutura planejada para os adaptadores nativos do HOLO. O GBA usa o runtime do seu adaptador para BIOS, vídeo, áudio e entrada. O N64 usa o Mupen64Plus-Next para gerar EXEs a partir de cartuchos. O assistente do Studio segue a ordem acima e mostra o suporte disponível. [Assistente do Studio](../studio.md#assistente-de-recompilação)
 
 O maior bloqueio após a CPU é reproduzir o comportamento das APIs de cada console. O plano prioriza um homebrew conhecido com múltiplas funções e um runtime pequeno antes de um jogo comercial completo.
 

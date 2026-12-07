@@ -7,7 +7,7 @@ use serde::Serialize;
 use super::{Report, Source, invalid};
 
 #[cfg(all(windows, target_arch = "x86_64"))]
-mod windows;
+pub(super) mod windows;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub use windows::{BuildReport, BuildSettings, build};
 
@@ -77,7 +77,7 @@ fn cartridge(header: &[u8], size: u64) -> Option<Cartridge> {
     })
 }
 
-fn header_text(bytes: &[u8]) -> String {
+pub(super) fn header_text(bytes: &[u8]) -> String {
     bytes
         .split(|&byte| byte == 0)
         .next()

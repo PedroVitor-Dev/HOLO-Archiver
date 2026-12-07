@@ -10,7 +10,7 @@ using System.Text;
 namespace HoloStudio
 {
     // Runs during export, before the launcher exists. Its only inputs are the
-    // selected local artwork or a frame decoded by the GBA runtime.
+    // selected local artwork or a frame supplied by the cartridge runtime.
     internal static class GbaArtwork
     {
         private static int Main(string[] args)
@@ -22,7 +22,7 @@ namespace HoloStudio
                 }
                 return 0;
             } catch (Exception error) {
-                Console.Error.WriteLine("Arte GBA: " + error.Message);
+                Console.Error.WriteLine("Arte do jogo: " + error.Message);
                 return 1;
             }
         }
@@ -50,17 +50,32 @@ namespace HoloStudio
 
         private static Bitmap ReadCapture()
         {
-            const int width = 240, height = 160;
-            var header = Encoding.ASCII.GetBytes("P6\n240 160\n255\n");
-            if (new FileInfo("frame.ppm").Length != header.Length + width * height * 3) return null;
-            var pixels = File.ReadAllBytes("frame.ppm");
-            if (!pixels.Take(header.Length).SequenceEqual(header)) return null;
+            int width, height;
+            byte[] pixels;
+            using (var reader = new BinaryReader(File.OpenRead("frame.ppm"))) {
+                var header = new List<byte>();
+                int lines = 0;
+                while (lines < 3 && header.Count < 40 && reader.BaseStream.Position < reader.BaseStream.Length) {
+                    byte value = reader.ReadByte();
+                    header.Add(value);
+                    if (value == '\n') lines++;
+                }
+                string[] rows = Encoding.ASCII.GetString(header.ToArray()).Split('\n');
+                if (rows.Length != 4 || rows[0] != "P6" || rows[2] != "255") return null;
+                string[] dims = rows[1].Split(' ');
+                if (dims.Length != 2 || !int.TryParse(dims[0], out width) || !int.TryParse(dims[1], out height) ||
+                    width < 16 || height < 16 || width > 1920 || height > 1440) return null;
+                int size = width * height * 3;
+                if (reader.BaseStream.Length != header.Count + size) return null;
+                pixels = reader.ReadBytes(size);
+                if (pixels.Length != size) return null;
+            }
             var coarse = new HashSet<int>();
-            for (int i = header.Length; i < pixels.Length; i += 3)
+            for (int i = 0; i < pixels.Length && coarse.Count < 8; i += 3)
                 coarse.Add((pixels[i] >> 5) << 6 | (pixels[i + 1] >> 5) << 3 | pixels[i + 2] >> 5);
-            if (coarse.Count < 8) return null;
+            if (coarse.Count < (width == 240 && height == 160 ? 8 : 2)) return null;
             var output = new Bitmap(width, height);
-            int offset = header.Length;
+            int offset = 0;
             for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++, offset += 3)
                     output.SetPixel(x, y, Color.FromArgb(pixels[offset], pixels[offset + 1], pixels[offset + 2]));

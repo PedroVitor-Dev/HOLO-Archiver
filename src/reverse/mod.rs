@@ -4,6 +4,7 @@ mod compiler;
 mod formats;
 pub mod gba;
 mod lift;
+pub mod n64;
 mod program;
 
 use std::fs::File;

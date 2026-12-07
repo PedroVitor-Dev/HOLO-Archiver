@@ -16,7 +16,8 @@ namespace HoloStudio
         private GameCoverIdentity coverIdentity;
         private ImageSource gameArtwork;
         private CancellationTokenSource coverRequest;
-        private bool coverOnline, coverProbeGba;
+        private bool coverOnline;
+        private CoverPlatform? coverProbe;
 
         private void WireCovers()
         {
@@ -29,33 +30,42 @@ namespace HoloStudio
         private void UpdateCover()
         {
             bool online = Find<CheckBox>("OnlineGameCovers").IsChecked == true;
-            bool gba = source != null && (source.IsGba || SelectedProfile == RecompileProfile.All[0]);
-            if (source != coverSource || online != coverOnline || gba != coverProbeGba) {
+            CoverPlatform? probe = null;
+            if (source != null) {
+                if (source.IsGba || SelectedProfile == RecompileProfile.All[0]) probe = CoverPlatform.Gba;
+                else if (source.Entry != null && (source.IsN64 || SelectedProfile == RecompileProfile.All[1]
+                    || string.Equals(Path.GetExtension(source.Entry), ".rom", StringComparison.OrdinalIgnoreCase)))
+                    probe = CoverPlatform.N64;
+            }
+            if (source != coverSource || online != coverOnline || probe != coverProbe) {
                 CancelCover();
                 coverSource = source;
                 coverIdentity = null;
                 gameArtwork = null;
                 coverOnline = online;
-                coverProbeGba = gba;
+                coverProbe = probe;
                 if (source != null) {
                     coverRequest = new CancellationTokenSource();
-                    LoadCover(source, gba, online, coverRequest);
+                    LoadCover(source, probe, online, coverRequest);
                 }
             }
             PaintCover();
         }
 
-        private async void LoadCover(RecompileSource entry, bool gba, bool online, CancellationTokenSource request)
+        private async void LoadCover(RecompileSource entry, CoverPlatform? cartridge, bool online, CancellationTokenSource request)
         {
             var token = request.Token;
             try {
                 GameCoverIdentity key;
-                if (gba) {
+                if (cartridge.HasValue) {
                     // Use the same header validation as recompilation without
                     // taking ownership of the wizard's foreground engine.
+                    bool n64 = cartridge == CoverPlatform.N64;
                     using (var probe = new Engine(engine.Executable))
-                    using (token.Register(probe.Cancel))
-                        key = GameCoverIdentity.Gba((await entry.InspectGba(probe)).Code);
+                    using (token.Register(probe.Cancel)) {
+                        string code = (await entry.InspectCartridge(probe, n64)).Code;
+                        key = n64 ? GameCoverIdentity.N64(code) : GameCoverIdentity.Gba(code);
+                    }
                 } else {
                     key = await Task.Run(() => GameCoverIdentity.ReadLocal(entry), token);
                 }

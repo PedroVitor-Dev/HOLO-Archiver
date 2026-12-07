@@ -32,6 +32,15 @@ namespace HoloStudio
 
     internal sealed class GbaGame
     {
+#if HOLO_N64
+        private const string PlatformFolder = "N64", RuntimeFile = "n64-runtime.exe";
+        private const string RomFilter = "Cartucho Nintendo 64|*.z64;*.v64;*.n64;*.rom|Todos os arquivos|*.*";
+        private static readonly string[] Patterns = { "*.z64", "*.v64", "*.n64", "*.rom" };
+#else
+        private const string PlatformFolder = "GBA", RuntimeFile = "gba-runtime.exe";
+        private const string RomFilter = "Cartucho Game Boy Advance|*.gba|Todos os arquivos|*.*";
+        private static readonly string[] Patterns = { "*.gba" };
+#endif
         private readonly EmbeddedGame package;
         private readonly GbaMenuLook menu = new GbaMenuLook();
         private readonly Window window;
@@ -61,10 +70,13 @@ namespace HoloStudio
             string local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
             if (string.IsNullOrWhiteSpace(local))
                 local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            data = Path.Combine(local, "HOLO", "GBA");
+            data = Path.Combine(local, "HOLO", PlatformFolder);
             preferences = Path.Combine(data, "options-v3.txt");
             options = GbaOptions.Load(preferences, Path.Combine(data, "options-v2.txt"), Path.Combine(data, "options.txt"));
             var settings = package.Settings;
+#if HOLO_N64
+            menu.UseNintendo64(true);
+#endif
             menu.Apply(settings.Title, settings.Subtitle, settings.PlayLabel, GbaPalette.Find(settings.Palette));
             window = new Window {
                 Title = settings.Title, Width = 740, Height = 476, MinWidth = 442, MinHeight = 397,
@@ -116,7 +128,8 @@ namespace HoloStudio
         private string FindNearby()
         {
             try {
-                foreach (string path in Directory.EnumerateFiles(Path.GetDirectoryName(package.FileName), "*.gba").Take(64)) {
+                string folder = Path.GetDirectoryName(package.FileName);
+                foreach (string path in Patterns.SelectMany(pattern => Directory.EnumerateFiles(folder, pattern)).Take(64)) {
                     try { using (OpenRom(path)) return path; }
                     catch (IOException) { }
                     catch (UnauthorizedAccessException) { }
@@ -131,7 +144,7 @@ namespace HoloStudio
         {
             var dialog = new OpenFileDialog {
                 Title = "Selecione a ROM usada na recompilação",
-                Filter = "Cartucho Game Boy Advance|*.gba|Todos os arquivos|*.*",
+                Filter = RomFilter,
                 CheckFileExists = true
             };
             return dialog.ShowDialog(window) == true ? SelectRom(dialog.FileName) : Task.FromResult(false);
@@ -181,8 +194,8 @@ namespace HoloStudio
             SetWorking(true, "Iniciando o jogo…");
             string saves = Path.Combine(data, "saves");
             string save = Path.Combine(saves, package.Settings.RomSha256 + ".sav");
-            string work = Path.Combine(Path.GetTempPath(), "holo-gba-play-" + Guid.NewGuid().ToString("N"));
-            string runtime = Path.Combine(work, "gba-runtime.exe");
+            string work = Path.Combine(Path.GetTempPath(), "holo-" + PlatformFolder.ToLowerInvariant() + "-play-" + Guid.NewGuid().ToString("N"));
+            string runtime = Path.Combine(work, RuntimeFile);
             string code = Path.Combine(work, "cartridge.dll");
             string issue = null;
             try {
@@ -192,7 +205,15 @@ namespace HoloStudio
                     Directory.CreateDirectory(work);
                     await Task.Run(() => package.Extract(runtime, code));
                     var args = new List<string> {
-                        "play", rom, "--no-bios", "--holo-library", code, "--holo-save", save,
+                        "play", rom,
+#if HOLO_N64
+                        "--holo-title", package.Settings.Title,
+                        "--holo-aspect", options.Aspect,
+                        "--holo-pause-menu",
+#else
+                        "--no-bios",
+#endif
+                        "--holo-library", code, "--holo-save", save,
                         "--holo-controller", options.Controller, "--holo-layout", options.Layout,
                         "--holo-image", options.Image,
                         "--holo-keys", options.Keys, "--holo-turbo-key", options.TurboKey,
@@ -202,12 +223,15 @@ namespace HoloStudio
                     if (options.Pad.Length != 0) args.AddRange(new[] { "--holo-pad-map", options.Pad });
                     var start = new ProcessStartInfo(runtime, string.Join(" ", args.Select(Quote).ToArray())) {
                         WorkingDirectory = work, UseShellExecute = false, CreateNoWindow = true,
+#if HOLO_N64
+                        RedirectStandardInput = true,
+#endif
                         RedirectStandardOutput = true, RedirectStandardError = true,
                         StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
                     };
                     using (var process = Process.Start(start)) {
                         Task<string> errors = ReadErrors(process.StandardError);
-                        Task lifecycle = Observe(process.StandardOutput);
+                        Task lifecycle = Observe(process);
                         await Task.Run(() => process.WaitForExit());
                         await lifecycle;
                         string diagnostic = await errors;
@@ -233,25 +257,35 @@ namespace HoloStudio
         {
             if (working) return;
             SetWorking(true, "Buscando controles conectados…");
-            List<GbaOption> devices = null;
-            try {
-                devices = await Task.Run(() => GbaOptions.Detected(RuntimeCommand(
-                    new[] { "--holo-gamepads" }, CancellationToken.None)));
-            }
+            List<GbaOption> devices;
+            try { devices = await DetectControllers(); }
+            finally { SetWorking(false, RomStatus()); }
+            SaveOptions(options.Show(window, devices, CapturePad, GbaPalette.Find(package.Settings.Palette)), window);
+        }
+
+        private async Task<List<GbaOption>> DetectControllers()
+        {
+            try { return await Task.Run(() => GbaOptions.Detected(RuntimeCommand(
+                new[] { "--holo-gamepads" }, CancellationToken.None))); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
             catch (Win32Exception) { }
-            finally { SetWorking(false, RomStatus()); }
+            return null;
+        }
 
-            var updated = options.Show(window, devices, CapturePad, GbaPalette.Find(package.Settings.Palette));
-            if (updated == null) return;
+        private bool SaveOptions(GbaOptions updated, Window owner)
+        {
+            if (updated == null) return false;
             try {
                 updated.Save(preferences);
                 options = updated;
+                return true;
             }
             catch (Exception error) {
                 if (!(error is IOException || error is UnauthorizedAccessException)) throw;
-                MessageBox.Show(window, error.Message, "Salvar configurações", MessageBoxButton.OK, MessageBoxImage.Error);
+                if (owner == null) MessageBox.Show(error.Message, "Salvar configurações", MessageBoxButton.OK, MessageBoxImage.Error);
+                else MessageBox.Show(owner, error.Message, "Salvar configurações", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
             }
         }
 
@@ -266,8 +300,8 @@ namespace HoloStudio
 
         private string RuntimeCommand(string[] args, CancellationToken cancellation)
         {
-            string work = Path.Combine(Path.GetTempPath(), "holo-gba-options-" + Guid.NewGuid().ToString("N"));
-            string runtime = Path.Combine(work, "gba-runtime.exe");
+            string work = Path.Combine(Path.GetTempPath(), "holo-" + PlatformFolder.ToLowerInvariant() + "-options-" + Guid.NewGuid().ToString("N"));
+            string runtime = Path.Combine(work, RuntimeFile);
             Directory.CreateDirectory(work);
             try {
                 package.Extract(runtime, null);
@@ -309,12 +343,39 @@ namespace HoloStudio
             }
         }
 
-        private async Task Observe(StreamReader output)
+        private async Task Observe(Process process)
         {
             string line;
-            while ((line = await output.ReadLineAsync()) != null)
+            while ((line = await process.StandardOutput.ReadLineAsync()) != null) {
                 if (line == "STATUS playing" && window.IsVisible) window.Hide();
+#if HOLO_N64
+                else if (line == "STATUS pause") await PauseMenu(process);
+#endif
+            }
         }
+
+#if HOLO_N64
+        private async Task PauseMenu(Process process)
+        {
+            string response = "resume";
+            try {
+                var devices = await DetectControllers();
+                if (process.HasExited) return;
+                bool quit = false;
+                var updated = options.Show(null, devices, CapturePad, GbaPalette.Find(package.Settings.Palette), () => quit = true);
+                if (quit) response = "quit";
+                else if (SaveOptions(updated, null)) response = string.Join("\t", new[] { "apply", options.Controller,
+                    options.Layout, options.Image, options.Aspect, options.Keys, options.Pad, options.TurboKey,
+                    options.Speed, options.Limit, options.Vsync ? "on" : "off" });
+            }
+            finally {
+                if (!process.HasExited) {
+                    try { process.StandardInput.WriteLine(response); }
+                    catch (IOException) { }
+                }
+            }
+        }
+#endif
 
         private static async Task<string> ReadErrors(StreamReader reader)
         {
@@ -358,7 +419,13 @@ namespace HoloStudio
     internal sealed class EmbeddedGame
     {
         private const int BinaryLimit = 256 * 1024 * 1024;
+#if HOLO_N64
+        private const string Marker = "HOLO-N64-EXE-001";
+        private const int MinRomSize = 0x1004, MaxRomSize = 128 * 1024 * 1024;
+#else
         private const string Marker = "HOLO-GBA-EXE-001";
+        private const int MinRomSize = 192, MaxRomSize = 32 * 1024 * 1024;
+#endif
         private readonly long archiveLength, runtimeOffset;
         private readonly int runtimeLength, codeLength;
         internal readonly string FileName;
@@ -389,7 +456,7 @@ namespace HoloStudio
                     Settings = (GbaLaunchSettings)new DataContractJsonSerializer(typeof(GbaLaunchSettings)).ReadObject(json);
                 if (Settings == null || GbaPalette.Find(Settings.Palette) == null
                     || !Regex.IsMatch(Settings.RomSha256 ?? "", @"\A[0-9a-f]{64}\z")
-                    || Settings.RomSize < 192 || Settings.RomSize > 32 * 1024 * 1024)
+                    || Settings.RomSize < MinRomSize || Settings.RomSize > MaxRomSize)
                     throw InvalidPackage();
             }
         }
@@ -417,6 +484,6 @@ namespace HoloStudio
             }
         }
 
-        private static IOException InvalidPackage() { return new IOException("Este executável GBA está incompleto ou danificado."); }
+        private static IOException InvalidPackage() { return new IOException("Este executável de jogo está incompleto ou danificado."); }
     }
 }

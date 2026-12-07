@@ -15,7 +15,7 @@ namespace HoloStudio
     internal sealed class RecompileSource
     {
         private static readonly HashSet<string> ExecutableExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { ".bin", ".elf", ".nro", ".nso", ".self", ".sprx", ".dol", ".xex", ".gba" };
+            { ".bin", ".elf", ".nro", ".nso", ".self", ".sprx", ".dol", ".xex", ".gba", ".z64", ".v64", ".n64", ".rom" };
 
         internal readonly string Path, Entry;
 
@@ -41,6 +41,13 @@ namespace HoloStudio
 
         internal string FullName { get { return Entry == null ? Path : Path + " · " + Entry; } }
         internal bool IsGba { get { return Name.EndsWith(".gba", StringComparison.OrdinalIgnoreCase); } }
+        internal bool IsN64
+        {
+            get {
+                string extension = System.IO.Path.GetExtension(Name).ToLowerInvariant();
+                return extension == ".z64" || extension == ".v64" || extension == ".n64";
+            }
+        }
 
         internal async Task<ReverseReport> Inspect(Engine engine)
         {
@@ -55,26 +62,37 @@ namespace HoloStudio
             return Parse<RecompilePlan>(await Read(engine, args));
         }
 
-        internal async Task<GbaCartridge> InspectGba(Engine engine)
+        internal async Task<GameCartridge> InspectCartridge(Engine engine, bool n64)
         {
-            return Parse<GbaCartridge>(await engine.Read(GbaArguments("inspect")));
+            return Parse<GameCartridge>(await engine.Read(CartridgeArguments(n64, "inspect")));
         }
 
-        internal async Task<GbaBuildReport> BuildGba(Engine engine, string destination, GbaBuildSettings settings, Func<string, bool> observe)
+        internal async Task<GameBuildReport> BuildGame(Engine engine, string destination, GameBuildSettings settings, Func<string, bool> observe)
         {
-            var values = new List<string> { destination, "--backend", settings.Backend, "--compiler", settings.Compiler,
+            var values = new List<string> { destination, settings.Nintendo64 ? "--runtime" : "--backend", settings.Backend,
+                settings.Nintendo64 ? "--core" : "--compiler", settings.Compiler,
                 "--title", settings.Title, "--subtitle", settings.Subtitle, "--play-label", settings.PlayLabel,
                 "--palette", settings.Palette, "--progress", "--cancel-on-eof" };
             if (settings.Artwork != null) values.AddRange(new[] { "--art", settings.Artwork });
-            var args = GbaArguments("build", values.ToArray());
+            var args = CartridgeArguments(settings.Nintendo64, "build", values.ToArray());
             EngineReply reply = await engine.RunObserved(observe, args);
             if (reply.ExitCode != 0) throw new IOException(reply.Error.Trim(), reply.ExitCode);
-            return Parse<GbaBuildReport>(reply.Output);
+            return Parse<GameBuildReport>(reply.Output);
         }
 
-        private string[] GbaArguments(string verb, params string[] values)
+        internal async Task<N64StaticReport> BuildN64Source(Engine engine, string destination, string metadata)
         {
-            var args = new List<string> { "reverse", "gba", verb, Path };
+            string option = System.IO.Path.GetExtension(metadata).Equals(".elf", StringComparison.OrdinalIgnoreCase)
+                ? "--elf" : "--symbols";
+            EngineReply reply = await engine.RunObserved(line => false,
+                CartridgeArguments(true, "static", destination, option, metadata, "--cancel-on-eof"));
+            if (reply.ExitCode != 0) throw new IOException(reply.Error.Trim(), reply.ExitCode);
+            return Parse<N64StaticReport>(reply.Output);
+        }
+
+        private string[] CartridgeArguments(bool n64, string verb, params string[] values)
+        {
+            var args = new List<string> { "reverse", n64 ? "n64" : "gba", verb, Path };
             args.AddRange(values);
             if (Entry == null) return args.ToArray();
             args.AddRange(new[] { "--entry", Entry });

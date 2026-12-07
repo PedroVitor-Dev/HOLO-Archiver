@@ -35,8 +35,8 @@ namespace HoloStudio
         internal static readonly RecompileProfile[] All = {
             new RecompileProfile("Game Boy Advance", "ARM7TDMI · ARM/Thumb", "Executável offline",
                 "Recompile a ROM para Windows x64 e personalize o menu de abertura.", null, "gba"),
-            new RecompileProfile("Nintendo 64", "MIPS · R4300i", "Planejado",
-                "O próximo adaptador MIPS usa a recompilação estática de N64 como referência.", null, "n64"),
+            new RecompileProfile("Nintendo 64", "MIPS · R4300i", "Executável offline",
+                "Gere um executável com recompilação dinâmica ou exporte C estático com o N64Recomp.", null, "n64"),
             new RecompileProfile("GameCube e Wii", "PowerPC · 32 bits", "Planejado",
                 "O adaptador de PowerPC de 32 bits aproveitará o HOLO IR e a infraestrutura de memória.", null, "gamecube"),
             new RecompileProfile("Xbox 360", "PowerPC · Xenon", "Identifica XEX",
@@ -72,6 +72,8 @@ namespace HoloStudio
                 return null;
             if (report.FormatName == "Game Boy Advance ROM")
                 return All[0];
+            if (report.FormatName == "Nintendo 64 ROM")
+                return All[1];
             if (report.FormatName.StartsWith("Switch ", StringComparison.Ordinal) || report.FormatName == "PFS0 / Switch NSP")
                 return All[4];
             if ((report.Evidence ?? new string[0]).Any(line => line.StartsWith("PS3 disc layout", StringComparison.Ordinal)))
@@ -241,7 +243,7 @@ namespace HoloStudio
         {
             var picker = new OpenFileDialog {
                 Title = "Escolha um jogo, binário ou pacote HOLO",
-                Filter = "Jogos e binários|*.holo;*.elf;*.nro;*.nso;*.nsp;*.xci;*.nca;*.self;*.sprx;*.pkg;*.gba;*.z64;*.n64;*.v64;*.dol;*.gcm;*.wbfs;*.xex;*.iso;*.bin|Todos os arquivos|*.*"
+                Filter = "Jogos e binários|*.holo;*.elf;*.nro;*.nso;*.nsp;*.xci;*.nca;*.self;*.sprx;*.pkg;*.gba;*.z64;*.n64;*.v64;*.rom;*.dol;*.gcm;*.wbfs;*.xex;*.iso;*.bin|Todos os arquivos|*.*"
             };
             if (picker.ShowDialog(window) == true) await ChooseFile(picker.FileName);
         }
@@ -313,7 +315,7 @@ namespace HoloStudio
         {
             if (busy || !next.IsEnabled) return;
             if (page == Page.Origin) await Work("Identificando o formato e a arquitetura…", Inspect);
-            else if (page == Page.Analysis && gbaCartridge != null) Enter(Page.Export);
+            else if (page == Page.Analysis && cartridge != null) Enter(Page.Export);
             else if (page == Page.Analysis && plan == null) await Analyze();
             else if (page == Page.Analysis) Enter(Page.Export);
             else await SaveOutput();
@@ -321,15 +323,16 @@ namespace HoloStudio
 
         private async Task Inspect()
         {
-            if (source.IsGba || SelectedProfile == RecompileProfile.All[0]) {
-                await InspectGba();
+            if (source.IsGba || source.IsN64 || SelectedProfile == RecompileProfile.All[0] || SelectedProfile == RecompileProfile.All[1]) {
+                await InspectCartridge(source.IsN64 || !source.IsGba && SelectedProfile == RecompileProfile.All[1]);
                 Enter(Page.Analysis);
                 return;
             }
-            gbaCartridge = null;
+            cartridge = null;
             report = await source.Inspect(engine);
-            if (RecompileProfile.Detect(report) == RecompileProfile.All[0]) {
-                await InspectGba();
+            var detectedCartridge = RecompileProfile.Detect(report);
+            if (detectedCartridge == RecompileProfile.All[0] || detectedCartridge == RecompileProfile.All[1]) {
+                await InspectCartridge(detectedCartridge == RecompileProfile.All[1]);
                 Enter(Page.Analysis);
                 return;
             }
@@ -391,11 +394,12 @@ namespace HoloStudio
 
         private void UpdateAnalysis()
         {
-            if (gbaCartridge != null) {
-                UpdateGbaAnalysis();
+            if (cartridge != null) {
+                UpdateCartridgeAnalysis();
                 UpdateNext();
                 return;
             }
+            Find<Border>("N64StaticPanel").Visibility = Visibility.Collapsed;
             string issue = Eligibility();
             Find<StackPanel>("AnalysisOptions").Visibility = issue == null ? Visibility.Visible : Visibility.Collapsed;
             Find<UniformGrid>("AnalysisMetrics").Visibility = plan == null ? Visibility.Collapsed : Visibility.Visible;
@@ -444,13 +448,13 @@ namespace HoloStudio
         private void UpdateExport()
         {
             if (page != Page.Export) return;
-            bool gba = gbaCartridge != null;
-            Find<StackPanel>("GbaExport").Visibility = gba ? Visibility.Visible : Visibility.Collapsed;
-            outputs.Visibility = gba ? Visibility.Collapsed : Visibility.Visible;
-            Find<Button>("PlayGbaOutput").Visibility = gba ? Visibility.Visible : Visibility.Collapsed;
-            Find<TextBlock>("GbaResult").Visibility = gba ? Visibility.Visible : Visibility.Collapsed;
-            if (gba) {
-                UpdateGbaExport();
+            bool game = cartridge != null;
+            Find<StackPanel>("GbaExport").Visibility = game ? Visibility.Visible : Visibility.Collapsed;
+            outputs.Visibility = game ? Visibility.Collapsed : Visibility.Visible;
+            Find<Button>("PlayGbaOutput").Visibility = game ? Visibility.Visible : Visibility.Collapsed;
+            Find<TextBlock>("GbaResult").Visibility = game ? Visibility.Visible : Visibility.Collapsed;
+            if (game) {
+                UpdateGameExport();
                 UpdateNext();
                 return;
             }
@@ -472,8 +476,8 @@ namespace HoloStudio
 
         private async Task SaveOutput()
         {
-            if (gbaCartridge != null) {
-                await SaveGbaOutput();
+            if (cartridge != null) {
+                await SaveGameOutput();
                 return;
             }
             var output = SelectedOutput;
@@ -509,7 +513,7 @@ namespace HoloStudio
         private void Enter(Page stage)
         {
             page = stage;
-            stepLabels[(int)Page.Export].Text = stage != Page.Origin && gbaCartridge != null
+            stepLabels[(int)Page.Export].Text = stage != Page.Origin && cartridge != null
                 ? "3   Menu e executável" : "3   Exportar";
             for (int i = 0; i < pages.Length; i++) {
                 pages[i].Visibility = i == (int)page ? Visibility.Visible : Visibility.Collapsed;
@@ -533,16 +537,16 @@ namespace HoloStudio
         {
             Find<Button>("GoBack").IsEnabled = !busy && page != Page.Origin;
             var output = SelectedOutput;
-            bool gba = gbaCartridge != null;
+            bool game = cartridge != null;
             bool valid = page == Page.Origin ? source != null : page == Page.Analysis ? Eligibility() == null
                 : output != null && (!output.NeedsCompiler || CompilerFor(output) != null);
-            if (gba && page == Page.Analysis) valid = GbaPlatformMatches;
-            if (gba && page == Page.Export) valid = GbaSettings() != null;
+            if (game && page == Page.Analysis) valid = CartridgeMatches;
+            if (game && page == Page.Export) valid = GameSettings() != null;
             next.IsEnabled = !busy && valid;
             next.Content = page == Page.Origin ? "_Analisar origem" : page == Page.Analysis
                 ? plan == null ? "Analisar _fluxo" : "_Escolher saída" : output == null ? "Exportar" : output.Action + "…";
-            if (gba && page == Page.Analysis) next.Content = "Personalizar _menu";
-            if (gba && page == Page.Export) next.Content = "_Gerar executável…";
+            if (game && page == Page.Analysis) next.Content = "Personalizar _menu";
+            if (game && page == Page.Export) next.Content = "_Gerar executável…";
         }
 
         private async Task Work(string heading, Func<Task> operation)

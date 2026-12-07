@@ -1,4 +1,5 @@
 mod gba_commands;
+mod n64_commands;
 mod program_commands;
 
 use std::ffi::OsString;
@@ -17,6 +18,7 @@ pub const USAGE: &str = "\
   holo reverse recompile INPUT NEW_OBJECT --address ADDRESS [--compiler CLANG_OR_CL]
   holo reverse program plan|ir|source|llvm|build INPUT ... (see reverse program --help)
   holo reverse gba inspect|build INPUT ... (see reverse gba --help)
+  holo reverse n64 inspect|build|static INPUT ... (see reverse n64 --help)
 Reverse commands accept --entry ARCHIVE_PATH and --dict-dir CACHE for an entry in a .holo.
 Offsets and addresses accept decimal or hexadecimal with 0x.";
 
@@ -30,6 +32,11 @@ pub fn run(args: &[OsString]) -> io::Result<()> {
         && group == "program"
     {
         return program_commands::run(rest);
+    }
+    if let [group, rest @ ..] = args
+        && group == "n64"
+    {
+        return n64_commands::run(rest);
     }
     if args.is_empty() || matches!(args, [flag] if flag == "--help" || flag == "-h") {
         println!("{USAGE}");

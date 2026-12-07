@@ -5,7 +5,7 @@ mod pe;
 use std::io;
 use std::path::Path;
 
-use super::{Report, Source, gba, invalid, visible};
+use super::{Report, Source, gba, invalid, n64, visible};
 
 const MAX_RECORDS: usize = 1024;
 const MAX_NAME_TABLE: usize = 1024 * 1024;
@@ -26,7 +26,7 @@ pub(super) fn identify(source: &mut Source, sample: &[u8], report: &mut Report) 
     if sample.starts_with(b"PFS0") {
         return consoles::pfs(source, report);
     }
-    if gba::identify(sample, report) {
+    if n64::identify(sample, report) || gba::identify(sample, report) {
         return Ok(());
     }
 
@@ -96,6 +96,7 @@ pub(super) fn identify(source: &mut Source, sample: &[u8], report: &mut Report) 
             Some("nso") => Some("Switch NSO"),
             Some("iso") => Some("disc image"),
             Some("gba") => Some(gba::FORMAT),
+            Some("z64" | "v64" | "n64") => Some(n64::FORMAT),
             _ => None,
         } {
             report.format = hint;
