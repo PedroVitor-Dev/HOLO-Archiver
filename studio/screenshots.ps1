@@ -89,6 +89,8 @@ Cada lote passa por verificação de integridade antes de ir para o armazenament
     Invoke-Capture 'studio-verificacao.png' @('--theme', 'dark', '--archive', $damaged, '--verify')
     Invoke-Capture 'studio-inicio.png' @('--theme', 'light')
 
+    Invoke-Capture 'explorer-progresso.png' @('--theme', 'light', '--task-progress', '0.62')
+
     # The Explorer window appears when "Extrair aqui" finds a name that is already taken.
     $target = Join-Path $Output 'explorer-conflito.png'
     New-Item -ItemType Directory -Path (Join-Path $work 'Projeto Aurora (indexado)') | Out-Null

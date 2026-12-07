@@ -2,6 +2,10 @@
 
 A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêineres 0.5 e 0.6 como estão especificados. As versões anteriores são marcos experimentais registrados no repositório. [Contrato de compatibilidade](docs/release-format.md)
 
+## Em desenvolvimento
+
+- **Barra de progresso na extração.** O Studio e os comandos do Explorador acompanham a extração até o fim, com porcentagem, tamanho restaurado, arquivos, velocidade e tempo restante. A barra rola listras, passa um brilho, respeita a opção de reduzir animações do Windows e fica em 100% por um instante antes de fechar. A CLI informa o mesmo progresso com `HOLO_PROGRESS`. [Guia do Studio](docs/studio.md#usar-pelo-explorador-de-arquivos) · [Manual da CLI](docs/cli.md#acompanhar-o-progresso)
+
 ## 1.3.0
 
 - **Game Boy Advance e Nintendo 64.** O assistente do Studio gera EXEs Windows x64 com menu personalizável, capa, ícone, remapeamento de teclado e controle, FPS, VSync, avanço rápido de 4× com áudio e 12 slots de save state. O EXE usa a ROM original fornecida pelo usuário. O N64 oferece proporção 4:3 ou 16:9 e ajustes no menu de pausa. [Fluxos de cartucho](docs/REVERSE_ENGINE.md#game-boy-advance)

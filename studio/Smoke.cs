@@ -265,6 +265,8 @@ namespace HoloStudio
             }
             string value2;
             Theme.Apply(options.TryGetValue("--theme", out value2) && value2 == "dark" ? ThemeMode.Dark : ThemeMode.Light);
+            if (options.TryGetValue("--task-progress", out value2))
+                return CaptureTaskProgress(application, output, double.Parse(value2, CultureInfo.InvariantCulture));
             var settings = new Settings { Persist = false };
             var studio = new Studio(engine, settings) { Unattended = !options.ContainsKey("--dialog") };
             Window window = studio.Window;
@@ -317,6 +319,9 @@ namespace HoloStudio
                                 await studio.LoadPreview(item);
                         }
                     }
+                    string share;
+                    if (options.TryGetValue("--progress", out share))
+                        await studio.ShowProgressSample(double.Parse(share, CultureInfo.InvariantCulture));
                     if (options.TryGetValue("--compress", out source))
                         await studio.Compress(Path.GetFullPath(source));
                     else if (dialog == "ExtractDialog")
@@ -331,8 +336,51 @@ namespace HoloStudio
                         CaptureMenu(studio, int.Parse(menu, CultureInfo.InvariantCulture), output);
                     } else if (dialog == null) {
                         await Task.Delay(600);
-                        WindowCapture.Save(window, output);
+                        if (options.ContainsKey("--progress"))
+                            WindowCapture.SaveContent(window, output);
+                        else
+                            WindowCapture.Save(window, output);
                     }
+                    application.Shutdown(0);
+                } catch (Exception error) {
+                    File.WriteAllText(output + ".error.txt", error.ToString());
+                    application.Shutdown(1);
+                }
+            };
+            return application.Run(window);
+        }
+
+        /// <summary>Documentation hook: the Explorer window midway through a sample extraction.</summary>
+        private static int CaptureTaskProgress(Application application, string output, double fraction)
+        {
+            Window window = Theme.LoadWindow("TaskWindow.xaml");
+            window.Title = "Extrair com HOLO";
+            Prompt.Find<System.Windows.Controls.TextBlock>(window, "Heading").Text = "Extraindo “Projeto Aurora.holo”";
+            Prompt.Find<System.Windows.Controls.TextBlock>(window, "Detail").Text = "Para a pasta nova “Projeto Aurora”";
+            var meter = new ProgressMeter(Prompt.Find<System.Windows.Controls.ProgressBar>(window, "Progress"),
+                Prompt.Find<System.Windows.Controls.TextBlock>(window, "Percent"),
+                Prompt.Find<System.Windows.Controls.TextBlock>(window, "Stats"));
+            window.ShowInTaskbar = false;
+            window.ShowActivated = false;
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = -20000;
+            window.Top = -20000;
+            window.ContentRendered += async (sender, e) => {
+                try {
+                    meter.Reset("Preparando…");
+                    const ulong total = 734003200;
+                    for (int step = 1; step <= 6; step++) {
+                        double share = fraction * step / 6;
+                        meter.Reporter.Report(new EngineProgress {
+                            DoneBytes = (ulong)(total * share), TotalBytes = total,
+                            DoneFiles = (ulong)(1248 * share), TotalFiles = 1248
+                        });
+                        await Task.Delay(260);
+                    }
+                    await Task.Delay(500);
+                    if (fraction >= 1)
+                        await meter.Complete();
+                    WindowCapture.SaveContent(window, output);
                     application.Shutdown(0);
                 } catch (Exception error) {
                     File.WriteAllText(output + ".error.txt", error.ToString());

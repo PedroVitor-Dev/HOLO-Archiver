@@ -101,6 +101,8 @@ namespace HoloStudio
                 brush.Freeze();
                 application.Resources[pair.Key] = brush;
             }
+            application.Resources["B.MeterFill"] = MeterBrush(palette, "B.Accent", "B.MeterStart", "B.MeterEnd");
+            application.Resources["B.MeterDone"] = MeterBrush(palette, "B.Success", "B.MeterDoneStart", "B.MeterDoneEnd");
             chrome = palette["B.Chrome"];
             text = palette["B.Text"];
             application.Resources["I.Logo"] = Logo;
@@ -207,6 +209,18 @@ namespace HoloStudio
             return cropped;
         }
 
+        /// <summary>The progress fill: a gradient that brightens toward the head, or a plain color in high contrast.</summary>
+        private static Brush MeterBrush(Dictionary<string, Color> palette, string plain, string start, string end)
+        {
+            Brush brush;
+            if (palette.ContainsKey(start))
+                brush = new LinearGradientBrush(palette[start], palette[end], new Point(0, 0), new Point(1, 0));
+            else
+                brush = new SolidColorBrush(palette[plain]);
+            brush.Freeze();
+            return brush;
+        }
+
         private static Color Hex(string value)
         {
             return (Color)ColorConverter.ConvertFromString(value);
@@ -224,7 +238,8 @@ namespace HoloStudio
                 "B.Hover", "#EDF1F4", "B.Pressed", "#E2E7EB", "B.Selection", "#D2ECEA", "B.SelectionInactive", "#E6EAEE",
                 "B.SelectionText", "#1A1E23", "B.Scroll", "#C3C9D1", "B.ScrollHover", "#9AA2AD", "B.Track", "#E1E5EA",
                 "B.Success", "#1A7F37", "B.SuccessSoft", "#E3F5E8", "B.Warning", "#9A6700", "B.WarningSoft", "#FFF4D6",
-                "B.Danger", "#C9252D", "B.DangerSoft", "#FDE7E8", "B.Overlay", "#E6F8F9FB"
+                "B.Danger", "#C9252D", "B.DangerSoft", "#FDE7E8", "B.Overlay", "#E6F8F9FB",
+                "B.MeterStart", "#0A6663", "B.MeterEnd", "#1DB8AA", "B.MeterDoneStart", "#16702F", "B.MeterDoneEnd", "#36C266"
             });
         }
 
@@ -240,7 +255,8 @@ namespace HoloStudio
                 "B.Hover", "#252A30", "B.Pressed", "#2D333A", "B.Selection", "#1D403E", "B.SelectionInactive", "#2A2F35",
                 "B.SelectionText", "#E7EAEE", "B.Scroll", "#434A54", "B.ScrollHover", "#5B6470", "B.Track", "#2D3239",
                 "B.Success", "#3FB950", "B.SuccessSoft", "#16301E", "B.Warning", "#D29922", "B.WarningSoft", "#33280F",
-                "B.Danger", "#F85149", "B.DangerSoft", "#3A1A1A", "B.Overlay", "#E6121417"
+                "B.Danger", "#F85149", "B.DangerSoft", "#3A1A1A", "B.Overlay", "#E6121417",
+                "B.MeterStart", "#1F9C96", "B.MeterEnd", "#7FE6DE", "B.MeterDoneStart", "#2C9A44", "B.MeterDoneEnd", "#7EE69A"
             });
         }
 

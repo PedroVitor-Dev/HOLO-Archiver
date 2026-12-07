@@ -116,7 +116,7 @@ namespace HoloStudio
             busyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             busyTimer.Tick += (sender, args) => {
                 busyTimer.Stop();
-                if (busy)
+                if (busy && !operationActive)
                     busyPanel.Visibility = Visibility.Visible;
             };
             dropTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
@@ -130,6 +130,7 @@ namespace HoloStudio
             WireList();
             WireInput();
             WireMedia();
+            WireOperationCard();
             ApplySettings();
             Theme.Changed += (sender, args) => {
                 UpdateThemeControls();

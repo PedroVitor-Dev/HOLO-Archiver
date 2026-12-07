@@ -31,7 +31,8 @@ namespace HoloStudio
         private readonly List<string> items;
         private Window window;
         private TextBlock heading, detail, message;
-        private ProgressBar progress;
+        private FrameworkElement meterPanel;
+        private ProgressMeter meter;
         private Button primary, secondary;
         private DispatcherTimer showTimer;
         private TaskCompletionSource<int> answer;
@@ -85,7 +86,9 @@ namespace HoloStudio
             heading = Prompt.Find<TextBlock>(window, "Heading");
             detail = Prompt.Find<TextBlock>(window, "Detail");
             message = Prompt.Find<TextBlock>(window, "Message");
-            progress = Prompt.Find<ProgressBar>(window, "Progress");
+            meterPanel = Prompt.Find<StackPanel>(window, "Meter");
+            meter = new ProgressMeter(Prompt.Find<ProgressBar>(window, "Progress"), Prompt.Find<TextBlock>(window, "Percent"),
+                Prompt.Find<TextBlock>(window, "Stats"));
             primary = Prompt.Find<Button>(window, "Primary");
             secondary = Prompt.Find<Button>(window, "Secondary");
             primary.Click += (sender, args) => {
@@ -130,6 +133,12 @@ namespace HoloStudio
                 code = 1;
             }
             working = false;
+            // An extraction the user is watching ends on a full meter instead of vanishing mid-way.
+            if (code == 0 && window.IsVisible && !IsPack(mode) && mode != Mount) {
+                primary.Content = "Concluído";
+                primary.IsEnabled = false;
+                await meter.Complete();
+            }
             if (failure != null && !quiet) {
                 bool archive = !IsPack(mode) && File.Exists(path) && string.Equals(Path.GetExtension(path), ".holo", StringComparison.OrdinalIgnoreCase);
                 string text = failure is System.ComponentModel.Win32Exception
@@ -155,7 +164,7 @@ namespace HoloStudio
         private Task<int> Ask(string title, string text, string first, string second, bool error = false)
         {
             answer = new TaskCompletionSource<int>();
-            progress.Visibility = Visibility.Collapsed;
+            meterPanel.Visibility = Visibility.Collapsed;
             heading.Text = title;
             message.Text = text;
             message.Visibility = Visibility.Visible;
@@ -277,10 +286,13 @@ namespace HoloStudio
             window.Title = "Extrair com HOLO";
             heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
             detail.Text = "Para a pasta nova “" + Path.GetFileName(target) + "”";
+            meter.ArchiveBytes = ExternalArchive.Is(archive);
+            meter.Reset("Preparando…");
             if (ExternalArchive.Is(archive))
-                await ExternalArchive.ExtractNew(engine, archive, target);
+                await ExternalArchive.ExtractNew(engine, archive, target, meter.Reporter);
             else
-                await Files.WriteNew(engine, target, staging => Paths.Reader("unpack-dir", archive, staging), true);
+                await Files.WriteNew(engine, target, staging => Paths.Reader("unpack-dir", archive, staging), true,
+                    meter.Reporter);
         }
 
         /// <summary>Asks once whether to keep both when the name is taken; the answer can come from automation.</summary>
@@ -302,7 +314,7 @@ namespace HoloStudio
             primary.Content = "Cancelar";
             secondary.Visibility = Visibility.Collapsed;
             message.Visibility = Visibility.Collapsed;
-            progress.Visibility = Visibility.Visible;
+            meterPanel.Visibility = Visibility.Visible;
             return true;
         }
 
@@ -315,7 +327,9 @@ namespace HoloStudio
             string staging = Files.CreateStaging(parent);
             try {
                 string output = Path.Combine(staging, "output");
-                await ExternalArchive.Extract(engine, archive, output);
+                meter.ArchiveBytes = true;
+                meter.Reset("Preparando…");
+                await ExternalArchive.Extract(engine, archive, output, meter.Reporter);
                 string[] top = Directory.GetFileSystemEntries(output);
                 bool single = top.Length == 1;
                 string produced = single ? top[0] : output;
@@ -354,7 +368,9 @@ namespace HoloStudio
             string staging = Files.CreateStaging(parent);
             try {
                 string output = Path.Combine(staging, "output");
-                await engine.Read(Paths.Reader("unpack-dir", archive, output));
+                meter.ArchiveBytes = false;
+                meter.Reset("Preparando…");
+                await engine.Read(meter.Reporter, Paths.Reader("unpack-dir", archive, output));
                 string produced = folder ? output : Path.Combine(output, name);
                 string target = Files.Unique(parent, name, !folder);
                 if (folder) Directory.Move(produced, target);

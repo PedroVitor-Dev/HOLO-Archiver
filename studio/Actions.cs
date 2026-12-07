@@ -341,7 +341,8 @@ namespace HoloStudio
                 try {
                     string output = Path.Combine(staging, "output");
                     if (selection == null) {
-                        await engine.Read(Archive.External ? new[] { "compat", "extract", Archive.File, output }
+                        IProgress<EngineProgress> progress = BeginProgress("Extraindo “" + Archive.Name + "”", Archive.External);
+                        await engine.Read(progress, Archive.External ? new[] { "compat", "extract", Archive.File, output }
                             : Paths.Reader("unpack-dir", Archive.File, output));
                         total = Archive.FileCount;
                     } else {
@@ -362,20 +363,29 @@ namespace HoloStudio
                                     files.Add(nested);
                             }
                         }
+                        IProgress<EngineProgress> progress = BeginProgress(files.Count == 1 ? "Extraindo “" + files[0].Name + "”"
+                            : "Extraindo " + Format.Count(files.Count, "item selecionado", "itens selecionados"), false);
+                        var selected = new SelectionProgress(progress, files.Aggregate(0UL, (sum, item) => sum + item.Size),
+                            (ulong)files.Count, !Archive.External);
                         foreach (Item file in files) {
                             total++;
                             SetStatus("Extraindo " + total.ToString("N0", Format.Culture) + " de "
                                 + files.Count.ToString("N0", Format.Culture) + ": " + file.Name, Tone.Busy);
                             string target = Path.Combine(output, Relative(file.Path, baseFolder));
                             Directory.CreateDirectory(Path.GetDirectoryName(target));
-                            await engine.Read(ExtractArguments(file.Path, target));
+                            await engine.Read(selected, ExtractArguments(file.Path, target));
+                            selected.Finished(file.Size);
                         }
                     }
                     if (exists)
                         Files.Place(output, destination, keep);
                     else
                         Directory.Move(output, destination);
-                } finally { Files.DeleteStaging(staging); }
+                    await FinishProgress();
+                } finally {
+                    EndProgress();
+                    Files.DeleteStaging(staging);
+                }
             });
             if (!done)
                 return false;
@@ -402,7 +412,11 @@ namespace HoloStudio
         internal Task<bool> ExtractEntry(Item item, string output)
         {
             return Operate("Extraindo " + item.Name + "…", async () => {
-                await Files.WriteNew(engine, output, staging => ExtractArguments(item.Path, staging), false);
+                try {
+                    IProgress<EngineProgress> progress = BeginProgress("Extraindo “" + item.Name + "”", Archive.External);
+                    await Files.WriteNew(engine, output, staging => ExtractArguments(item.Path, staging), false, progress);
+                    await FinishProgress();
+                } finally { EndProgress(); }
                 SetStatus("Entrada extraída e conferida.", Tone.Success);
             });
         }

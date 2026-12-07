@@ -79,7 +79,8 @@ namespace HoloStudio
         }
 
         /// <summary>Runs a writing command into staging and publishes the result at a new path.</summary>
-        internal static async Task<string> WriteNew(Engine engine, string destination, Func<string, string[]> args, bool folder)
+        internal static async Task<string> WriteNew(Engine engine, string destination, Func<string, string[]> args, bool folder,
+            IProgress<EngineProgress> progress = null)
         {
             if (Exists(destination))
                 throw new IOException("O destino já existe: " + destination);
@@ -89,7 +90,7 @@ namespace HoloStudio
             string staging = CreateStaging(parent);
             try {
                 string output = Path.Combine(staging, "output");
-                string result = await engine.Read(args(output));
+                string result = await engine.Read(progress, args(output));
                 if (folder) Directory.Move(output, destination);
                 else File.Move(output, destination);
                 return result;

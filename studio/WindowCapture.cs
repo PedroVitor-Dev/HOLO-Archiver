@@ -63,6 +63,30 @@ namespace HoloStudio
                 encoder.Save(stream);
         }
 
+        /// <summary>
+        /// Renders the window's content through WPF, without the title bar. Unlike PrintWindow, this never returns
+        /// an empty frame for a window that animates continuously off screen.
+        /// </summary>
+        internal static void SaveContent(Window window, string output)
+        {
+            var content = (FrameworkElement)window.Content;
+            Thickness margin = content.Margin;
+            double width = content.ActualWidth + margin.Left + margin.Right;
+            double height = content.ActualHeight + margin.Top + margin.Bottom;
+            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(width), (int)Math.Ceiling(height), 96, 96, PixelFormats.Pbgra32);
+            var frame = new DrawingVisual();
+            using (DrawingContext context = frame.RenderOpen()) {
+                context.DrawRectangle(window.Background, null, new Rect(0, 0, width, height));
+                context.DrawRectangle(new VisualBrush(content), null,
+                    new Rect(margin.Left, margin.Top, content.ActualWidth, content.ActualHeight));
+            }
+            bitmap.Render(frame);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using (FileStream stream = File.Create(output))
+                encoder.Save(stream);
+        }
+
         /// <summary>Documentation hook: saves the first rendered window to the path, then closes it.</summary>
         internal static void SaveFirst(Window window, string output)
         {

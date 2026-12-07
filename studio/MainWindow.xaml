@@ -441,6 +441,33 @@
           <TextBlock Name="DropText" FontSize="17" FontWeight="SemiBold" Margin="0,14,0,0" HorizontalAlignment="Center"/>
         </StackPanel>
       </Grid>
+
+      <!-- Extraction progress, floating over the list while the work lasts -->
+      <Border Name="OperationCard" Grid.ColumnSpan="5" Style="{StaticResource Card}" Background="{DynamicResource B.Raised}"
+              HorizontalAlignment="Center" VerticalAlignment="Bottom" Width="500" Margin="0,0,0,26" Padding="22,18,22,18"
+              CornerRadius="12" Visibility="Collapsed" AutomationProperties.Name="Progresso da extração">
+        <Border.RenderTransform>
+          <TranslateTransform/>
+        </Border.RenderTransform>
+        <Border.Effect>
+          <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Opacity="0.28"/>
+        </Border.Effect>
+        <StackPanel>
+          <DockPanel>
+            <Button Name="OperationCancel" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Cancelar"
+                    Padding="6,1" VerticalAlignment="Center" ToolTip="Cancelar a extração (Esc)"/>
+            <TextBlock Name="OperationHeading" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center"/>
+          </DockPanel>
+          <DockPanel Margin="0,16,0,0">
+            <TextBlock Name="OperationPercent" DockPanel.Dock="Right" Style="{StaticResource MeterPercent}" Margin="18,0,0,0"/>
+            <ProgressBar Name="OperationProgress" Style="{StaticResource Meter}" VerticalAlignment="Center"
+                         AutomationProperties.Name="Progresso da extração"/>
+          </DockPanel>
+          <TextBlock Name="OperationStats" Style="{StaticResource Muted}" Margin="0,10,0,0" TextTrimming="CharacterEllipsis"
+                     AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+      </Border>
     </Grid>
 
     <!-- Status bar -->

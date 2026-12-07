@@ -31,11 +31,11 @@ namespace HoloStudio
         }
 
         /// <summary>Extracts every entry of the archive into a new folder at output.</summary>
-        internal static async Task Extract(Engine engine, string archive, string output)
+        internal static async Task Extract(Engine engine, string archive, string output, IProgress<EngineProgress> progress = null)
         {
             if (!File.Exists(archive))
                 throw new IOException("O arquivo não existe mais: " + archive);
-            EngineReply compat = await engine.Run("compat", "extract", archive, output);
+            EngineReply compat = await engine.Run(progress, "compat", "extract", archive, output);
             if (compat.ExitCode == 0)
                 return;
             if (!compat.Error.Contains("archiveint.dll") || !File.Exists(Tool))
@@ -67,14 +67,15 @@ namespace HoloStudio
         }
 
         /// <summary>Extracts into a new folder at destination, which must not exist yet.</summary>
-        internal static async Task ExtractNew(Engine engine, string archive, string destination)
+        internal static async Task ExtractNew(Engine engine, string archive, string destination,
+            IProgress<EngineProgress> progress = null)
         {
             if (Files.Exists(destination))
                 throw new IOException("O destino já existe: " + destination);
             string staging = Files.CreateStaging(Path.GetDirectoryName(destination));
             try {
                 string output = Path.Combine(staging, "output");
-                await Extract(engine, archive, output);
+                await Extract(engine, archive, output, progress);
                 string[] items = Directory.GetFileSystemEntries(output);
                 string root = items.Length == 1 && Directory.Exists(items[0]) &&
                     string.Equals(Path.GetFileName(items[0]), Files.FolderStem(archive), StringComparison.OrdinalIgnoreCase)
