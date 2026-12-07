@@ -48,6 +48,7 @@ decoder_api! {
     archive_format: unsafe extern "C" fn(Archive) -> c_int,
     archive_format_name: unsafe extern "C" fn(Archive) -> *const c_char,
     archive_filter_code: unsafe extern "C" fn(Archive, c_int) -> c_int,
+    archive_filter_bytes: unsafe extern "C" fn(Archive, c_int) -> i64,
     archive_error_string: unsafe extern "C" fn(Archive) -> *const c_char,
     archive_entry_pathname_utf8: unsafe extern "C" fn(Entry) -> *const c_char,
     archive_entry_filetype: unsafe extern "C" fn(Entry) -> Mode,
@@ -291,6 +292,15 @@ impl Reader {
         }
     }
 
+    /// Archive bytes the decoder has read so far, as the progress of a whole-archive pass.
+    pub fn report(&self) {
+        if holo_archiver::progress::enabled() {
+            // Filter -1 is the last one, which reads the archive file itself.
+            let read = unsafe { (self.api.archive_filter_bytes)(self.archive.as_ptr(), -1) };
+            holo_archiver::progress::reach(u64::try_from(read).unwrap_or(0));
+        }
+    }
+
     fn checked(&self, status: c_int) -> io::Result<()> {
         if status == 0 {
             return Ok(());
@@ -319,6 +329,7 @@ impl Read for Reader {
         if count < 0 {
             self.checked(count as c_int)?;
         }
+        self.report();
         Ok(count as usize)
     }
 }

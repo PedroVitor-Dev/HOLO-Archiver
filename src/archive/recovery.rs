@@ -6,7 +6,7 @@ use std::path::Path;
 use super::protection::{STRIPE, write_stripe};
 use super::split::SplitWriter;
 use super::{
-    Archive, GroupHealth, GroupState, invalid, parent, publish_directory, publish_file,
+    Archive, GroupHealth, GroupState, invalid, parent, plan_files, publish_directory, publish_file,
     require_new, restore_tree, stage_directory,
 };
 use crate::{MAX_INPUT, pack};
@@ -273,6 +273,17 @@ impl<R: Read + Seek> Archive<R> {
     pub fn salvage(&mut self, destination: &Path) -> io::Result<SalvageReport> {
         let staging = stage_directory(destination)?;
         let verification = self.verify()?;
+        let files = self
+            .manifest
+            .entries
+            .iter()
+            .filter_map(|entry| entry.file.as_ref());
+        plan_files(
+            files
+                .zip(&verification.files)
+                .filter(|(_, health)| health.state != GroupState::Missing)
+                .map(|(file, _)| file),
+        );
         let mut reports = verification.files.into_iter();
         let mut report = SalvageReport {
             exported: 0,

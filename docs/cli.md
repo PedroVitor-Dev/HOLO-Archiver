@@ -261,6 +261,18 @@ holo unpack exemplo.holo Documentos.recuperados --dict-dir Cache
 
 A opção `--dict` habilita a tentativa. O `.holo` só recebe a dependência se o dicionário trouxer ganho suficiente. Se o resumo mostrar `Required dictionary`, compartilhe também o `.hdict`. A importação grava no cache com o nome derivado do BLAKE3. O `list` mostra a dependência mesmo se ela estiver ausente, e o `verify` indica os arquivos que dependem dela. A opção `--dict-dir CACHE` pode ser usada no final de `list`, `preview`, `search`, `index`, `verify`, `heal`, `salvage`, `unpack`, `unpack-dir` ou `extract`. [Especificação do pacote](format-v0.4.md#pacote-hdict-v1)
 
+## Acompanhar o progresso
+
+Com a variável `HOLO_PROGRESS` definida, as extrações escrevem no stderr o progresso enquanto trabalham, no máximo a cada 100 ms e só quando algo mudou. Isso vale para `unpack`, `unpack-dir`, `extract`, `salvage`, `snapshot restore` e `compat extract`. Cada linha tem cinco campos separados por tabulação: `progress`, bytes concluídos, bytes esperados, arquivos concluídos e arquivos esperados. Um total zero significa desconhecido.
+
+```powershell
+$env:HOLO_PROGRESS = '1'
+holo unpack-dir exemplo.holo Documentos.restaurados
+Remove-Item Env:HOLO_PROGRESS
+```
+
+Nos arquivos `.holo`, os bytes são o conteúdo restaurado, e cada arquivo só conta depois de gravado e sincronizado com o disco. Nos formatos externos, os bytes são os lidos do arquivo compactado, e o total de arquivos fica zero, porque o leitor só conhece as entradas ao chegar nelas. Quando a extração termina, a última linha tem os bytes concluídos iguais ao total. Sem a variável, a CLI não escreve essas linhas. O HOLO Studio usa esse progresso na barra de extração.
+
 ## Medir fases
 
 Com a variável `HOLO_PROFILE` definida, qualquer comando escreve no stderr o tempo acumulado de cada fase do motor, depois da saída normal. Cada linha tem quatro campos separados por tabulação: `profile`, a fase, o número de chamadas e os nanossegundos. A última linha, `total`, cobre o comando inteiro, sem o tempo de iniciar o processo. Uma fase nunca contém outra. Na thread principal, a diferença entre `total` e a soma das fases é o custo fora dos pontos medidos, como fechar arquivos.

@@ -23,6 +23,7 @@ use manifest::{ArchivedFile, Chunk, Entry, MAX_MANIFEST, Manifest};
 use protection::{DRIFT, Outcome, chunk_positions, contiguous, recover};
 
 use crate::profile::{self, Phase};
+use crate::progress;
 use crate::{MAX_INPUT, protected_len};
 
 pub use codec::{Dictionary, Domain, RoutingStats};
@@ -335,6 +336,12 @@ impl<R: Read + Seek> Archive<R> {
     /// Extract into a new directory, preserving the entry name for single-file archives.
     pub fn extract_directory(&mut self, destination: &Path) -> io::Result<()> {
         let (manifest, mut reader) = self.parts();
+        plan_files(
+            manifest
+                .entries
+                .iter()
+                .filter_map(|entry| entry.file.as_ref()),
+        );
         let staging = stage_directory(destination)?;
         restore_tree(&mut reader, staging.path(), &manifest.entries, |_| true)?;
         publish_directory(staging, destination)
@@ -454,12 +461,20 @@ fn restore_tree<R: Read + Seek>(
                 outputs.write(path, bytes)?;
             } else {
                 let mut output = profile::time(Phase::OutputCreate, || File::create_new(&path))?;
-                reader.decode(file, &mut output)?;
+                reader.decode(file, progress::Counted(&mut output))?;
                 outputs.sync(output)?;
             }
         }
         Ok(())
     })
+}
+
+/// Expect these files in the progress counters.
+fn plan_files<'a>(files: impl Iterator<Item = &'a ArchivedFile>) {
+    let (bytes, count) = files.fold((0, 0), |(bytes, count), file| {
+        (bytes + file.size, count + 1)
+    });
+    progress::plan(bytes, count);
 }
 
 fn manifest_span(size: usize) -> u64 {
@@ -474,11 +489,14 @@ fn write_file<R: Read + Seek>(
     destination: &Path,
 ) -> io::Result<()> {
     require_new(destination)?;
+    plan_files(std::iter::once(file));
     let mut staging = profile::time(Phase::OutputCreate, || {
         tempfile::NamedTempFile::new_in(parent(destination))
     })?;
-    reader.decode(file, staging.as_file_mut())?;
-    publish_file(staging, destination)
+    reader.decode(file, progress::Counted(staging.as_file_mut()))?;
+    publish_file(staging, destination)?;
+    progress::file_done();
+    Ok(())
 }
 
 struct ChunkReader<'a, R> {

@@ -172,6 +172,9 @@ fn read_libarchive(
         verify_gzip(input)?;
     }
     let mut reader = Reader::open(&std::path::absolute(input)?, password)?;
+    if matches!(action, Action::Extract(_)) {
+        holo_archiver::progress::plan(meta.len(), 0);
+    }
     let mut header = reader.next()?;
     let (format, raw) = reader.format()?;
     let mut entries = Entries::default();
@@ -219,8 +222,12 @@ fn read_libarchive(
         }
         if !item.directory {
             total += 1;
+            if matches!(action, Action::Extract(_)) {
+                holo_archiver::progress::file_done();
+            }
         }
         header = reader.next()?;
+        reader.report();
     }
     match action {
         Action::List => entries.print(&format, meta.len()),
@@ -228,7 +235,11 @@ fn read_libarchive(
             println!("OK\t{total}\t{format}");
             Ok(())
         }
-        Action::Extract(destination) => publish(staging.unwrap(), destination),
+        Action::Extract(destination) => {
+            publish(staging.unwrap(), destination)?;
+            holo_archiver::progress::reach(meta.len());
+            Ok(())
+        }
         Action::Entry(entry, _) if !selected => Err(io::Error::new(
             io::ErrorKind::NotFound,
             format!("entry not found: {entry}"),

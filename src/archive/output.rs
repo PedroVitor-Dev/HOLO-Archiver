@@ -15,6 +15,7 @@ use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
 use crate::profile::{self, Phase};
+use crate::progress;
 
 /// Files up to this size are restored in memory and written by a worker.
 pub(super) const IN_MEMORY: u64 = 1 << 20;
@@ -140,15 +141,20 @@ fn work(shared: &Shared) {
                 let result = if skip {
                     Ok(())
                 } else {
-                    write_new(&path, &bytes)
+                    write_new(&path, &bytes).inspect(|()| {
+                        progress::advance(bytes.len() as u64);
+                        progress::file_done();
+                    })
                 };
                 (result, bytes.len())
             }
+            // The caller already counted the bytes while streaming them to the file.
             Job::Sync(file) => {
                 let result = if skip {
                     Ok(())
                 } else {
                     profile::time(Phase::Sync, || file.sync_all())
+                        .inspect(|()| progress::file_done())
                 };
                 (result, 0)
             }

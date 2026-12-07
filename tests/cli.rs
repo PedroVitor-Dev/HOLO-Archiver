@@ -418,3 +418,64 @@ fn cli_reports_phase_timers_only_when_profiling() -> io::Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn cli_reports_extraction_progress_only_when_asked() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("input");
+    fs::create_dir_all(input.join("nested"))?;
+    let mut sizes = 0;
+    for index in 0..24_u32 {
+        let text = format!("line {index}\n").repeat(200 + index as usize * 50);
+        sizes += text.len() as u64;
+        fs::write(input.join("nested").join(format!("{index}.txt")), text)?;
+    }
+    let large: Vec<u8> = (0..3_000_000_u32)
+        .map(|value| (value * 7 % 251) as u8)
+        .collect();
+    sizes += large.len() as u64;
+    fs::write(input.join("large.bin"), &large)?;
+    let run = |args: &[&str], progress: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_holo"));
+        command.args(args).current_dir(temp.path());
+        if progress {
+            command.env("HOLO_PROGRESS", "1");
+        } else {
+            command.env_remove("HOLO_PROGRESS");
+        }
+        let result = command.output().unwrap();
+        assert!(result.status.success(), "{args:?}");
+        String::from_utf8(result.stderr).unwrap()
+    };
+    // Each line is `progress`, done bytes, total bytes, done files and total files.
+    let reports = |stderr: String| -> Vec<[u64; 4]> {
+        stderr
+            .lines()
+            .map(|line| {
+                let fields: Vec<_> = line.split('\t').collect();
+                assert_eq!(fields.len(), 5, "{line}");
+                assert_eq!(fields[0], "progress");
+                std::array::from_fn(|index| fields[index + 1].parse().unwrap())
+            })
+            .collect()
+    };
+    assert_eq!(run(&["pack", "input", "archive.holo"], true), "");
+    assert_eq!(run(&["unpack-dir", "archive.holo", "quiet"], false), "");
+
+    let folder = reports(run(&["unpack-dir", "archive.holo", "restored"], true));
+    assert!(
+        folder
+            .windows(2)
+            .all(|pair| (0..4).all(|i| pair[0][i] <= pair[1][i]))
+    );
+    assert_eq!(folder.last(), Some(&[sizes, sizes, 25, 25]));
+    assert_eq!(fs::read(temp.path().join("restored/large.bin"))?, large);
+
+    let entry = reports(run(
+        &["extract", "archive.holo", "large.bin", "large.bin"],
+        true,
+    ));
+    let total = large.len() as u64;
+    assert_eq!(entry.last(), Some(&[total, total, 1, 1]));
+    Ok(())
+}

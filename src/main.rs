@@ -14,6 +14,7 @@ use holo_archiver::archive::{
     add_snapshot, open_snapshot, pack_items_with_options, pack_path_with_options, patch_entry,
     replace_entry, write_recovered_bytes,
 };
+use holo_archiver::progress::{self, Progress};
 use holo_archiver::{MAX_ARCHIVE, profile, unpack};
 
 fn main() -> ExitCode {
@@ -21,8 +22,16 @@ fn main() -> ExitCode {
     if profiling {
         profile::enable();
     }
+    let reporting = env::var_os("HOLO_PROGRESS").is_some_and(|value| !value.is_empty());
+    if reporting {
+        progress::enable();
+        start_progress_reports();
+    }
     let started = Instant::now();
     let result = run();
+    if reporting {
+        report_progress();
+    }
     if profiling {
         print_profile(started);
     }
@@ -33,6 +42,47 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// The last progress line written, so the reporter and the final report never repeat one.
+static REPORTED: std::sync::Mutex<Progress> = std::sync::Mutex::new(Progress {
+    done_bytes: 0,
+    total_bytes: 0,
+    done_files: 0,
+    total_files: 0,
+});
+
+/// Report progress every 100 ms while the command runs, only when it changed.
+fn start_progress_reports() {
+    std::thread::spawn(|| {
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            report_progress();
+        }
+    });
+}
+
+/// Progress as tab-separated `progress`, done bytes, total bytes, done files and total files.
+///
+/// For HOLO archives the bytes are restored content. For other formats they are archive bytes
+/// read, and the file total is unknown, so it is zero.
+fn report_progress() {
+    let mut reported = REPORTED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let current = progress::snapshot();
+    if current == *reported {
+        return;
+    }
+    *reported = current;
+    let _ = writeln!(
+        io::stderr().lock(),
+        "progress	{}	{}	{}	{}",
+        current.done_bytes,
+        current.total_bytes,
+        current.done_files,
+        current.total_files
+    );
 }
 
 /// Phase timers for benchmarks, as tab-separated `profile`, phase, calls and nanoseconds.
