@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Packaging;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -225,6 +226,37 @@ namespace HoloStudio
             studio.Select(binary);
             if (!await studio.LoadPreview(binary) || studio.PreviewNote == null)
                 throw Failure(studio, "reconhecer o binário");
+
+            // The same files in a ZIP, read by the compatibility engine.
+            string zip = Path.Combine(root, "midia.zip");
+            using (Package package = Package.Open(zip, FileMode.CreateNew)) {
+                foreach (string name in new[] { "foto.png", "dados.bin" }) {
+                    PackagePart part = package.CreatePart(new Uri("/" + name, UriKind.Relative), "application/octet-stream",
+                        CompressionOption.Normal);
+                    using (Stream target = part.GetStream())
+                    using (FileStream source = File.OpenRead(Path.Combine(media, name)))
+                        source.CopyTo(target);
+                }
+                PackagePart note = package.CreatePart(new Uri("/leia-me.txt", UriKind.Relative), "text/plain", CompressionOption.Normal);
+                using (var writer = new StreamWriter(note.GetStream()))
+                    writer.Write("HOLO Studio dentro de um ZIP");
+            }
+            if (!await studio.OpenArchive(zip))
+                throw Failure(studio, "abrir o ZIP");
+            Item zipped = studio.Row("foto.png");
+            if (zipped == null || zipped.Hash != null)
+                throw Failure(studio, "listar o ZIP");
+            studio.Select(zipped);
+            if (!await studio.LoadPreview(zipped) || !studio.ShowingImage)
+                throw Failure(studio, "mostrar a imagem de dentro do ZIP");
+            Item zippedText = studio.Row("leia-me.txt");
+            studio.Select(zippedText);
+            if (!await studio.LoadPreview(zippedText) || studio.PreviewText != "HOLO Studio dentro de um ZIP")
+                throw Failure(studio, "mostrar o texto de dentro do ZIP");
+            Item zippedBinary = studio.Row("dados.bin");
+            studio.Select(zippedBinary);
+            if (!await studio.LoadPreview(zippedBinary) || studio.PreviewNote == null)
+                throw Failure(studio, "reconhecer o binário de dentro do ZIP");
 
             Theme.Apply(ThemeMode.Dark);
             if (!Theme.Dark || ((SolidColorBrush)Theme.Brush("B.Window")).Color.R > 64)

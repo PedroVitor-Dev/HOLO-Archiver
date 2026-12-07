@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,12 +13,20 @@ using System.Windows.Threading;
 namespace HoloStudio
 {
     /// <summary>
-    /// Previews of photos, video and audio. The entry is extracted, checked against its BLAKE3, into a temporary
-    /// folder of this process that is removed when the window closes.
+    /// Previews of photos, video and audio, and of every entry of a ZIP, 7z, RAR or another format of the compatibility
+    /// engine. The entry is extracted, checked against its BLAKE3 or its format's own checksum, into a temporary folder
+    /// of this process that is removed when the window closes.
     /// </summary>
     internal sealed partial class Studio
     {
         private const ulong MaxMedia = 2UL << 30;
+        /// <summary>The text preview of an entry of another format reads its extracted copy, so it stops at this size.</summary>
+        private const ulong MaxExternalText = 16UL << 20;
+        /// <summary>
+        /// Reaching one entry of a large solid 7z or TAR.GZ can mean decoding most of the container, so entries of
+        /// other formats preview by themselves only in containers up to this size; larger ones wait for Carregar prévia.
+        /// </summary>
+        private const ulong MaxExternalAuto = 256UL << 20;
         private static readonly string[] Images = { ".png", ".jpg", ".jpeg", ".jpe", ".jfif", ".gif", ".bmp", ".dib", ".tif", ".tiff",
             ".ico", ".webp", ".heic", ".heif", ".jxr", ".wdp" };
         private static readonly string[] Videos = { ".mp4", ".m4v", ".mov", ".wmv", ".avi", ".mkv", ".webm", ".3gp", ".mpg", ".mpeg", ".ts" };
@@ -153,6 +163,80 @@ namespace HoloStudio
                 : time.ToString(@"m\:ss", CultureInfo.InvariantCulture);
         }
 
+        private bool PreviewsItself
+        {
+            get { return Archive != null && (!Archive.External || Archive.Bytes <= MaxExternalAuto); }
+        }
+
+        /// <summary>
+        /// The cached copy of an entry: HOLO entries are named by their BLAKE3, entries of other formats by the
+        /// container, its size and date, and the entry's path.
+        /// </summary>
+        private string PreviewFile(Item item)
+        {
+            string key = item.Hash;
+            if (key == null) {
+                var info = new FileInfo(Archive.File);
+                string source = Archive.File + "\n" + info.Length.ToString(CultureInfo.InvariantCulture) + "\n"
+                    + info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture) + "\n" + item.Path;
+                using (SHA256 sha = SHA256.Create())
+                    key = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(source))).Replace("-", "").ToLowerInvariant();
+            }
+            return Path.Combine(PreviewCache, key + Path.GetExtension(item.Name));
+        }
+
+        /// <summary>Extracts the entry into the preview cache, unless an earlier preview already did.</summary>
+        private async Task<bool> CachePreview(Item item, string cached)
+        {
+            if (File.Exists(cached))
+                return true;
+            return await Operate("Preparando a prévia de " + item.Name + "…", async () => {
+                Directory.CreateDirectory(PreviewCache);
+                await Files.WriteNew(engine, cached, staging => ExtractArguments(item.Path, staging), false);
+            }, true);
+        }
+
+        /// <summary>The text preview of an entry of another format: the first 16 KB of its extracted copy.</summary>
+        private async Task<bool> LoadExternalText(Item item)
+        {
+            pendingPreview = false;
+            if (item.Size > MaxExternalText) {
+                previewed = item;
+                previewTitle.Text = "PRÉVIA";
+                ShowNote("Fora dos arquivos .holo, a prévia de texto vai até " + Format.Bytes(MaxExternalText) + ". Este tem "
+                    + Format.Bytes(item.Size) + ". Use Extrair para abri-lo.");
+                loadPreview.Visibility = Visibility.Collapsed;
+                return true;
+            }
+            string cached = PreviewFile(item);
+            bool done = await CachePreview(item, cached);
+            if (!done || SingleSelection() != item)
+                return done;
+            byte[] head;
+            using (var stream = new FileStream(cached, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                head = new byte[(int)Math.Min(16384L, stream.Length)];
+                int total = 0, read;
+                while (total < head.Length && (read = stream.Read(head, total, head.Length - total)) > 0)
+                    total += read;
+            }
+            ShowTextPreview(item, EscapedText(head));
+            return true;
+        }
+
+        /// <summary>The same text as the engine's preview command: UTF-8 with control characters escaped as \u{..}.</summary>
+        internal static string EscapedText(byte[] bytes)
+        {
+            string text = Encoding.UTF8.GetString(bytes);
+            var result = new StringBuilder(text.Length);
+            foreach (char ch in text) {
+                if (ch != '\n' && ch != '\r' && ch != '\t' && char.IsControl(ch))
+                    result.Append("\\u{").Append(((int)ch).ToString("x", CultureInfo.InvariantCulture)).Append('}');
+                else
+                    result.Append(ch);
+            }
+            return result.ToString();
+        }
+
         internal async Task<bool> LoadMedia(Item item, string kind)
         {
             pendingPreview = false;
@@ -160,15 +244,11 @@ namespace HoloStudio
                 previewed = item;
                 previewTitle.Text = "PRÉVIA";
                 ShowNote("O arquivo tem " + Format.Bytes(item.Size) + ", grande demais para a prévia. Use Extrair para abri-lo.");
+                loadPreview.Visibility = Visibility.Collapsed;
                 return true;
             }
-            string cached = Path.Combine(PreviewCache, (item.Hash ?? Guid.NewGuid().ToString("N")) + Path.GetExtension(item.Name));
-            bool done = true;
-            if (!File.Exists(cached))
-                done = await Operate("Preparando a prévia de " + item.Name + "…", async () => {
-                    Directory.CreateDirectory(PreviewCache);
-                    await Files.WriteNew(engine, cached, staging => Paths.Reader("extract", Archive.File, item.Path, staging), false);
-                }, true);
+            string cached = PreviewFile(item);
+            bool done = await CachePreview(item, cached);
             if (!done || SingleSelection() != item)
                 return done;
             previewed = item;

@@ -160,7 +160,8 @@ namespace HoloStudio
                 if (!directory && (!ulong.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out size)
                     || !ulong.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out stored)))
                     throw new IOException("Resposta de listagem inválida.");
-                index.Add(fields[4], directory, size, stored, directory ? null : fields[3]);
+                // The compatibility engine lists "-" where a HOLO archive gives the entry's BLAKE3.
+                index.Add(fields[4], directory, size, stored, directory || fields[3] == "-" ? null : fields[3]);
             }
             foreach (List<Item> children in index.Children.Values)
                 children.Sort(Compare("Name", true));

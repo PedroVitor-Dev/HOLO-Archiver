@@ -706,14 +706,14 @@ namespace HoloStudio
         {
             previewTimer.Stop();
             Item item = SingleSelection();
-            if (Archive != null && !Archive.External && item != null && !item.IsDirectory && item != previewed && detailsPane.Visibility == Visibility.Visible)
+            if (PreviewsItself && item != null && !item.IsDirectory && item != previewed && detailsPane.Visibility == Visibility.Visible)
                 previewTimer.Start();
         }
 
         private async Task AutoPreview()
         {
             Item item = SingleSelection();
-            if (item == null || item.IsDirectory || item == previewed || detailsPane.Visibility != Visibility.Visible)
+            if (!PreviewsItself || item == null || item.IsDirectory || item == previewed || detailsPane.Visibility != Visibility.Visible)
                 return;
             if (busy) {
                 pendingPreview = true;
@@ -724,11 +724,13 @@ namespace HoloStudio
 
         internal async Task<bool> LoadPreview(Item item)
         {
-            if (Archive == null || Archive.External)
+            if (Archive == null)
                 return false;
             string kind = MediaKind(item.Name);
             if (kind != null && !item.IsHit)
                 return await LoadMedia(item, kind);
+            if (Archive.External)
+                return await LoadExternalText(item);
             pendingPreview = false;
             string text = null;
             bool done = await Operate("Carregando a prévia…", async () => {
@@ -737,13 +739,19 @@ namespace HoloStudio
             }, true);
             if (!done || SingleSelection() != item)
                 return done;
+            ShowTextPreview(item, text);
+            return true;
+        }
+
+        private void ShowTextPreview(Item item, string text)
+        {
             previewed = item;
             previewTitle.Text = item.IsHit ? "PRÉVIA A PARTIR DO BYTE " + item.Offset.ToString("N0", Format.Culture) : "PRÉVIA · ATÉ 16 KB";
             if (LooksBinary(text)) {
                 previewTitle.Text = "PRÉVIA";
                 ShowNote("Sem prévia de texto: o conteúdo é binário (" + item.TypeName + "). Use Extrair para abri-lo no programa adequado.");
                 loadPreview.Visibility = Visibility.Collapsed;
-                return true;
+                return;
             }
             ShowText();
             preview.Text = text.Length == 0 ? (item.Size == 0 ? "(arquivo vazio)" : "") : text;
@@ -753,7 +761,6 @@ namespace HoloStudio
                 preview.Select(0, hitsQuery.Length);
             if (item.Size > 16384 && !item.IsHit)
                 SetStatus("Prévia dos primeiros 16 KB de " + Format.Bytes(item.Size) + ".", Tone.Neutral);
-            return true;
         }
 
         internal string PreviewText { get { return preview.Text; } }
@@ -849,7 +856,9 @@ namespace HoloStudio
             detailsName.Text = item.Name;
             detailsKind.Text = item.TypeName;
             AddFact("Tamanho", SizeFact(item.Size));
-            AddFact("Comprimido", item.Stored == 0 && item.Size > 0 ? "0 bytes · conteúdo repetido" : StoredFact(item.Stored, item.Size));
+            // The compatibility engine does not report what each entry of a ZIP, 7z or RAR takes in the container.
+            if (!Archive.External)
+                AddFact("Comprimido", item.Stored == 0 && item.Size > 0 ? "0 bytes · conteúdo repetido" : StoredFact(item.Stored, item.Size));
             if (item.IsHit) {
                 AddFact("Posição", "byte " + item.Offset.ToString("N0", Format.Culture));
                 if (item.Semantic)
@@ -858,17 +867,13 @@ namespace HoloStudio
             AddFact("Pasta", item.Folder);
             if (item.Hash != null)
                 AddFact("BLAKE3", item.Hash, true);
-            if (Archive.External) {
-                ShowReport(null, null);
-                return;
-            }
             previewTitle.Visibility = Visibility.Visible;
             previewArea.Visibility = Visibility.Visible;
             if (item != previewed) {
                 ShowText();
                 previewTitle.Text = "PRÉVIA";
                 preview.Text = "";
-                if (busy || detailsPane.Visibility != Visibility.Visible)
+                if (busy || !PreviewsItself || detailsPane.Visibility != Visibility.Visible)
                     loadPreview.Visibility = Visibility.Visible;
             }
         }

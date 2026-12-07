@@ -137,7 +137,7 @@ Ative **Ferramentas → Montar .holo por duplo clique**. Se o HOLO Studio for o 
 
 ### Abrir, testar e extrair ZIP, 7z, TAR.GZ e RAR
 
-Use **Abrir** ou arraste o arquivo para o Studio. O programa mostra as pastas e arquivos sem gravá-los no disco. Use **Verificar** para testar a leitura ou **Extrair** para restaurar tudo ou a seleção. Em **Extrair para nova pasta** no Explorer, uma única raiz que já tem o nome do pacote não gera uma pasta repetida.
+Use **Abrir** ou arraste o arquivo para o Studio. O programa mostra as pastas e arquivos sem gravá-los no disco. Ao selecionar um item, o painel de detalhes mostra a prévia de fotos, vídeo, áudio e até 16 KB de texto. Para isso, o Studio extrai só aquele item para uma pasta temporária, apagada ao fechar a janela. A prévia de texto vale para itens de até 16 MB. Em arquivos compactados acima de 256 MB, a prévia espera o botão **Carregar prévia**, porque chegar a um item de um 7z sólido ou de um TAR.GZ pode exigir ler quase tudo antes dele. O tamanho comprimido de cada item não aparece nesses formatos. Use **Verificar** para testar a leitura ou **Extrair** para restaurar tudo ou a seleção. Em **Extrair para nova pasta** no Explorer, uma única raiz que já tem o nome do pacote não gera uma pasta repetida.
 
 O Studio usa a camada de [compatibilidade externa](compatibilidade.md), que documenta os formatos, as senhas pela CLI e a exportação ZIP/7z. A navegação depende da biblioteca libarchive do Windows ou de um 7-Zip configurado. Em versões antigas do Windows, a extração pelo Explorador ainda pode usar o tar.exe do sistema.
 
