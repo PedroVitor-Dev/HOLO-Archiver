@@ -41,12 +41,12 @@ impl ByteOrder {
         match self {
             Self::Z64 => {}
             Self::V64 => {
-                for pair in bytes.chunks_exact_mut(2) {
+                for pair in bytes.as_chunks_mut::<2>().0 {
                     pair.swap(0, 1);
                 }
             }
             Self::N64 => {
-                for word in bytes.chunks_exact_mut(4) {
+                for word in bytes.as_chunks_mut::<4>().0 {
                     word.reverse();
                 }
             }
@@ -140,4 +140,36 @@ fn copy_cartridge(
         offset += len as u64;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ByteOrder;
+
+    #[test]
+    fn every_byte_order_normalizes_to_big_endian() {
+        let big = *b"\x80\x37\x12\x40\x0f\x00\x00\x00\x80\x00\x04\x00";
+        let mut swapped = *b"\x37\x80\x40\x12\x00\x0f\x00\x00\x00\x80\x00\x04";
+        let mut little = *b"\x40\x12\x37\x80\x00\x00\x00\x0f\x00\x04\x00\x80";
+        for (bytes, order) in [(&big, "z64"), (&swapped, "v64"), (&little, "n64")] {
+            let detected = ByteOrder::from_magic(&bytes[..4]).map(|order| match order {
+                ByteOrder::Z64 => "z64",
+                ByteOrder::V64 => "v64",
+                ByteOrder::N64 => "n64",
+            });
+            assert_eq!(detected, Some(order));
+        }
+        ByteOrder::V64.normalize(&mut swapped);
+        ByteOrder::N64.normalize(&mut little);
+        assert_eq!(swapped, big);
+        assert_eq!(little, big);
+
+        // Bytes past the last whole pair or word stay as they are.
+        let mut odd = [1, 2, 3];
+        ByteOrder::V64.normalize(&mut odd);
+        assert_eq!(odd, [2, 1, 3]);
+        let mut tail = [1, 2, 3, 4, 5, 6];
+        ByteOrder::N64.normalize(&mut tail);
+        assert_eq!(tail, [4, 3, 2, 1, 5, 6]);
+    }
 }
