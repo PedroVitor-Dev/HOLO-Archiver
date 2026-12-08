@@ -84,6 +84,11 @@
   transition: color 500ms var(--ease);
 }
 
+/* Os pilares são a marca, em inglês, mesmo nas páginas da direita para a esquerda. */
+[dir='rtl'] .hero-line {
+  direction: ltr;
+}
+
 /* O pilar do passo atual da demonstração fica aceso; os outros recuam. */
 .hero[data-step='compress'] .hero-line:not([data-line='compress']),
 .hero[data-step='explore'] .hero-line:not([data-line='explore']) {
@@ -144,7 +149,8 @@
 
 @media (min-width: 1024px) {
   .demo {
-    padding: 24px var(--gutter) 32px 0;
+    padding-block: 24px 32px;
+    padding-inline: 0 var(--gutter);
   }
 }
 
@@ -547,7 +553,7 @@
   border-radius: 6px;
   background: none;
   color: var(--bone);
-  text-align: left;
+  text-align: start;
 }
 
 .panel-entry:hover {
@@ -587,7 +593,7 @@
 
   .panel-list {
     border-bottom: 0;
-    border-right: 1px solid var(--line);
+    border-inline-end: 1px solid var(--line);
   }
 }
 
@@ -734,7 +740,8 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  padding: 8px 12px 8px 10px;
+  padding-block: 8px;
+  padding-inline: 10px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   color: var(--smoke);
@@ -806,7 +813,7 @@
 .control-pressure output {
   color: var(--white);
   font-size: 0.8125rem;
-  text-align: right;
+  text-align: end;
 }
 
 .control-pressure input {

@@ -88,8 +88,16 @@ export async function textPath(
   size: number,
   weight: 500 | 700 | 800,
   tracking = 0,
+  maxWidth = Infinity,
 ): Promise<string> {
   const font = await archivo(weight);
+  // Frases longas de outros idiomas diminuem até caber na largura dada.
+  let width = 0;
+  for (const char of text) {
+    const advance = Number(font.charToGlyph(char).advanceWidth);
+    width += (Number.isFinite(advance) ? advance : font.unitsPerEm * 0.5) / font.unitsPerEm + tracking;
+  }
+  if (width * size > maxWidth) size = maxWidth / width;
   const scale = size / font.unitsPerEm;
   let cursor = x;
   let previous: ReturnType<Font['charToGlyph']> | null = null;
@@ -116,8 +124,15 @@ function random(seed: number): () => number {
   };
 }
 
-/** Imagem de 1200 por 630 para links compartilhados. */
-export async function shareImage(): Promise<Buffer> {
+export interface ShareText {
+  title1: string;
+  title2: string;
+  line1: string;
+  line2: string;
+}
+
+/** Imagem de 1200 por 630 para links compartilhados, com os textos de um idioma de escrita latina. */
+export async function shareImage(text: ShareText): Promise<Buffer> {
   const width = 1200;
   const height = 630;
   const cx = 880;
@@ -135,11 +150,11 @@ export async function shareImage(): Promise<Buffer> {
     );
   }
   const [title1, title2, title3, sub1, sub2, word] = await Promise.all([
-    textPath('Compactar era', 96, 288, 72, 800, -0.02),
-    textPath('só o começo.', 96, 364, 72, 800, -0.02),
+    textPath(text.title1, 96, 288, 72, 800, -0.02, 560),
+    textPath(text.title2, 96, 364, 72, 800, -0.02, 560),
     textPath('Compress. Explore. Rebuild. Recompile.', 96, 432, 26, 700),
-    textPath('Crie arquivos .holo e visualize o', 96, 532, 27, 500),
-    textPath('conteúdo antes de extrair.', 96, 568, 27, 500),
+    textPath(text.line1, 96, 532, 27, 500, 0, 560),
+    textPath(text.line2, 96, 568, 27, 500, 0, 560),
     textPath('HOLO Archiver', 160, 120, 30, 700),
   ]);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">

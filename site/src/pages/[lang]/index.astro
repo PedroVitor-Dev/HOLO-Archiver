@@ -1,0 +1,12 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Page from '../../components/Page.astro';
+import { locales } from '../../i18n/locales.ts';
+
+export const getStaticPaths: GetStaticPaths = () =>
+  locales.filter((locale) => locale.path).map((locale) => ({ params: { lang: locale.path }, props: { locale: locale.code } }));
+
+const { locale } = Astro.props as { locale: string };
+---
+
+<Page locale={locale} />

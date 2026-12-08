@@ -1,30 +1,34 @@
 ---
 // Uma área com abas e um palco compartilhado. As cenas carregam sob demanda (src/scripts/roadmap).
 import StatusBadge from './StatusBadge.astro';
-import { roadmap, statuses } from '../data/roadmap.ts';
-import type { Status } from '../data/roadmap.ts';
+import { roadmap, statusOrder } from '../data/roadmap.ts';
 import { links } from '../data/site.ts';
+import { messages } from '../i18n/index.ts';
 import '../styles/roadmap.css';
 
-const used = [...new Set(roadmap.map((item) => item.status))] as Status[];
-const order: Status[] = ['disponivel', 'parcial', 'em-desenvolvimento', 'planejado', 'pesquisa'];
-const legend = order.filter((status) => used.includes(status));
+interface Props {
+  locale: string;
+}
+
+const { locale } = Astro.props;
+const r = messages(locale).roadmap;
+const items = roadmap.map((item) => ({ ...item, ...r.items[item.id] }));
+const used = new Set(roadmap.map((item) => item.status));
+const legend = statusOrder.filter((status) => used.has(status));
+const [moreBefore, moreAfter] = r.more.split('{link}');
 ---
 
 <section id="roadmap" class="section roadmap" aria-labelledby="roadmap-title" data-roadmap>
   <div class="wrap">
     <div class="roadmap-head">
-      <h2 id="roadmap-title" class="section-title">Sete ideias em ação</h2>
-      <p class="section-lead">
-        Protótipos do que pode vir depois. Cada aba mostra a situação real no projeto, e as cenas usam arquivos
-        fictícios.
-      </p>
-      <ul class="roadmap-legend" aria-label="Como ler o status">
+      <h2 id="roadmap-title" class="section-title">{r.title}</h2>
+      <p class="section-lead">{r.lead}</p>
+      <ul class="roadmap-legend" aria-label={r.legend}>
         {
           legend.map((status) => (
             <li>
-              <StatusBadge status={status} />
-              <span class="legend-meaning">{statuses[status].meaning}</span>
+              <StatusBadge status={status} locale={locale} />
+              <span class="legend-meaning">{r.statuses[status].meaning}</span>
             </li>
           ))
         }
@@ -33,15 +37,15 @@ const legend = order.filter((status) => used.includes(status));
 
     <div class="roadmap-ui">
       <div class="roadmap-picker">
-        <label class="roadmap-select-label" for="roadmap-select">Recurso</label>
+        <label class="roadmap-select-label" for="roadmap-select">{r.picker}</label>
         <select id="roadmap-select" class="roadmap-select" data-roadmap-select>
-          {roadmap.map((item) => <option value={item.id}>{item.title}</option>)}
+          {items.map((item) => <option value={item.id}>{item.title}</option>)}
         </select>
       </div>
 
-      <div class="roadmap-tabs" role="tablist" aria-label="Recursos do roadmap" aria-orientation="vertical">
+      <div class="roadmap-tabs" role="tablist" aria-label={r.tabs} aria-orientation="vertical">
         {
-          roadmap.map((item, index) => (
+          items.map((item, index) => (
             <button
               type="button"
               role="tab"
@@ -53,7 +57,7 @@ const legend = order.filter((status) => used.includes(status));
               data-roadmap-tab={item.id}
             >
               <span class="roadmap-tab-title">{item.title}</span>
-              <StatusBadge status={item.status} />
+              <StatusBadge status={item.status} locale={locale} />
             </button>
           ))
         }
@@ -61,7 +65,7 @@ const legend = order.filter((status) => used.includes(status));
 
       <div class="roadmap-main">
         {
-          roadmap.map((item, index) => (
+          items.map((item, index) => (
             <div
               class="roadmap-panel"
               role="tabpanel"
@@ -72,7 +76,7 @@ const legend = order.filter((status) => used.includes(status));
             >
               <div class="rm-head">
                 <h3 class="rm-title">{item.title}</h3>
-                <StatusBadge status={item.status} />
+                <StatusBadge status={item.status} locale={locale} />
               </div>
               <p class="rm-benefit">{item.benefit}</p>
               <p class="rm-how">{item.how}</p>
@@ -82,14 +86,14 @@ const legend = order.filter((status) => used.includes(status));
           ))
         }
         <div class="roadmap-stage" data-roadmap-stage>
-          <p class="stage-loading">Carregando a cena…</p>
+          <p class="stage-loading">{r.loading}</p>
         </div>
         <p class="visually-hidden" aria-live="polite" data-roadmap-live></p>
       </div>
     </div>
 
     <p class="roadmap-more">
-      O roadmap técnico completo, com as etapas já entregues, está em <a href={links.roadmapDoc}>docs/roadmap.md</a>.
+      {moreBefore}<a href={links.roadmapDoc}>docs/roadmap.md</a>{moreAfter}
     </p>
   </div>
 </section>

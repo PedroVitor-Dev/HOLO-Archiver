@@ -3,76 +3,52 @@
 import { Picture } from 'astro:assets';
 import studioSearch from '../../../docs/images/studio-escuro.png';
 import studioRepair from '../../../docs/images/studio-verificacao.png';
-import { rarComparison } from '../data/benchmarks.ts';
+import { rarRows } from '../data/benchmarks.ts';
 import { links } from '../data/site.ts';
+import { formatNumber } from '../i18n/format.ts';
+import { messages } from '../i18n/index.ts';
+import { localeInfo } from '../i18n/locales.ts';
 
-const callouts = [
-  {
-    x: 70.5,
-    y: 20.4,
-    title: 'Busca dentro do arquivo',
-    text: 'Por texto exato ou por conceitos, com um índice gravado no próprio .holo.',
-  },
-  {
-    x: 19,
-    y: 33.5,
-    title: 'Resultados sem extrair',
-    text: 'A lista mostra onde cada trecho está e quão perto ele chega da busca.',
-  },
-  {
-    x: 76.5,
-    y: 61,
-    title: 'Prévia no painel',
-    text: 'Até 16 KB de texto. Fotos, vídeos e áudio também aparecem ali.',
-  },
+interface Props {
+  locale: string;
+}
+
+const locale = localeInfo(Astro.props.locale).code;
+const m = messages(locale);
+const f = m.features;
+const b = m.benchmarks;
+
+// Posição de cada marcação sobre a captura, em porcentagem.
+const pins = [
+  { x: 70.5, y: 20.4 },
+  { x: 19, y: 33.5 },
+  { x: 76.5, y: 61 },
 ];
+const callouts = f.callouts.map((callout, index) => ({ ...pins[index], ...callout }));
 
 const extras = [
-  {
-    title: 'ZIP, 7z, RAR e TAR.GZ',
-    text: 'Navegue pelas pastas, teste a integridade e extraia o pacote inteiro ou só a seleção.',
-    href: links.formats,
-    label: 'Consultar formatos e requisitos',
-  },
-  {
-    title: 'Menu HOLO no Explorador',
-    text: 'Escolha o destino e a proteção ou crie o .holo direto com os itens selecionados. No Windows 11, use Mostrar mais opções.',
-    href: links.studioGuide + '#usar-pelo-explorador-de-arquivos',
-    label: 'Ver comandos do Explorador',
-  },
-  {
-    title: 'ZIP e 7z em volumes',
-    text: 'Exporte pacotes pela CLI com o 7-Zip. Escolha o limite de cada volume quando precisar dividir um arquivo.',
-    href: links.formats + '#uso',
-    label: 'Ver exemplos de exportação',
-  },
-  {
-    title: 'Salvar pela unidade',
-    text: 'Na montagem gravável pela CLI, o HOLO acrescenta os blocos alterados e recalcula a proteção dos grupos afetados.',
-    href: links.incrementalFormat,
-    label: 'Ver como funciona a edição',
-  },
-  {
-    title: 'Snapshots incrementais',
-    text: 'Guarde a linha do tempo de uma pasta no mesmo .holo e escolha qual versão restaurar.',
-    href: links.snapshots,
-    label: 'Ver como restaurar uma versão',
-  },
-  {
-    title: 'Proteção adaptativa',
-    text: 'O modo Camaleão reserva mais proteção RaptorQ para documentos, bancos de dados e saves.',
-    href: links.chameleon,
-    label: 'Conhecer o modo Camaleão',
-  },
+  { ...f.extras.formats, href: links.formats },
+  { ...f.extras.explorer, href: links.studioGuide + '#usar-pelo-explorador-de-arquivos' },
+  { ...f.extras.volumes, href: links.formats + '#uso' },
+  { ...f.extras.write, href: links.incrementalFormat },
+  { ...f.extras.snapshots, href: links.snapshots },
+  { ...f.extras.chameleon, href: links.chameleon },
 ];
+
+const bytes = (value: number) => `${formatNumber(locale, value)} B`;
+const rows = rarRows.map((row) => ({
+  family: b.families[row.family],
+  holo: bytes(row.holo),
+  rar: bytes(row.rar),
+  ratio: `${formatNumber(locale, row.holo / row.rar, 2)}×`,
+}));
 ---
 
 <section id="recursos" class="section features" aria-labelledby="recursos-title">
   <div class="wrap">
-    <h2 id="recursos-title" class="section-title">O arquivo abre como uma pasta.</h2>
+    <h2 id="recursos-title" class="section-title">{f.title}</h2>
     <p class="section-lead">
-      Abra pacotes de outros compactadores no Studio. Em um .holo, você também pode buscar no
-      conteúdo e visualizar texto, imagens, áudio e vídeo sem extrair o arquivo inteiro.
+      {f.lead}
     </p>
 
     <figure class="capture">
@@ -82,7 +58,7 @@ const extras = [
           formats={['avif', 'webp']}
           widths={[640, 960, 1266]}
           sizes="(min-width: 1440px) 1266px, calc(100vw - 32px)"
-          alt="HOLO Studio no tema escuro: busca por conceitos por backup e restauração, três resultados e a prévia de relatorio-anual.md."
+          alt={f.searchAlt}
           loading="lazy"
         />
         {
@@ -93,7 +69,7 @@ const extras = [
           ))
         }
       </div>
-      <figcaption class="capture-caption">Captura real do HOLO Studio no tema escuro.</figcaption>
+      <figcaption class="capture-caption">{f.searchCaption}</figcaption>
       <ol class="callouts">
         {
           callouts.map((callout, index) => (
@@ -112,42 +88,28 @@ const extras = [
 
     <div class="repair">
       <div class="repair-copy">
-        <h3 class="block-title">Se o disco falhar, o HOLO tenta reconstruir.</h3>
-        <p>
-          Cada grupo de até 2 MiB leva símbolos de reparo RaptorQ, e cada bloco tem um hash BLAKE3. O HOLO devolve os
-          bytes exatos do original ou avisa que algo está errado.
-        </p>
+        <h3 class="block-title">{f.repairTitle}</h3>
+        <p>{f.repairText}</p>
         <table class="protection">
-          <caption class="visually-hidden">Níveis de proteção do formato 0.7</caption>
+          <caption class="visually-hidden">{f.protectionCaption}</caption>
           <thead>
             <tr>
-              <th scope="col">Proteção</th>
-              <th scope="col">Feita para reconstruir</th>
-              <th scope="col">Acréscimo</th>
+              {f.protectionColumns.map((column) => <th scope="col">{column}</th>)}
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <th scope="row">Normal, o padrão</th>
-              <td>cerca de 10% de cada grupo</td>
-              <td>cerca de 12%</td>
-            </tr>
-            <tr>
-              <th scope="row">Alta</th>
-              <td>cerca de 33% de cada grupo</td>
-              <td>cerca de 36%</td>
-            </tr>
-            <tr>
-              <th scope="row">Nenhuma</th>
-              <td>só detecta o dano</td>
-              <td>nenhum</td>
-            </tr>
+            {
+              f.protectionRows.map(([level, rebuilds, extra]) => (
+                <tr>
+                  <th scope="row">{level}</th>
+                  <td>{rebuilds}</td>
+                  <td>{extra}</td>
+                </tr>
+              ))
+            }
           </tbody>
         </table>
-        <p class="fine">
-          O acréscimo vale para dados que não comprimem. Reparar grava uma cópia sã, e Resgatar exporta o que ainda
-          estiver íntegro. A proteção não substitui backup.
-        </p>
+        <p class="fine">{f.repairFine}</p>
       </div>
       <figure class="capture capture-side">
         <div class="capture-frame">
@@ -156,11 +118,11 @@ const extras = [
             formats={['avif', 'webp']}
             widths={[640, 960, 1266]}
             sizes="(min-width: 1024px) 760px, calc(100vw - 32px)"
-            alt="HOLO Studio mostrando um arquivo danificado: o aviso diz que a proteção corrigiu danos e sugere Reparar para gravar uma cópia íntegra."
+            alt={f.repairAlt}
             loading="lazy"
           />
         </div>
-        <figcaption class="capture-caption">Captura real: a proteção corrigiu os danos e o Studio sugere Reparar.</figcaption>
+        <figcaption class="capture-caption">{f.repairCaption}</figcaption>
       </figure>
     </div>
 
@@ -178,24 +140,24 @@ const extras = [
 
     <div class="benchmark">
       <div class="benchmark-copy">
-        <h3 class="block-title">{rarComparison.title}</h3>
-        <p>{rarComparison.summary}</p>
-        <p class="fine">{rarComparison.context}</p>
+        <h3 class="block-title">{b.title}</h3>
+        <p>{b.summary}</p>
+        <p class="fine">{b.context}</p>
         <p class="fine">
-          <a href={links.performance}>Protocolo e números completos no GitHub</a>
+          <a href={links.performance}>{f.benchmarkLink}</a>
         </p>
       </div>
       <div class="benchmark-table">
         <table>
-          <caption class="visually-hidden">Tamanho final do HOLO 0.7 e do RAR sólido com 10% de recuperação</caption>
+          <caption class="visually-hidden">{f.benchmarkCaption}</caption>
           <thead>
             <tr>
-              {rarComparison.columns.map((column) => <th scope="col">{column}</th>)}
+              {b.columns.map((column) => <th scope="col">{column}</th>)}
             </tr>
           </thead>
           <tbody>
             {
-              rarComparison.rows.map((row) => (
+              rows.map((row) => (
                 <tr>
                   <th scope="row">{row.family}</th>
                   <td class="mono">{row.holo}</td>
@@ -217,6 +179,8 @@ const extras = [
   }
 
   .capture-frame {
+    /* As marcações seguem a captura, que não espelha em idiomas da direita para a esquerda. */
+    direction: ltr;
     position: relative;
     overflow: hidden;
     border: 1px solid var(--line);
@@ -345,7 +309,7 @@ const extras = [
   td {
     padding: 12px 12px 12px 0;
     border-bottom: 1px solid var(--line);
-    text-align: left;
+    text-align: start;
     vertical-align: top;
     font-weight: 400;
   }
@@ -371,12 +335,12 @@ const extras = [
 
   .benchmark-table td.mono {
     font-size: 0.8125rem;
-    text-align: right;
+    text-align: end;
     white-space: nowrap;
   }
 
   .benchmark-table thead th:not(:first-child) {
-    text-align: right;
+    text-align: end;
   }
 
   .extras {

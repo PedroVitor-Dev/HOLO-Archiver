@@ -1,6 +1,16 @@
 ---
 import Logo from './Logo.astro';
 import { links, nav } from '../data/site.ts';
+import { messages, pendingReview } from '../i18n/index.ts';
+import { localeHref, localeInfo, locales, storageKey } from '../i18n/locales.ts';
+
+interface Props {
+  locale: string;
+}
+
+const current = localeInfo(Astro.props.locale);
+const m = messages(current.code);
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
 
 <header class="site-header">
@@ -9,24 +19,52 @@ import { links, nav } from '../data/site.ts';
       <Logo height={30} />
       <span class="brand-name">HOLO Archiver</span>
     </a>
-    <nav class="site-nav" aria-label="Principal">
-      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-list">
-        <span class="nav-toggle-icon" aria-hidden="true"></span>
-        <span>Menu</span>
-      </button>
-      <ul id="nav-list" class="nav-list">
-        {
-          nav.map((item) => (
-            <li>
-              <a href={item.href}>{item.label}</a>
-            </li>
-          ))
-        }
-        <li class="nav-github">
-          <a href={links.github}>GitHub</a>
-        </li>
-      </ul>
-    </nav>
+    <div class="header-tools">
+      <details class="lang-menu" data-lang-menu data-storage-key={storageKey}>
+        <summary aria-label={`${m.language.choose}: ${current.name}`}>
+          <span class="lang-icon" aria-hidden="true"></span>
+          <span class="lang-current"><bdi dir={current.dir}>{current.name}</bdi></span>
+        </summary>
+        <div class="lang-panel">
+        <ul class="lang-list" aria-label={m.language.label}>
+          {
+            locales.map((item) => (
+              <li>
+                <a
+                  href={localeHref(base, item.code)}
+                  hreflang={item.code}
+                  lang={item.code}
+                  data-lang={item.code}
+                  aria-current={item.code === current.code ? 'true' : undefined}
+                >
+                  <bdi dir={item.dir}>{item.name}</bdi>
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+        {pendingReview(current.code) && <p class="lang-review">{m.language.review}</p>}
+        </div>
+      </details>
+      <nav class="site-nav" aria-label={m.nav.label}>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-list">
+          <span class="nav-toggle-icon" aria-hidden="true"></span>
+          <span>{m.nav.menu}</span>
+        </button>
+        <ul id="nav-list" class="nav-list">
+          {
+            nav.map((item) => (
+              <li>
+                <a href={item.href}>{m.nav[item.key]}</a>
+              </li>
+            ))
+          }
+          <li class="nav-github">
+            <a href={links.github}>GitHub</a>
+          </li>
+        </ul>
+      </nav>
+    </div>
   </div>
 </header>
 
@@ -55,6 +93,29 @@ import { links, nav } from '../data/site.ts';
   });
 
   desktop.addEventListener('change', () => setOpen(false));
+
+  // A escolha de idioma fica salva e vale mais que o idioma do navegador na próxima visita.
+  const langMenu = document.querySelector<HTMLDetailsElement>('[data-lang-menu]');
+  langMenu?.addEventListener('click', (event) => {
+    const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[data-lang]');
+    if (!link) return;
+    try {
+      localStorage.setItem(langMenu.dataset.storageKey ?? 'holo-lang', link.dataset.lang ?? '');
+    } catch {
+      // Sem armazenamento, a troca vale só para esta navegação.
+    }
+    event.preventDefault();
+    location.href = link.href + location.hash;
+  });
+  document.addEventListener('click', (event) => {
+    if (langMenu?.open && !langMenu.contains(event.target as Node)) langMenu.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && langMenu?.open) {
+      langMenu.open = false;
+      langMenu.querySelector('summary')?.focus();
+    }
+  });
 </script>
 
 <style>
@@ -98,6 +159,89 @@ import { links, nav } from '../data/site.ts';
     letter-spacing: -0.01em;
   }
 
+  .header-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .lang-menu {
+    position: relative;
+  }
+
+  .lang-menu summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline: 10px;
+    color: var(--smoke);
+    font-size: var(--text-sm);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .lang-menu summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .lang-menu summary:hover,
+  .lang-menu[open] summary {
+    color: var(--white);
+  }
+
+  .lang-icon {
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    background:
+      linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat,
+      radial-gradient(ellipse 45% 100% at center, transparent 60%, currentColor 62%, currentColor 70%, transparent 72%);
+  }
+
+  .lang-panel {
+    position: absolute;
+    inset-inline-end: 0;
+    top: calc(100% + 6px);
+    z-index: 60;
+    width: 240px;
+    padding: 6px;
+    background: var(--void);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+
+  .lang-list a {
+    display: flex;
+    min-height: 40px;
+    align-items: center;
+    padding-inline: 12px;
+    border-radius: 6px;
+    color: var(--bone);
+    text-decoration: none;
+  }
+
+  .lang-list a:hover,
+  .lang-list a:focus-visible {
+    background: rgb(255 255 255 / 0.08);
+    color: var(--white);
+  }
+
+  .lang-list a[aria-current='true'] {
+    color: var(--white);
+    font-weight: 650;
+  }
+
+  .lang-review {
+    margin: 6px 0 0;
+    padding: 10px 12px 6px;
+    border-top: 1px solid var(--line);
+    color: var(--smoke);
+    font-size: var(--text-sm);
+    line-height: 1.4;
+  }
+
   .nav-toggle {
     display: none;
   }
@@ -124,9 +268,9 @@ import { links, nav } from '../data/site.ts';
   }
 
   .nav-github {
-    margin-left: 12px;
-    padding-left: 12px;
-    border-left: 1px solid var(--line);
+    margin-inline-start: 12px;
+    padding-inline-start: 12px;
+    border-inline-start: 1px solid var(--line);
   }
 
   .nav-github a {
@@ -140,7 +284,8 @@ import { links, nav } from '../data/site.ts';
       align-items: center;
       gap: 10px;
       min-height: 44px;
-      padding: 0 4px 0 12px;
+      padding-block: 0;
+      padding-inline: 12px 4px;
       border: 0;
       background: none;
       color: var(--white);
@@ -224,7 +369,11 @@ import { links, nav } from '../data/site.ts';
     .nav-github {
       margin: 0;
       padding: 0;
-      border-left: 0;
+      border-inline-start: 0;
+    }
+
+    .lang-current {
+      display: none;
     }
 
     .nav-github a {

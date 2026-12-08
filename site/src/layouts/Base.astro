@@ -1,46 +1,103 @@
 ---
 import '../styles/global.css';
 import { meta } from '../data/site.ts';
+import { clientMessages, messages } from '../i18n/index.ts';
+import { defaultLocale, localeHref, localeInfo, locales, storageKey } from '../i18n/locales.ts';
+import { shareImageFile } from '../lib/share.ts';
 
+interface Props {
+  locale: string;
+}
+
+const locale = localeInfo(Astro.props.locale);
+const m = messages(locale.code);
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const asset = (file: string) => `${base}${file}`;
-const absolute = (file: string) => (Astro.site ? new URL(asset(file), Astro.site).href : asset(file));
+const absolute = (file: string) => (Astro.site ? new URL(file, Astro.site).href : file);
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : null;
+const shareImage = asset(shareImageFile(locale.code));
+const client = JSON.stringify(clientMessages(locale.code)).replace(/</g, '\\u003c');
+
+// Só a raiz, em português, escolhe o idioma sozinha: primeiro a escolha salva do visitante,
+// depois o idioma do navegador. As outras rotas respeitam o endereço aberto.
+const isDefault = locale.code === defaultLocale;
+const routes = Object.fromEntries(locales.map((item) => [item.code, localeHref(base, item.code)]));
 ---
 
 <!doctype html>
-<html lang="pt-BR">
+<html lang={locale.code} dir={locale.dir}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{meta.title}</title>
-    <meta name="description" content={meta.description} />
+    {
+      isDefault && (
+        <script is:inline define:vars={{ routes, storageKey, fallback: defaultLocale }}>
+          (function () {
+            var saved = null;
+            try {
+              saved = localStorage.getItem(storageKey);
+            } catch (error) {}
+            var target = saved && routes[saved] ? saved : null;
+            if (!target) {
+              var wanted = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+              target = fallback;
+              for (var i = 0; i < wanted.length; i++) {
+                var tag = String(wanted[i]).toLowerCase().replace(/_/g, '-');
+                var language = tag.split('-')[0];
+                if (language === 'zh') {
+                  if (/^zh-(hant|tw|hk|mo)\b/.test(tag)) continue;
+                  target = 'zh-Hans';
+                  break;
+                }
+                if (language === 'pt') break;
+                if (routes[language]) {
+                  target = language;
+                  break;
+                }
+              }
+            }
+            if (target !== fallback) location.replace(routes[target] + location.search + location.hash);
+          })();
+        </script>
+      )
+    }
+    <title>{m.meta.title}</title>
+    <meta name="description" content={m.meta.description} />
     <meta name="theme-color" content={meta.themeColor} />
     <meta name="color-scheme" content="dark" />
     <script is:inline>document.documentElement.classList.add('js');</script>
     {canonical && <link rel="canonical" href={canonical} />}
+    {
+      Astro.site &&
+        locales.map((item) => (
+          <link rel="alternate" hreflang={item.code} href={new URL(localeHref(base, item.code), Astro.site).href} />
+        ))
+    }
+    {Astro.site && <link rel="alternate" hreflang="x-default" href={new URL(base, Astro.site).href} />}
 
     <link rel="icon" type="image/png" sizes="32x32" href={asset('favicon-32.png')} />
     <link rel="icon" type="image/png" sizes="64x64" href={asset('favicon-64.png')} />
     <link rel="apple-touch-icon" href={asset('apple-touch-icon.png')} />
 
     <meta property="og:type" content="website" />
-    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:locale" content={locale.og} />
+    {locales.filter((item) => item.code !== locale.code).map((item) => <meta property="og:locale:alternate" content={item.og} />)}
     <meta property="og:site_name" content="HOLO Archiver" />
-    <meta property="og:title" content={meta.title} />
-    <meta property="og:description" content={meta.description} />
-    <meta property="og:image" content={absolute(meta.shareImage)} />
+    <meta property="og:title" content={m.meta.title} />
+    <meta property="og:description" content={m.meta.description} />
+    <meta property="og:image" content={absolute(shareImage)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Logo do HOLO Archiver, o título Compactar era só o começo., os pilares Compress, Explore, Rebuild e Recompile e uma esfera de vidro fumê." />
+    <meta property="og:image:alt" content={m.meta.ogAlt} />
     {canonical && <meta property="og:url" content={canonical} />}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={meta.title} />
-    <meta name="twitter:description" content={meta.description} />
-    <meta name="twitter:image" content={absolute(meta.shareImage)} />
+    <meta name="twitter:title" content={m.meta.title} />
+    <meta name="twitter:description" content={m.meta.description} />
+    <meta name="twitter:image" content={absolute(shareImage)} />
+    <script type="application/json" id="holo-i18n" set:html={client} />
   </head>
   <body>
-    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <a class="skip-link" href="#conteudo">{m.meta.skip}</a>
     <slot />
   </body>
 </html>

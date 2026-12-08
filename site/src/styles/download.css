@@ -33,7 +33,7 @@
   padding: 18px 30px;
   font-size: 1.1875rem;
   white-space: normal;
-  text-align: left;
+  text-align: start;
 }
 
 .dl-test {
@@ -75,7 +75,7 @@
 }
 
 .dl-sum {
-  margin-left: 6px;
+  margin-inline-start: 6px;
   color: var(--bone);
   font-size: 0.8125rem;
 }
@@ -89,8 +89,8 @@
 }
 
 .dl-notice {
-  padding-left: 14px;
-  border-left: 1px solid var(--white);
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--white);
 }
 
 .dl-hint {
@@ -120,7 +120,7 @@
 .dl-item.is-yours {
   margin-inline: -14px;
   padding-inline: 12px;
-  border-left: 2px solid var(--white);
+  border-inline-start: 2px solid var(--white);
   background: var(--graphite);
 }
 
@@ -164,7 +164,7 @@
 }
 
 .dl-item-links .dl-sum {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 .dl-verify {

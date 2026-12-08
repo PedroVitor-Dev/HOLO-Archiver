@@ -4,13 +4,15 @@
 //   HOLO_QA_BROWSER=caminho\do\navegador.exe node scripts/qa.ts
 //
 // Percorre a demonstração da esfera, as sete abas do roadmap, o menu do celular, a versão sem
-// WebGL, o movimento reduzido e a seção de download em 1440, 768 e 360 px. As capturas ficam
+// WebGL, o movimento reduzido e a seção de download em 1440, 768 e 360 px. Depois confere os
+// idiomas: escolha pelo navegador, escolha salva, seletor, lang, dir, hreflang e o árabe. As capturas ficam
 // em qa-output/. Termina com código 1 se alguma verificação falhar.
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import type { Browser, Page } from 'puppeteer-core';
+import { locales } from '../src/i18n/locales.ts';
 
 const url = process.argv[2] ?? 'http://localhost:4321/';
 const out = new URL('../qa-output/', import.meta.url);
@@ -41,6 +43,11 @@ async function shot(page: Page, name: string, fullPage = false) {
   await page.screenshot({ path: fileFor(name), fullPage });
 }
 
+/** Fixa o idioma salvo antes de cada carregamento, para a raiz não trocar pelo idioma do navegador. */
+async function pinLanguage(page: Page, code = 'pt-BR') {
+  await page.evaluateOnNewDocument((value) => localStorage.setItem('holo-lang', value), code);
+}
+
 async function phase(page: Page, value: string, timeout = 8000) {
   await page.waitForFunction((v) => document.querySelector<HTMLElement>('[data-demo]')?.dataset.phase === v, { timeout }, value);
 }
@@ -56,6 +63,7 @@ async function open(browser: Browser, width: number, height: number, mobile: boo
     if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
   });
   await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile });
+  await pinLanguage(page);
   await page.goto(url + query, { waitUntil: 'networkidle0' });
   return { page, errors };
 }
@@ -120,7 +128,7 @@ async function demoFlow(page: Page, label: string, expectRenderer: 'gl' | 'css',
   }));
   check(sealed.focus === 'open', `${label}: o foco vai para Abrir exemplo.holo`);
   check(sealed.label?.includes('exemplo.holo'), `${label}: aparece exemplo.holo`);
-  check(sealed.step === 'open', `${label}: o título destaca Abra.`);
+  check(sealed.step === 'explore', `${label}: os pilares destacam Explore.`);
 
   await page.click('[data-action="open"]');
   await phase(page, 'open');
@@ -222,6 +230,85 @@ async function roadmapFlow(page: Page, label: string, mobile: boolean) {
   }
 }
 
+/** Abre a raiz numa sessão limpa, com os idiomas do navegador e a escolha salva dados. */
+async function landing(browser: Browser, languages: string[], saved?: string) {
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
+  await page.evaluateOnNewDocument(
+    (wanted, choice) => {
+      Object.defineProperty(navigator, 'languages', { get: () => wanted });
+      Object.defineProperty(navigator, 'language', { get: () => wanted[0] ?? '' });
+      if (choice) localStorage.setItem('holo-lang', choice);
+    },
+    languages,
+    saved ?? '',
+  );
+  await page.goto(url, { waitUntil: 'networkidle0' });
+  const landed = await page.evaluate(() => document.documentElement.lang);
+  await context.close();
+  return landed;
+}
+
+async function languageFlow(browser: Browser) {
+  const root = new URL(url);
+  // Padrão pelo navegador, português quando o idioma não é suportado, e a escolha salva vence.
+  check((await landing(browser, ['es-MX', 'en'])) === 'es', 'idioma: navegador em es-MX abre o espanhol');
+  check((await landing(browser, ['zh-CN'])) === 'zh-Hans', 'idioma: navegador em zh-CN abre o chinês simplificado');
+  check((await landing(browser, ['zh-TW', 'en-GB'])) === 'en', 'idioma: zh-TW passa para a próxima preferência');
+  check((await landing(browser, ['ja-JP', 'de'])) === 'pt-BR', 'idioma: sem idioma suportado, fica o português');
+  check((await landing(browser, ['ar-EG'], 'fr')) === 'fr', 'idioma: a escolha salva vale mais que o navegador');
+  check((await landing(browser, ['fr-FR'], 'pt-BR')) === 'pt-BR', 'idioma: escolher português fica salvo');
+
+  const context = await browser.createBrowserContext();
+  for (const locale of locales) {
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.setViewport({ width: 360, height: 780, isMobile: true, hasTouch: true });
+    await page.evaluateOnNewDocument((value) => localStorage.setItem('holo-lang', value), locale.code);
+    const address = new URL(locale.path ? `${locale.path}/` : '', root).href;
+    await page.goto(address, { waitUntil: 'networkidle0' });
+    const info = await page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      dir: document.documentElement.dir,
+      alternates: document.querySelectorAll('link[rel="alternate"][hreflang]').length,
+      title: document.title,
+    }));
+    check(info.lang === locale.code && info.dir === locale.dir, `${locale.code}: lang e dir corretos (${info.lang}, ${info.dir})`);
+    check(info.alternates === 0 || info.alternates === locales.length + 1, `${locale.code}: hreflang para os ${locales.length} idiomas e x-default`);
+    await noOverflow(page, `${locale.code} em 360 px`);
+    await page.evaluate(() => document.getElementById('roadmap')?.scrollIntoView());
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await noOverflow(page, `${locale.code} com o roadmap carregado`);
+    if (locale.dir === 'rtl') {
+      await page.setViewport({ width: 1440, height: 900 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await shot(page, `${locale.path}-1440-primeira-dobra`);
+      await noOverflow(page, `${locale.code} em 1440 px`);
+      await shot(page, `${locale.path}-1440-pagina`, true);
+    }
+    check(errors.length === 0, `${locale.code}: sem erros no console${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+    await page.close();
+  }
+
+  // O seletor troca de idioma e guarda a escolha.
+  const page = await context.newPage();
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.evaluateOnNewDocument(() => {
+    if (!localStorage.getItem('holo-lang')) localStorage.setItem('holo-lang', 'pt-BR');
+  });
+  await page.goto(url, { waitUntil: 'networkidle0' });
+  await page.click('.lang-menu summary');
+  await shot(page, 'seletor-de-idioma');
+  await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), page.click('a[data-lang="ar"]')]);
+  const switched = await page.evaluate(() => ({ lang: document.documentElement.lang, saved: localStorage.getItem('holo-lang') }));
+  check(switched.lang === 'ar' && switched.saved === 'ar', 'seletor: escolher árabe abre /ar/ e salva a escolha');
+  await page.goto(url, { waitUntil: 'networkidle0' });
+  check((await page.evaluate(() => document.documentElement.lang)) === 'ar', 'seletor: a raiz respeita a escolha salva');
+  await context.close();
+}
+
 async function run() {
   await mkdir(out, { recursive: true });
   const browser = await puppeteer.launch({
@@ -298,10 +385,12 @@ async function run() {
     const page = await browser.newPage();
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.setViewport({ width: 360, height: 780, isMobile: true, hasTouch: true });
+    await pinLanguage(page);
     await page.goto(url, { waitUntil: 'networkidle0' });
     await demoFlow(page, 'movimento-reduzido', 'css', false);
     await page.close();
   }
+  await languageFlow(browser);
   await browser.close();
 
   // Sem WebGL.
@@ -309,6 +398,7 @@ async function run() {
   {
     const page = await plain.newPage();
     await page.setViewport({ width: 768, height: 1024 });
+    await pinLanguage(page);
     await page.goto(url, { waitUntil: 'networkidle0' });
     await demoFlow(page, 'sem-webgl', 'css');
     await page.close();

@@ -1,8 +1,23 @@
 ---
 import FileIcon from './FileIcon.astro';
-import { archiveSize, demo, demoFiles, formatMB, ratio } from '../data/demo.ts';
+import { archiveSize, demoFiles, ratio } from '../data/demo.ts';
 import type { DemoFileId } from '../data/demo.ts';
 import { license } from '../data/site.ts';
+import { fill, formatMB, plural } from '../i18n/format.ts';
+import { messages } from '../i18n/index.ts';
+import { localeInfo } from '../i18n/locales.ts';
+
+interface Props {
+  locale: string;
+}
+
+const locale = localeInfo(Astro.props.locale).code;
+const m = messages(locale);
+const demo = m.demo;
+const files = demoFiles(demo);
+const mb = (value: number) => formatMB(locale, value);
+const [subBefore, subAfter] = m.hero.sub.split('{holo}');
+const [openBefore, openAfter] = demo.open.split('{archive}');
 import { itemPose } from '../scripts/demo/shape.ts';
 import '../styles/demo.css';
 
@@ -35,20 +50,20 @@ const particles = Array.from({ length: 46 }, () => {
 <section class="hero" id="topo" data-hero data-step="">
   <div class="hero-backdrop" aria-hidden="true" data-backdrop></div>
   <div class="hero-copy">
-    <h1 class="hero-title">Compactar era só o começo.</h1>
+    <h1 class="hero-title">{m.hero.title}</h1>
     <p class="hero-pillars">
       <span class="hero-line" data-line="compress">Compress.</span>
       <span class="hero-line" data-line="explore">Explore.</span>
       <span class="hero-line">Rebuild.</span>
       <span class="hero-line">Recompile.</span>
     </p>
-    <p class="hero-sub">Crie <span class="mono">.holo</span> e abra ZIP, 7z, RAR e TAR.GZ antes de extrair.</p>
+    <p class="hero-sub">{subBefore}<span class="mono">.holo</span>{subAfter}</p>
     <div class="hero-ctas">
-      <a class="btn btn-primary" href="#download">Baixar HOLO</a>
-      <a class="btn" href="#demo" data-demo-start>Testar a demo</a>
+      <a class="btn btn-primary" href="#download">{m.hero.download}</a>
+      <a class="btn" href="#demo" data-demo-start>{m.hero.tryDemo}</a>
     </div>
     <p class="hero-meta">
-      Código aberto sob a {license.short}. Funciona sem internet.
+      {fill(m.hero.meta, { license: license.short })}
     </p>
   </div>
 
@@ -68,7 +83,7 @@ const particles = Array.from({ length: 46 }, () => {
     </div>
 
     <div class="stage" data-stage>
-      <p class="stage-hint" aria-hidden="true">Arraste para girar</p>
+      <p class="stage-hint" aria-hidden="true">{demo.dragHint}</p>
       <div class="orb" aria-hidden="true" data-orb>
         <div class="orb-core">
           <div class="orb-shell"></div>
@@ -79,24 +94,24 @@ const particles = Array.from({ length: 46 }, () => {
         </div>
         <div class="orb-item orb-item-pdf" data-item="pdf" style={rest('pdf')}>
           <span class="thumb-page"><i></i><i></i><i></i><i></i><b>PDF</b></span>
-          <span class="mono">relatorio.pdf</span>
+          <span class="mono">{demo.file.pdf.name}</span>
         </div>
         <div class="orb-item orb-item-image" data-item="image" style={rest('image')}>
           <img src={`${base}demo/orla.jpg`} alt="" width="120" height="80" decoding="async" />
-          <span class="mono">orla.jpg</span>
+          <span class="mono">{demo.file.image.name}</span>
         </div>
         <div class="orb-item orb-item-video" data-item="video" style={rest('video')}>
           <span class="thumb-video">
             <img src={`${base}demo/timelapse-poster.jpg`} alt="" width="120" height="80" decoding="async" />
             <FileIcon kind="video" size={22} />
           </span>
-          <span class="mono">timelapse.mp4</span>
+          <span class="mono">{demo.file.video.name}</span>
         </div>
       </div>
 
       <div class="sealed" data-sealed hidden>
         <p class="sealed-name mono">{demo.archiveName}</p>
-        <p class="sealed-size"><span class="mono" data-archive-size>{archiveSize(demoFiles)}</span></p>
+        <p class="sealed-size"><span class="mono" data-archive-size>{archiveSize(locale, files)}</span></p>
         <p class="sealed-note">{demo.sizeNote}</p>
       </div>
 
@@ -106,9 +121,9 @@ const particles = Array.from({ length: 46 }, () => {
           <span class="panel-meta" data-panel-meta></span>
         </div>
         <div class="panel-body">
-          <div class="panel-list" role="tablist" aria-label="Conteúdo de exemplo.holo" aria-orientation="vertical">
+          <div class="panel-list" role="tablist" aria-label={fill(demo.contents, { archive: demo.archiveName })} aria-orientation="vertical">
             {
-              demoFiles.map((file, index) => (
+              files.map((file, index) => (
                 <button
                   type="button"
                   role="tab"
@@ -121,20 +136,20 @@ const particles = Array.from({ length: 46 }, () => {
                 >
                   <FileIcon kind={file.id} size={18} />
                   <span class="mono entry-name">{file.name}</span>
-                  <span class="mono entry-size">{formatMB(file.sizeMB)}</span>
+                  <span class="mono entry-size">{mb(file.sizeMB)}</span>
                 </button>
               ))
             }
           </div>
           <div id="panel-preview" class="panel-preview" role="tabpanel" aria-labelledby="entry-pdf" tabindex="0" data-preview>
             {
-              demoFiles.map((file, index) => (
+              files.map((file, index) => (
                 <div class="preview" data-preview-for={file.id} hidden={index !== 0}>
                   <div class:list={['preview-media', `preview-${file.id}`]}>
                     {file.id === 'pdf' && (
-                      <div class="pdf-page" role="img" aria-label="Página de exemplo de um relatório em PDF">
-                        <p class="pdf-kicker">Relatório trimestral</p>
-                        <p class="pdf-title">Acervo digital 2026</p>
+                      <div class="pdf-page" role="img" aria-label={demo.pdfAria}>
+                        <p class="pdf-kicker">{demo.pdfKicker}</p>
+                        <p class="pdf-title">{demo.pdfTitle}</p>
                         <span class="pdf-line" />
                         <span class="pdf-line" />
                         <span class="pdf-line short" />
@@ -151,7 +166,7 @@ const particles = Array.from({ length: 46 }, () => {
                     {file.id === 'image' && (
                       <img
                         src={`${base}demo/orla.jpg`}
-                        alt="Foto fictícia em tons de cinza: o mar ao entardecer visto de um calçadão de ondas."
+                        alt={demo.imageAlt}
                         width="1200"
                         height="800"
                         loading="lazy"
@@ -169,25 +184,25 @@ const particles = Array.from({ length: 46 }, () => {
                         loop
                         playsinline
                         preload="none"
-                        aria-label="Vídeo fictício: pôr do sol acelerado numa orla"
+                        aria-label={demo.videoAria}
                       />
                     )}
-                    {file.preview.support === 'concept' && <span class="tag-concept">Conceito</span>}
+                    {file.preview.support === 'concept' && <span class="tag-concept">{demo.concept}</span>}
                   </div>
                   <p class="preview-note">{file.preview.note}</p>
                   <dl class="preview-details">
                     <div>
-                      <dt>Tipo</dt>
+                      <dt>{demo.type}</dt>
                       <dd>{file.type}</dd>
                     </div>
                     <div>
-                      <dt>Tamanho</dt>
-                      <dd class="mono">{formatMB(file.sizeMB)}</dd>
+                      <dt>{demo.size}</dt>
+                      <dd class="mono">{mb(file.sizeMB)}</dd>
                     </div>
                     <div>
-                      <dt>Comprimido</dt>
+                      <dt>{demo.compressed}</dt>
                       <dd class="mono">
-                        {formatMB(file.storedMB)} ({ratio(file)})
+                        {mb(file.storedMB)} ({ratio(file)})
                       </dd>
                     </div>
                     <div>
@@ -207,15 +222,15 @@ const particles = Array.from({ length: 46 }, () => {
 
     <div class="controls" data-controls>
       <fieldset class="control-files" data-files>
-        <legend>{'Arquivos de exemplo'}</legend>
+        <legend>{demo.files}</legend>
         <div class="file-toggles">
           {
-            demoFiles.map((file) => (
+            files.map((file) => (
               <label class="file-toggle">
                 <input type="checkbox" checked value={file.id} data-file />
                 <FileIcon kind={file.id} size={18} />
                 <span class="mono file-name">{file.name}</span>
-                <span class="mono file-size">{formatMB(file.sizeMB)}</span>
+                <span class="mono file-size">{mb(file.sizeMB)}</span>
               </label>
             ))
           }
@@ -223,7 +238,7 @@ const particles = Array.from({ length: 46 }, () => {
       </fieldset>
 
       <div class="control-pressure">
-        <label for="pressure">Pressão</label>
+        <label for="pressure">{demo.pressure}</label>
         <input
           id="pressure"
           type="range"
@@ -238,14 +253,14 @@ const particles = Array.from({ length: 46 }, () => {
       </div>
 
       <div class="control-actions">
-        <button type="button" class="btn btn-primary" data-action="compress">Compactar</button>
+        <button type="button" class="btn btn-primary" data-action="compress">{demo.compress}</button>
         <button type="button" class="btn btn-primary" data-action="open" hidden>
-          Abrir <span class="mono">{demo.archiveName}</span>
+          {openBefore}<span class="mono">{demo.archiveName}</span>{openAfter}
         </button>
-        <button type="button" class="btn btn-quiet" data-action="reset" hidden>Reiniciar</button>
+        <button type="button" class="btn btn-quiet" data-action="reset" hidden>{demo.reset}</button>
       </div>
 
-      <p class="demo-status" role="status" data-status>3 arquivos na esfera. Compacte ou aumente a pressão.</p>
+      <p class="demo-status" role="status" data-status>{plural(locale, files.length, demo.statusLoose)}</p>
     </div>
   </section>
 </section>

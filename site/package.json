@@ -10,12 +10,13 @@
   "scripts": {
     "dev": "astro dev",
     "releases": "node scripts/sync-releases.ts",
-    "check": "astro check",
-    "build": "node scripts/sync-releases.ts && astro check && astro build",
-    "build:offline": "astro check && astro build",
+    "check": "node scripts/check-i18n.ts && astro check",
+    "build": "node scripts/sync-releases.ts && node scripts/check-i18n.ts && astro check && astro build",
+    "build:offline": "node scripts/check-i18n.ts && astro check && astro build",
     "preview": "astro preview",
     "demo-assets": "node scripts/make-demo-assets.ts",
-    "qa": "node scripts/qa.ts"
+    "qa": "node scripts/qa.ts",
+    "i18n": "node scripts/check-i18n.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.0",

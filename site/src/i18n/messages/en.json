@@ -1,0 +1,421 @@
+{
+  "_meta": {
+    "language": "English",
+    "review": "pending",
+    "note": "Machine translation from pt-BR. Pending review by a native speaker."
+  },
+  "meta": {
+    "title": "HOLO Archiver: compressing was just the beginning",
+    "description": "Open-source archiver. Create .holo files, open ZIP, 7z, RAR and TAR.GZ, mount archives as virtual drives and recover damaged data.",
+    "ogAlt": "HOLO Archiver logo, the headline Compressing was just the beginning., the pillars Compress, Explore, Rebuild and Recompile and a smoked-glass sphere.",
+    "skip": "Skip to content"
+  },
+  "share": {
+    "title1": "Compressing was",
+    "title2": "just the beginning.",
+    "line1": "Create .holo archives and preview",
+    "line2": "their contents before extracting."
+  },
+  "language": {
+    "label": "Language",
+    "choose": "Choose language",
+    "review": "Machine translation, pending review by a native speaker."
+  },
+  "nav": {
+    "label": "Main",
+    "menu": "Menu",
+    "demo": "Demo",
+    "features": "Features",
+    "games": "Games",
+    "roadmap": "Roadmap",
+    "download": "Download"
+  },
+  "hero": {
+    "title": "Compressing was just the beginning.",
+    "sub": "Create {holo} files and open ZIP, 7z, RAR and TAR.GZ before extracting.",
+    "download": "Download HOLO",
+    "tryDemo": "Try the demo",
+    "meta": "Open source under the {license}. Works offline."
+  },
+  "demo": {
+    "label": "Interactive demo",
+    "archiveName": "example.holo",
+    "disclaimer": "Fictional files bundled with the site. Sizes are illustrative.",
+    "sizeNote": "Illustrative, with normal protection. Photos and videos are already compressed and barely shrink.",
+    "dragHint": "Drag to rotate",
+    "contents": "Contents of {archive}",
+    "pdfAria": "Sample page of a PDF report",
+    "pdfKicker": "Quarterly report",
+    "pdfTitle": "Digital collection 2026",
+    "imageAlt": "Fictional grayscale photo: the sea at dusk seen from a wave-patterned boardwalk.",
+    "videoAria": "Fictional video: sped-up sunset over a waterfront",
+    "concept": "Concept",
+    "type": "Type",
+    "size": "Size",
+    "compressed": "Compressed",
+    "files": "Sample files",
+    "pressure": "Pressure",
+    "compress": "Compress",
+    "compressing": "Compressing…",
+    "open": "Open {archive}",
+    "reset": "Start over",
+    "glAria": "3D sphere with the sample files. Drag or use the arrow keys to rotate; Home returns to the front.",
+    "panelMeta": { "one": "{count} file, {size} (illustrative)", "other": "{count} files, {size} (illustrative)" },
+    "statusEmpty": "The sphere is empty. Select at least one file to compress.",
+    "statusLoose": { "one": "{count} file in the sphere. Compress it or raise the pressure.", "other": "{count} files in the sphere. Compress them or raise the pressure." },
+    "statusCompressing": "Compressing the files into {archive}.",
+    "statusSealed": "{archive} is ready to open.",
+    "statusOpening": "Opening {archive}.",
+    "statusOpen": "{archive} is open. Choose a file to preview it.",
+    "statusReset": "The demo is back at the start, with the 3 files in the sphere.",
+    "file": {
+      "pdf": {
+        "name": "report.pdf",
+        "type": "PDF document",
+        "note": "Concept. HOLO Studio does not preview PDF yet: today it shows size, ratio and BLAKE3 and extracts just this file."
+      },
+      "image": {
+        "name": "waterfront.jpg",
+        "type": "JPEG image",
+        "note": "Just like in HOLO Studio: the photo shows up in the panel without extracting the file."
+      },
+      "video": {
+        "name": "timelapse.mp4",
+        "type": "MP4 video",
+        "note": "Just like in HOLO Studio: the video plays in the panel without extracting the file."
+      }
+    }
+  },
+  "features": {
+    "title": "The archive opens like a folder.",
+    "lead": "Open archives from other tools in the Studio. In a .holo file you can also search the contents and preview text, images, audio and video without extracting the whole archive.",
+    "searchAlt": "HOLO Studio in the dark theme: a concept search for backup and restore, three results and a preview of relatorio-anual.md.",
+    "searchCaption": "Real screenshot of HOLO Studio in the dark theme.",
+    "callouts": [
+      { "title": "Search inside the archive", "text": "By exact text or by concept, with an index stored in the .holo file itself." },
+      { "title": "Results without extracting", "text": "The list shows where each passage is and how closely it matches the search." },
+      { "title": "Preview in the panel", "text": "Up to 16 KB of text. Photos, videos and audio show up there too." }
+    ],
+    "repairTitle": "If the disk fails, HOLO tries to rebuild.",
+    "repairText": "Each group of up to 2 MiB carries RaptorQ repair symbols, and each block has a BLAKE3 hash. HOLO returns the exact original bytes or tells you that something is wrong.",
+    "protectionCaption": "Protection levels of format 0.7",
+    "protectionColumns": ["Protection", "Designed to rebuild", "Overhead"],
+    "protectionRows": [
+      ["Normal, the default", "about 10% of each group", "about 12%"],
+      ["High", "about 33% of each group", "about 36%"],
+      ["None", "only detects damage", "none"]
+    ],
+    "repairFine": "The overhead applies to data that does not compress. Repair writes a healthy copy, and Salvage exports whatever is still intact. Protection is not a substitute for backups.",
+    "repairAlt": "HOLO Studio showing a damaged archive: the notice says protection fixed the damage and suggests Repair to write an intact copy.",
+    "repairCaption": "Real screenshot: protection fixed the damage and the Studio suggests Repair.",
+    "extras": {
+      "formats": { "title": "ZIP, 7z, RAR and TAR.GZ", "text": "Browse folders, test integrity and extract the whole archive or just the selection.", "label": "See formats and requirements" },
+      "explorer": { "title": "HOLO menu in File Explorer", "text": "Choose the destination and protection, or create the .holo straight from the selected items. On Windows 11, use Show more options.", "label": "See the File Explorer commands" },
+      "volumes": { "title": "Split ZIP and 7z volumes", "text": "Export archives from the CLI with 7-Zip. Set a volume size whenever you need to split a file.", "label": "See export examples" },
+      "write": { "title": "Save through the drive", "text": "With a writable mount from the CLI, HOLO appends the changed blocks and recomputes protection for the affected groups.", "label": "See how editing works" },
+      "snapshots": { "title": "Incremental snapshots", "text": "Keep a folder's timeline in the same .holo and choose which version to restore.", "label": "See how to restore a version" },
+      "chameleon": { "title": "Adaptive protection", "text": "Chameleon mode reserves more RaptorQ protection for documents, databases and saves.", "label": "Meet Chameleon mode" }
+    },
+    "benchmarkLink": "Full protocol and numbers on GitHub",
+    "benchmarkCaption": "Final size of HOLO 0.7 and solid RAR with 10% recovery record"
+  },
+  "benchmarks": {
+    "title": "Where RAR still wins",
+    "summary": "On the bench, RAR produced smaller archives in all six families measured. The project's goal is to come in at least 25% below it for text, code and logs without turning protection off.",
+    "context": "HOLO 1.1.0 with normal protection against RAR 7.23 with -m5 -s -rr10%, in one warm-cache run on a Ryzen 7 5700X with Windows 11. Both reserve similar repair budgets, but recovery capability was not compared in this run.",
+    "columns": ["Family", "HOLO 0.7", "Solid RAR", "HOLO ÷ RAR"],
+    "families": {
+      "mixed": "Mixed",
+      "small": "Small files",
+      "versions": "Versions",
+      "logs": "Logs",
+      "media": "Media",
+      "entropy": "High entropy"
+    }
+  },
+  "games": {
+    "title": "From cartridge to executable.",
+    "lead": "Version 1.3.0 exports Game Boy Advance and Nintendo 64 games on Windows x64. Customize the cover, the icon and the menu. To play, open the executable and select your original ROM.",
+    "alt": "Menu of the Nintendo 64 executable with the HOLO brand and the Start game and Settings buttons.",
+    "caption": "Executable built with the HOLO diagnostic cartridge.",
+    "gbaText": "Translates ARM and Thumb code. Use a Clang for Windows x64 to build the executable.",
+    "gbaLink": "See the GBA setup",
+    "n64Text": "Recompiles MIPS while the game runs and offers 4:3 or 16:9. For a static port, export C with an ELF or the cartridge's symbol table.",
+    "n64Link": "See the Nintendo 64 workflow",
+    "controls": "Both include remappable keyboard and gamepad, an FPS cap, VSync, 4× fast-forward with audio and 12 save-state slots."
+  },
+  "roadmap": {
+    "title": "Seven ideas in action",
+    "lead": "Prototypes of what could come next. Each tab shows the real status in the project, and the scenes use fictional files.",
+    "legend": "How to read the status",
+    "picker": "Feature",
+    "tabs": "Roadmap features",
+    "loading": "Loading the scene…",
+    "more": "The full technical roadmap, including the stages already delivered, is in {link}.",
+    "statuses": {
+      "disponivel": { "label": "Available", "meaning": "Already shipped in a release." },
+      "parcial": { "label": "Partial", "meaning": "Part of it has shipped in a release." },
+      "em-desenvolvimento": { "label": "In development", "meaning": "Exists in code, not released yet." },
+      "planejado": { "label": "Planned", "meaning": "In the plans, no code yet." },
+      "pesquisa": { "label": "Research", "meaning": "A proposal to validate before any promise." }
+    },
+    "items": {
+      "mount": {
+        "title": "Virtual drive",
+        "benefit": "Use the files in a .holo from any program without extracting anything.",
+        "how": "HOLO mounts the archive with WinFsp on Windows or FUSE on Linux and reads the blocks each program asks for.",
+        "note": "The Studio mounts read-only on Windows. The CLI can also edit and publish the changes back into the .holo with --write.",
+        "action": "Mount project.holo"
+      },
+      "snapshots": {
+        "title": "Incremental snapshots",
+        "benefit": "Keep several versions of a folder in the same archive and go back to any of them.",
+        "how": "Each new version reuses the blocks that match earlier ones and writes only what changed.",
+        "note": "Format 0.8 writes incremental generations. Explicit capture, history by date and restore are already implemented for an upcoming release.",
+        "action": "Pick a version on the timeline"
+      },
+      "p2p": {
+        "title": "P2P sharing",
+        "benefit": "Send a large .holo straight to someone else, with no server in between.",
+        "how": "Each block travels with its own hash. If the connection drops, the transfer resumes from the last verified block.",
+        "note": "An idea under study. Transport, discovery and trust between computers still need to be defined.",
+        "action": "Start transfer"
+      },
+      "chameleon": {
+        "title": "Chameleon mode",
+        "benefit": "Protect what is irreplaceable more and spend less space on what you can download again.",
+        "how": "RaptorQ redundancy changes with the file type. Shared blocks follow the highest priority.",
+        "note": "Already implemented in code for the next release. The scene shows the three parity targets before metadata and margin.",
+        "action": "Adjust the priority of the document and the video"
+      },
+      "search": {
+        "title": "Semantic search and offline OCR",
+        "benefit": "Find a file by what it says, even without remembering its name.",
+        "how": "An index stored in the .holo itself answers without internet. OCR would extend search to the text in images.",
+        "note": "Concept search already works for TXT, Markdown, logs, CSV, JSON and JSONL. Reading text in images (OCR) is still a plan.",
+        "action": "Search “pharmacy receipt”"
+      },
+      "vault": {
+        "title": "Post-quantum encryption and Dual Vault",
+        "benefit": "A single archive with two separate accesses, where each password opens only its own contents.",
+        "how": "Each access would have its own key, protected by a standardized post-quantum algorithm such as ML-KEM.",
+        "note": "A research proposal. Today .holo has no encryption: whoever has the file can read its contents. No security guarantee holds before a public specification, implementation and independent audit.",
+        "action": "Switch between Access A and Access B"
+      },
+      "mcp": {
+        "title": "MCP integration",
+        "benefit": "Let an AI assistant consult a .holo without extracting anything.",
+        "how": "A local MCP server would offer listing, searching and reading passages of the archive. The agent gets only what it asks for.",
+        "note": "None of this exists in HOLO yet. The terminal in the scene is illustrative.",
+        "action": "Summarize connection errors"
+      }
+    }
+  },
+  "scenes": {
+    "mount": {
+      "archive": "project.holo",
+      "volume": "project",
+      "mount": "Mount {archive}",
+      "unmount": "Unmount {drive}",
+      "thisPc": "This PC",
+      "drives": "Drives",
+      "system": "System {drive}",
+      "readOnly": "Read-only",
+      "desktop": "Desktop",
+      "folder": "Folder",
+      "imageAlt": "Fictional waterfront photo, opened straight from drive H:",
+      "explorer": "File Explorer",
+      "path": "Path",
+      "opened": "{name} opened straight from drive {drive}, without extracting.",
+      "mounted": "{archive} mounted as drive {drive}, read-only. Open the drive to browse.",
+      "unmounted": "Drive {drive} unmounted.",
+      "folders": {
+        "documents": "documents",
+        "photos": "photos"
+      },
+      "files": {
+        "minutes": {
+          "name": "meeting-minutes.txt",
+          "text": "Meeting minutes, Nov 14\n\nPresent: construction and architecture teams.\n\n1. Facade approved with version B.\n2. Budget revised by Friday.\n3. Next site visit: Nov 21."
+        },
+        "budget": {
+          "name": "budget.csv",
+          "text": "item,quantity,amount\nCement,40,1480.00\nSand (m³),6,720.00\nBricks,3000,2250.00\nLabor,1,9800.00"
+        },
+        "photo": { "name": "waterfront.jpg" },
+        "readme": {
+          "name": "README.txt",
+          "text": "Beach house project.\nEverything here is read straight from project.holo, without extracting."
+        }
+      }
+    },
+    "snapshots": {
+      "archive": "office.holo",
+      "dates": ["Sep 2", "Sep 9", "Sep 16", "Sep 23"],
+      "files": {
+        "notes": "notes.md",
+        "budget": "budget.xlsx",
+        "draft": "draft.docx",
+        "photo1": "photos/site-01.jpg",
+        "photo2": "photos/site-02.jpg",
+        "contract": "final-contract.pdf"
+      },
+      "states": { "novo": "new", "alterado": "changed", "igual": "reused", "removido": "removed" },
+      "timeline": "Timeline of {archive}",
+      "filesLabel": "Files in this version",
+      "blocksLabel": "Blocks written",
+      "legendReused": "reused",
+      "legendNew": "new in this version",
+      "summary": "{reused} reused, {fresh} {freshWord}",
+      "freshWord": { "one": "new", "other": "new" },
+      "stripAria": "{reused} reused blocks and {fresh} new in version {version}",
+      "announce": "Version {version}, {date}: {reused} reused blocks and {fresh} new."
+    },
+    "p2p": {
+      "file": "wedding-photos.holo",
+      "size": "3.8 GB",
+      "from": "Your computer",
+      "to": "Ana's computer",
+      "label": "Illustrative transfer of {file}, {size}",
+      "progress": "Transfer progress",
+      "count": "{done} of {total} blocks",
+      "idle": "Blocks leave with their own hash and are verified on arrival.",
+      "running": "Transferring and verifying each block.",
+      "paused": "Connection lost at {percent}%. The {done} verified blocks are kept.",
+      "done": "Transfer complete. Every block arrived and checks out.",
+      "interrupt": "Simulate an interruption",
+      "resume": "Resume",
+      "again": "Transfer again",
+      "announceDone": "Transfer complete. Every block checks out.",
+      "announceStart": "Transfer started.",
+      "announcePause": "Connection interrupted at {done} of {total} blocks.",
+      "announceResume": "Transfer resumed from block {next}, without starting over."
+    },
+    "chameleon": {
+      "levels": { "baixa": "Low", "normal": "Normal", "alta": "High" },
+      "types": { "documento": "Documents", "foto": "Photos", "video": "Videos", "outro": "Other" },
+      "controls": { "documento": "Document priority", "video": "Video priority" },
+      "label": "RaptorQ redundancy by file type, with sample percentages",
+      "announce": "{type}: {level} priority, {percent}% redundancy."
+    },
+    "search": {
+      "archive": "home.holo",
+      "query": "pharmacy receipt",
+      "scope": "in {archive}",
+      "placeholder": "Search the contents",
+      "empty": "Use the example to search inside the archive without extracting anything.",
+      "searching": "Searching the local index…",
+      "ocrPath": "receipts/2026-03-pharmacy.jpg",
+      "ocrTag": "Concept: text read from the image",
+      "textPath": "finances/march-expenses.md",
+      "textTag": "Available today: concept search",
+      "snippet": "I kept the [pharmacy receipt] with the March bills, in the receipts folder.",
+      "receiptAria": "Fictional pharmacy receipt, with the recognized line highlighted",
+      "store": "Good Living Pharmacy",
+      "receiptLines": ["Tax ID 00-0000000", "SALES RECEIPT", "03/12/2026 6:42 PM"],
+      "highlight": "SALES RECEIPT",
+      "items": [["Acetaminophen 500 mg", "4.90"], ["Sunscreen SPF 50", "12.90"]],
+      "totalLabel": "TOTAL $",
+      "total": "17.80",
+      "announce": "Two results: a receipt in an image, read by OCR as a concept, and a note in Markdown."
+    },
+    "vault": {
+      "archive": "vault.holo",
+      "access": "Access",
+      "accessA": "Access A",
+      "accessB": "Access B",
+      "filesA": ["work/service-contract.pdf", "work/invoices-2026.zip", "work/hours-november.csv"],
+      "filesB": ["personal/journal.md", "personal/checkups-2026.pdf", "personal/family-photos/"],
+      "research": "Research proposal",
+      "note": "Files from the other access don't even show up in the listing.",
+      "opened": "{access} open",
+      "announce": "{access}: {count} files visible. The other set stays hidden."
+    },
+    "mcp": {
+      "archive": "project.holo",
+      "terminal": "Illustrative terminal",
+      "waiting": "Waiting for a request to the agent.",
+      "again": "Summarize again",
+      "announce": "Agent summary: {text}",
+      "agent": "agent",
+      "lines": [
+        { "who": "agent", "text": "Summarize the connection errors in project.holo" },
+        { "who": "mcp", "text": "holo_search(archive=\"project.holo\", query=\"connection error\")" },
+        { "who": "", "text": "3 passages in logs/api-2026-11-28.log and logs/api-2026-11-29.log" },
+        { "who": "mcp", "text": "holo_read(entry=\"logs/api-2026-11-28.log\", bytes=48210..49018)" },
+        { "who": "", "text": "14:02:11 ERROR db: connection refused (10.0.4.12:5432)" },
+        { "who": "", "text": "14:02:41 ERROR db: timeout after 30s" },
+        { "who": "mcp", "text": "holo_read(entry=\"logs/api-2026-11-29.log\", bytes=1024..1490)" },
+        { "who": "", "text": "09:15:03 WARN  retrying db connection (3/5)" },
+        { "who": "agent", "text": "Three connection failures to the database at 10.0.4.12, all after the password change on Nov 28 at 2 PM. The service recovered on its own on Nov 29. No file was extracted." }
+      ]
+    }
+  },
+  "download": {
+    "title": "Download HOLO",
+    "fixture": "Test data. This build must not be published.",
+    "test": "Test version",
+    "primary": "Download {title} for {platform}",
+    "version": "Version",
+    "system": "System",
+    "size": "Size",
+    "published": "Published on",
+    "file": "File",
+    "sumLink": "download the .sha256",
+    "allFiles": "All files in version {version}",
+    "yours": "Your system",
+    "get": "Download",
+    "getAria": "Download {name}",
+    "sumAria": "SHA-256 of {name}",
+    "whatsNew": "See what's new in version {version}",
+    "verify": "To verify in PowerShell, run {command} on the downloaded file and compare it with the published SHA-256.",
+    "testText": "Version {version} is published for testing. Use it to try things out and report problems.",
+    "unavailableTitle": "Download not available yet",
+    "unavailableText": "There is no public HOLO release to download yet. Follow the project on GitHub to know when the installer comes out.",
+    "follow": "Follow on GitHub",
+    "releases": "See releases on GitHub",
+    "checked": "Status checked on {date}.",
+    "unknownTitle": "Could not check the files right now",
+    "unknownText": "The list of installers comes from the project's releases on GitHub. Open the page to see what has been published.",
+    "consult": "Check releases on GitHub",
+    "license": "{license} license",
+    "assets": {
+      "studio-setup": {
+        "title": "HOLO Studio",
+        "description": "Installer with a wizard. Installs per user, without asking for administrator rights.",
+        "notice": "The installer has no digital signature. Check the SHA-256 published with the download."
+      },
+      "studio-zip": { "title": "HOLO Studio as ZIP", "description": "Install without the wizard, using the setup.ps1 script." },
+      "cli": { "title": "Command line", "description": "The holo executable, for use in the terminal." }
+    },
+    "requirements": {
+      "windows": "Windows 10 or 11 x64. The Studio uses .NET Framework 4.8, which ships with the system."
+    },
+    "hints": {
+      "windows": "The main button is the HOLO Studio installer, built for your system.",
+      "macos": "HOLO Studio is Windows-only. On macOS, use the command line.",
+      "linux": "HOLO Studio is Windows-only. On Linux, use the command line.",
+      "mobile": "HOLO runs on computers. Open this page on Windows, Linux or macOS to download."
+    }
+  },
+  "footer": {
+    "project": "Project",
+    "code": "Code on GitHub",
+    "releases": "Versions and releases",
+    "changelog": "Changelog",
+    "contributing": "How to contribute",
+    "docs": "Documentation",
+    "studioGuide": "HOLO Studio guide",
+    "cliManual": "Command-line manual",
+    "format": "Format 0.7",
+    "performance": "Performance against RAR",
+    "docsIndex": "Documentation index",
+    "legal": "License and security",
+    "license": "{license} license",
+    "security": "Security policy",
+    "text": "Free software under the {license}. You may use, study, modify and redistribute the program, and anyone who offers a modified version must also release its source code.",
+    "demos": "The demos use fictional files. The HOLO Studio screenshots are real.",
+    "fonts": "Typefaces: Archivo and Martian Mono, under the SIL Open Font License 1.1.",
+    "docsNote": "The full technical documentation is in Portuguese."
+  }
+}

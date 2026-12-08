@@ -1,0 +1,421 @@
+{
+  "_meta": {
+    "language": "简体中文",
+    "review": "pending",
+    "note": "由 pt-BR 机器翻译，待母语人士审校。"
+  },
+  "meta": {
+    "title": "HOLO Archiver：压缩只是开始",
+    "description": "开源压缩工具。创建 .holo，打开 ZIP、7z、RAR 和 TAR.GZ，将压缩包挂载为虚拟驱动器，并恢复受损数据。",
+    "ogAlt": "HOLO Archiver 标志、标题“压缩只是开始。”、Compress、Explore、Rebuild 和 Recompile 四个支柱，以及一个烟灰色玻璃球。",
+    "skip": "跳到正文"
+  },
+  "share": {
+    "title1": "Compressing was",
+    "title2": "just the beginning.",
+    "line1": "Create .holo archives and preview",
+    "line2": "their contents before extracting."
+  },
+  "language": {
+    "label": "语言",
+    "choose": "选择语言",
+    "review": "机器翻译，待母语人士审校。"
+  },
+  "nav": {
+    "label": "主导航",
+    "menu": "菜单",
+    "demo": "演示",
+    "features": "功能",
+    "games": "游戏",
+    "roadmap": "路线图",
+    "download": "下载"
+  },
+  "hero": {
+    "title": "压缩只是开始。",
+    "sub": "创建 {holo}，并在解压前打开 ZIP、7z、RAR 和 TAR.GZ。",
+    "download": "下载 HOLO",
+    "tryDemo": "试用演示",
+    "meta": "基于 {license} 开源。无需联网即可使用。"
+  },
+  "demo": {
+    "label": "交互式演示",
+    "archiveName": "示例.holo",
+    "disclaimer": "网站自带的虚构文件。大小仅作示意。",
+    "sizeNote": "示意值，使用普通保护。照片和视频本身已压缩，几乎不会变小。",
+    "dragHint": "拖动以旋转",
+    "contents": "{archive} 的内容",
+    "pdfAria": "PDF 报告的示例页面",
+    "pdfKicker": "季度报告",
+    "pdfTitle": "2026 数字馆藏",
+    "imageAlt": "虚构的灰度照片：从波浪纹海滨步道看到的黄昏大海。",
+    "videoAria": "虚构视频：海滨日落延时摄影",
+    "concept": "概念",
+    "type": "类型",
+    "size": "大小",
+    "compressed": "压缩后",
+    "files": "示例文件",
+    "pressure": "压力",
+    "compress": "压缩",
+    "compressing": "正在压缩…",
+    "open": "打开 {archive}",
+    "reset": "重新开始",
+    "glAria": "包含示例文件的 3D 球体。拖动或使用方向键旋转；按 Home 键回到正面。",
+    "panelMeta": { "other": "{count} 个文件，{size}（示意）" },
+    "statusEmpty": "球体是空的。请至少勾选一个文件进行压缩。",
+    "statusLoose": { "other": "球体中有 {count} 个文件。压缩它们或加大压力。" },
+    "statusCompressing": "正在将文件压缩到 {archive}。",
+    "statusSealed": "{archive} 已可以打开。",
+    "statusOpening": "正在打开 {archive}。",
+    "statusOpen": "{archive} 已打开。选择一个文件查看预览。",
+    "statusReset": "演示已回到开头，球体中有 3 个文件。",
+    "file": {
+      "pdf": {
+        "name": "报告.pdf",
+        "type": "PDF 文档",
+        "note": "概念。HOLO Studio 目前还不能预览 PDF：现在它显示大小、压缩率和 BLAKE3，并且只解压这个文件。"
+      },
+      "image": {
+        "name": "海滨.jpg",
+        "type": "JPEG 图片",
+        "note": "与 HOLO Studio 中一样：照片直接显示在面板中，无需解压文件。"
+      },
+      "video": {
+        "name": "延时.mp4",
+        "type": "MP4 视频",
+        "note": "与 HOLO Studio 中一样：视频直接在面板中播放，无需解压文件。"
+      }
+    }
+  },
+  "features": {
+    "title": "压缩包像文件夹一样打开。",
+    "lead": "在 Studio 中打开其他压缩工具生成的压缩包。对于 .holo，你还可以搜索内容，并在不解压整个压缩包的情况下查看文本、图片、音频和视频。",
+    "searchAlt": "深色主题的 HOLO Studio：按概念搜索备份与恢复，三个结果以及 relatorio-anual.md 的预览。",
+    "searchCaption": "HOLO Studio 深色主题的真实截图。",
+    "callouts": [
+      { "title": "在压缩包内搜索", "text": "可按精确文本或概念搜索，索引就保存在 .holo 文件本身。" },
+      { "title": "无需解压即可查看结果", "text": "列表显示每个片段的位置以及它与搜索的接近程度。" },
+      { "title": "面板内预览", "text": "最多 16 KB 文本。照片、视频和音频也会显示在这里。" }
+    ],
+    "repairTitle": "磁盘出故障时，HOLO 会尝试重建。",
+    "repairText": "每个最多 2 MiB 的分组都带有 RaptorQ 修复符号，每个数据块都有 BLAKE3 哈希。HOLO 要么返回与原始文件完全一致的字节，要么提示出了问题。",
+    "protectionCaption": "0.7 格式的保护级别",
+    "protectionColumns": ["保护", "设计可重建", "额外开销"],
+    "protectionRows": [
+      ["普通（默认）", "每组约 10%", "约 12%"],
+      ["高", "每组约 33%", "约 36%"],
+      ["无", "只检测损坏", "无"]
+    ],
+    "repairFine": "额外开销针对无法压缩的数据。“修复”会写出一份完好的副本，“抢救”会导出仍然完整的内容。保护不能替代备份。",
+    "repairAlt": "HOLO Studio 显示一个受损的压缩包：提示说明保护已纠正损坏，并建议使用“修复”写出完整副本。",
+    "repairCaption": "真实截图：保护已纠正损坏，Studio 建议使用“修复”。",
+    "extras": {
+      "formats": { "title": "ZIP、7z、RAR 和 TAR.GZ", "text": "浏览文件夹、测试完整性，并解压整个压缩包或仅解压所选内容。", "label": "查看格式和要求" },
+      "explorer": { "title": "文件资源管理器中的 HOLO 菜单", "text": "选择目标位置和保护级别，或直接用所选项目创建 .holo。在 Windows 11 中，请使用“显示更多选项”。", "label": "查看资源管理器命令" },
+      "volumes": { "title": "分卷 ZIP 和 7z", "text": "通过 CLI 使用 7-Zip 导出压缩包。需要拆分文件时，可设置每个分卷的大小上限。", "label": "查看导出示例" },
+      "write": { "title": "通过驱动器保存", "text": "使用 CLI 的可写挂载时，HOLO 会追加修改过的数据块，并重新计算受影响分组的保护。", "label": "了解编辑如何工作" },
+      "snapshots": { "title": "增量快照", "text": "在同一个 .holo 中保存文件夹的时间线，并选择要恢复的版本。", "label": "了解如何恢复某个版本" },
+      "chameleon": { "title": "自适应保护", "text": "变色龙模式为文档、数据库和游戏存档预留更多 RaptorQ 保护。", "label": "了解变色龙模式" }
+    },
+    "benchmarkLink": "GitHub 上的完整测试方法和数据",
+    "benchmarkCaption": "HOLO 0.7 与带 10% 恢复记录的固实 RAR 的最终大小"
+  },
+  "benchmarks": {
+    "title": "RAR 仍然领先的地方",
+    "summary": "在基准测试中，RAR 在所测的六类数据中生成的文件都更小。项目的目标是在不关闭保护的前提下，在文本、代码和日志上至少比它小 25%。",
+    "context": "HOLO 1.1.0（普通保护）对比 RAR 7.23（-m5 -s -rr10%），热缓存单轮测试，Ryzen 7 5700X，Windows 11。两者预留的修复预算相近，但本轮没有比较恢复能力。",
+    "columns": ["类别", "HOLO 0.7", "固实 RAR", "HOLO ÷ RAR"],
+    "families": {
+      "mixed": "混合",
+      "small": "小文件",
+      "versions": "多版本",
+      "logs": "日志",
+      "media": "媒体",
+      "entropy": "高熵"
+    }
+  },
+  "games": {
+    "title": "从卡带到可执行文件。",
+    "lead": "1.3.0 版可在 Windows x64 上导出 Game Boy Advance 和 Nintendo 64 游戏。可自定义封面、图标和菜单。要开始游戏，请打开可执行文件并选择你自己的原始 ROM。",
+    "alt": "Nintendo 64 可执行文件的菜单，带有 HOLO 标志以及“开始游戏”和“设置”按钮。",
+    "caption": "用 HOLO 诊断卡带生成的可执行文件。",
+    "gbaText": "翻译 ARM 和 Thumb 代码。使用适用于 Windows x64 的 Clang 生成可执行文件。",
+    "gbaLink": "查看 GBA 准备步骤",
+    "n64Text": "在游戏运行时重新编译 MIPS，支持 4:3 或 16:9。若要静态移植，可借助 ELF 或卡带符号表导出 C 代码。",
+    "n64Link": "查看 Nintendo 64 流程",
+    "controls": "两者都支持可重新映射的键盘和手柄、帧率上限、垂直同步、带音频的 4 倍快进以及 12 个即时存档槽。"
+  },
+  "roadmap": {
+    "title": "七个正在推进的想法",
+    "lead": "这些是未来可能推出功能的原型。每个标签页都显示项目中的真实进展，场景使用的都是虚构文件。",
+    "legend": "如何理解状态",
+    "picker": "功能",
+    "tabs": "路线图功能",
+    "loading": "正在加载场景…",
+    "more": "完整的技术路线图（包括已完成的阶段）见 {link}。",
+    "statuses": {
+      "disponivel": { "label": "已推出", "meaning": "已在某个版本中发布。" },
+      "parcial": { "label": "部分推出", "meaning": "部分功能已在某个版本中发布。" },
+      "em-desenvolvimento": { "label": "开发中", "meaning": "代码中已有，但尚未发布。" },
+      "planejado": { "label": "已计划", "meaning": "在计划中，尚无代码。" },
+      "pesquisa": { "label": "研究中", "meaning": "在做出任何承诺前需要验证的提案。" }
+    },
+    "items": {
+      "mount": {
+        "title": "虚拟磁盘",
+        "benefit": "在任何程序中使用 .holo 里的文件，无需解压任何内容。",
+        "how": "HOLO 在 Windows 上使用 WinFsp、在 Linux 上使用 FUSE 挂载压缩包，并读取每个程序请求的数据块。",
+        "note": "Studio 在 Windows 上以只读方式挂载。CLI 还可以用 --write 编辑并将更改写回 .holo。",
+        "action": "挂载 项目.holo"
+      },
+      "snapshots": {
+        "title": "增量快照",
+        "benefit": "在同一个压缩包中保存文件夹的多个版本，并可回到任意版本。",
+        "how": "每个新版本都复用与之前版本相同的数据块，只写入有变化的部分。",
+        "note": "0.8 格式会写入增量世代。显式捕获、按日期查看历史和恢复功能已为下一个版本实现。",
+        "action": "在时间线上选择一个版本"
+      },
+      "p2p": {
+        "title": "P2P 分享",
+        "benefit": "把大型 .holo 直接发给别人，中间无需服务器。",
+        "how": "每个数据块都带着自己的哈希传输。连接中断时，传输会从最后一个已校验的数据块继续。",
+        "note": "仍在研究中。传输方式、发现机制和计算机之间的信任仍需确定。",
+        "action": "开始传输"
+      },
+      "chameleon": {
+        "title": "变色龙模式",
+        "benefit": "更好地保护无可替代的内容，在可以重新下载的内容上少占空间。",
+        "how": "RaptorQ 冗余会随文件类型变化。共享数据块遵循最高优先级。",
+        "note": "已在代码中实现，将随下一个版本推出。场景显示元数据和余量之前的三个校验目标。",
+        "action": "调整文档和视频的优先级"
+      },
+      "search": {
+        "title": "语义搜索和离线 OCR",
+        "benefit": "即使记不住文件名，也能按内容找到文件。",
+        "how": "保存在 .holo 内的索引无需联网即可回答。OCR 可以让搜索覆盖图片中的文字。",
+        "note": "概念搜索已支持 TXT、Markdown、日志、CSV、JSON 和 JSONL。识别图片中的文字（OCR）仍在计划中。",
+        "action": "搜索“药店收据”"
+      },
+      "vault": {
+        "title": "后量子加密和双重保险库",
+        "benefit": "一个压缩包，两个独立的访问入口，每个密码只能打开各自的内容。",
+        "how": "每个访问入口都有自己的密钥，由 ML-KEM 等标准化后量子算法保护。",
+        "note": "研究提案。目前 .holo 没有加密：拿到文件的人就能读取内容。在公开规范、实现和独立审计之前，不提供任何安全保证。",
+        "action": "在访问 A 和访问 B 之间切换"
+      },
+      "mcp": {
+        "title": "MCP 集成",
+        "benefit": "让 AI 助手直接查询 .holo，无需解压任何内容。",
+        "how": "本地 MCP 服务器可以提供列出、搜索和读取压缩包片段的功能。代理只会收到它请求的内容。",
+        "note": "这些功能在 HOLO 中都还不存在。场景中的终端仅作示意。",
+        "action": "总结连接错误"
+      }
+    }
+  },
+  "scenes": {
+    "mount": {
+      "archive": "项目.holo",
+      "volume": "项目",
+      "mount": "挂载 {archive}",
+      "unmount": "卸载 {drive}",
+      "thisPc": "此电脑",
+      "drives": "驱动器",
+      "system": "系统 {drive}",
+      "readOnly": "只读",
+      "desktop": "桌面",
+      "folder": "文件夹",
+      "imageAlt": "虚构的海滨照片，直接从驱动器 H: 打开",
+      "explorer": "文件资源管理器",
+      "path": "路径",
+      "opened": "已直接从驱动器 {drive} 打开 {name}，无需解压。",
+      "mounted": "{archive} 已挂载为驱动器 {drive}（只读）。打开驱动器即可浏览。",
+      "unmounted": "驱动器 {drive} 已卸载。",
+      "folders": {
+        "documents": "文档",
+        "photos": "照片"
+      },
+      "files": {
+        "minutes": {
+          "name": "会议纪要.txt",
+          "text": "11 月 14 日会议纪要\n\n出席：施工团队和建筑设计团队。\n\n1. 立面采用方案 B。\n2. 预算在周五前修订。\n3. 下次现场考察：11 月 21 日。"
+        },
+        "budget": {
+          "name": "预算.csv",
+          "text": "项目,数量,金额\n水泥,40,1480.00\n沙子 (m³),6,720.00\n砖块,3000,2250.00\n人工,1,9800.00"
+        },
+        "photo": { "name": "海滨.jpg" },
+        "readme": {
+          "name": "说明.txt",
+          "text": "海滨别墅项目。\n这里的一切都直接从 项目.holo 读取，无需解压。"
+        }
+      }
+    },
+    "snapshots": {
+      "archive": "办公室.holo",
+      "dates": ["9月2日", "9月9日", "9月16日", "9月23日"],
+      "files": {
+        "notes": "笔记.md",
+        "budget": "预算.xlsx",
+        "draft": "草稿.docx",
+        "photo1": "照片/工地-01.jpg",
+        "photo2": "照片/工地-02.jpg",
+        "contract": "最终合同.pdf"
+      },
+      "states": { "novo": "新增", "alterado": "已修改", "igual": "复用", "removido": "已删除" },
+      "timeline": "{archive} 的时间线",
+      "filesLabel": "此版本中的文件",
+      "blocksLabel": "写入的数据块",
+      "legendReused": "复用",
+      "legendNew": "此版本新增",
+      "summary": "复用 {reused} 个，{freshWord} {fresh} 个",
+      "freshWord": { "other": "新增" },
+      "stripAria": "版本 {version} 中复用 {reused} 个数据块，新增 {fresh} 个",
+      "announce": "版本 {version}，{date}：复用 {reused} 个数据块，新增 {fresh} 个。"
+    },
+    "p2p": {
+      "file": "婚礼照片.holo",
+      "size": "3.8 GB",
+      "from": "你的电脑",
+      "to": "Ana 的电脑",
+      "label": "{file}（{size}）的示意传输",
+      "progress": "传输进度",
+      "count": "{done} / {total} 个数据块",
+      "idle": "每个数据块都带着自己的哈希发出，并在到达时校验。",
+      "running": "正在传输并校验每个数据块。",
+      "paused": "连接在 {percent}% 时中断。已校验的 {done} 个数据块会保留。",
+      "done": "传输完成。所有数据块都已到达且校验一致。",
+      "interrupt": "模拟中断",
+      "resume": "继续",
+      "again": "再次传输",
+      "announceDone": "传输完成。所有数据块校验一致。",
+      "announceStart": "传输已开始。",
+      "announcePause": "连接在第 {done} / {total} 个数据块时中断。",
+      "announceResume": "传输从第 {next} 个数据块继续，无需重新开始。"
+    },
+    "chameleon": {
+      "levels": { "baixa": "低", "normal": "普通", "alta": "高" },
+      "types": { "documento": "文档", "foto": "照片", "video": "视频", "outro": "其他" },
+      "controls": { "documento": "文档优先级", "video": "视频优先级" },
+      "label": "按文件类型划分的 RaptorQ 冗余（示例百分比）",
+      "announce": "{type}：{level}优先级，{percent}% 冗余。"
+    },
+    "search": {
+      "archive": "家.holo",
+      "query": "药店收据",
+      "scope": "范围：{archive}",
+      "placeholder": "搜索内容",
+      "empty": "使用示例在压缩包内搜索，无需解压任何内容。",
+      "searching": "正在搜索本地索引…",
+      "ocrPath": "收据/2026-03-药店.jpg",
+      "ocrTag": "概念：从图片中识别的文字",
+      "textPath": "财务/三月支出.md",
+      "textTag": "现已可用：概念搜索",
+      "snippet": "我把[药店收据]和三月的账单一起放进了收据文件夹。",
+      "receiptAria": "虚构的药店收据，识别出的行已高亮",
+      "store": "康乐大药房",
+      "receiptLines": ["税号 000000000000000000", "销售收据", "2026/03/12 18:42"],
+      "highlight": "销售收据",
+      "items": [["对乙酰氨基酚 500 mg", "12.90"], ["防晒霜 SPF 50", "34.90"]],
+      "totalLabel": "合计 ¥",
+      "total": "47.80",
+      "announce": "两个结果：一张图片中的收据（OCR 识别，属于概念），以及一条 Markdown 笔记。"
+    },
+    "vault": {
+      "archive": "保险库.holo",
+      "access": "访问",
+      "accessA": "访问 A",
+      "accessB": "访问 B",
+      "filesA": ["工作/服务合同.pdf", "工作/2026发票.zip", "工作/十一月工时.csv"],
+      "filesB": ["个人/日记.md", "个人/2026体检.pdf", "个人/家庭照片/"],
+      "research": "研究提案",
+      "note": "另一个访问入口的文件甚至不会出现在列表中。",
+      "opened": "{access} 已打开",
+      "announce": "{access}：可见 {count} 个文件。另一组保持隐藏。"
+    },
+    "mcp": {
+      "archive": "项目.holo",
+      "terminal": "示意终端",
+      "waiting": "等待向代理发出请求。",
+      "again": "再次总结",
+      "announce": "代理总结：{text}",
+      "agent": "代理",
+      "lines": [
+        { "who": "agent", "text": "总结 项目.holo 中的连接错误" },
+        { "who": "mcp", "text": "holo_search(archive=\"项目.holo\", query=\"连接错误\")" },
+        { "who": "", "text": "logs/api-2026-11-28.log 和 logs/api-2026-11-29.log 中有 3 个片段" },
+        { "who": "mcp", "text": "holo_read(entry=\"logs/api-2026-11-28.log\", bytes=48210..49018)" },
+        { "who": "", "text": "14:02:11 ERROR db: connection refused (10.0.4.12:5432)" },
+        { "who": "", "text": "14:02:41 ERROR db: timeout after 30s" },
+        { "who": "mcp", "text": "holo_read(entry=\"logs/api-2026-11-29.log\", bytes=1024..1490)" },
+        { "who": "", "text": "09:15:03 WARN  retrying db connection (3/5)" },
+        { "who": "agent", "text": "与数据库 10.0.4.12 的连接失败了三次，都发生在 11 月 28 日 14 点更换密码之后。服务在 11 月 29 日自行恢复。没有解压任何文件。" }
+      ]
+    }
+  },
+  "download": {
+    "title": "下载 HOLO",
+    "fixture": "测试数据。此构建不得发布。",
+    "test": "测试版",
+    "primary": "下载适用于 {platform} 的 {title}",
+    "version": "版本",
+    "system": "系统",
+    "size": "大小",
+    "published": "发布日期",
+    "file": "文件",
+    "sumLink": "下载 .sha256",
+    "allFiles": "版本 {version} 的全部文件",
+    "yours": "你的系统",
+    "get": "下载",
+    "getAria": "下载 {name}",
+    "sumAria": "{name} 的 SHA-256",
+    "whatsNew": "查看版本 {version} 的新内容",
+    "verify": "要在 PowerShell 中校验，请对下载的文件运行 {command}，并与公布的 SHA-256 比对。",
+    "testText": "版本 {version} 已发布供测试。可以用它体验新功能并报告问题。",
+    "unavailableTitle": "暂时无法下载",
+    "unavailableText": "HOLO 还没有可下载的公开版本。在 GitHub 上关注项目，安装程序发布时就能知道。",
+    "follow": "在 GitHub 上关注",
+    "releases": "在 GitHub 上查看版本",
+    "checked": "状态检查于 {date}。",
+    "unknownTitle": "现在无法检查文件",
+    "unknownText": "安装程序列表来自项目在 GitHub 上的发布页面。打开页面查看已发布的内容。",
+    "consult": "在 GitHub 上查看发布",
+    "license": "{license} 许可证",
+    "assets": {
+      "studio-setup": {
+        "title": "HOLO Studio",
+        "description": "带向导的安装程序。按用户安装，无需管理员权限。",
+        "notice": "安装程序没有数字签名。请核对随下载一起公布的 SHA-256。"
+      },
+      "studio-zip": { "title": "HOLO Studio（ZIP）", "description": "不使用向导，通过 setup.ps1 脚本安装。" },
+      "cli": { "title": "命令行", "description": "holo 可执行文件，用于终端。" }
+    },
+    "requirements": {
+      "windows": "Windows 10 或 11 x64。Studio 使用系统自带的 .NET Framework 4.8。"
+    },
+    "hints": {
+      "windows": "主按钮是专为你的系统准备的 HOLO Studio 安装程序。",
+      "macos": "HOLO Studio 仅支持 Windows。在 macOS 上请使用命令行。",
+      "linux": "HOLO Studio 仅支持 Windows。在 Linux 上请使用命令行。",
+      "mobile": "HOLO 在电脑上运行。请在 Windows、Linux 或 macOS 上打开此页面下载。"
+    }
+  },
+  "footer": {
+    "project": "项目",
+    "code": "GitHub 上的代码",
+    "releases": "版本与发布",
+    "changelog": "更新日志",
+    "contributing": "如何参与贡献",
+    "docs": "文档",
+    "studioGuide": "HOLO Studio 指南",
+    "cliManual": "命令行手册",
+    "format": "0.7 格式",
+    "performance": "与 RAR 的性能对比",
+    "docsIndex": "文档索引",
+    "legal": "许可证与安全",
+    "license": "{license} 许可证",
+    "security": "安全政策",
+    "text": "基于 {license} 的自由软件。你可以使用、研究、修改和再分发本程序；提供修改版本的人也必须公开其源代码。",
+    "demos": "演示使用的是虚构文件。HOLO Studio 的截图是真实的。",
+    "fonts": "字体：Archivo 和 Martian Mono，采用 SIL Open Font License 1.1。",
+    "docsNote": "完整的技术文档为葡萄牙语。"
+  }
+}

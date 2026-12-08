@@ -1,0 +1,421 @@
+{
+  "_meta": {
+    "language": "Français",
+    "review": "pending",
+    "note": "Traduction automatique du pt-BR. En attente de relecture par un locuteur natif."
+  },
+  "meta": {
+    "title": "HOLO Archiver : compresser n'était que le début",
+    "description": "Compresseur open source. Créez des .holo, ouvrez ZIP, 7z, RAR et TAR.GZ, montez des archives comme lecteurs virtuels et récupérez des données endommagées.",
+    "ogAlt": "Logo de HOLO Archiver, le titre Compresser n'était que le début., les piliers Compress, Explore, Rebuild et Recompile et une sphère en verre fumé.",
+    "skip": "Aller au contenu"
+  },
+  "share": {
+    "title1": "Compresser n'était",
+    "title2": "que le début.",
+    "line1": "Créez des archives .holo et voyez",
+    "line2": "leur contenu avant d'extraire."
+  },
+  "language": {
+    "label": "Langue",
+    "choose": "Choisir la langue",
+    "review": "Traduction automatique, en attente de relecture par un locuteur natif."
+  },
+  "nav": {
+    "label": "Principal",
+    "menu": "Menu",
+    "demo": "Démo",
+    "features": "Fonctions",
+    "games": "Jeux",
+    "roadmap": "Feuille de route",
+    "download": "Télécharger"
+  },
+  "hero": {
+    "title": "Compresser n'était que le début.",
+    "sub": "Créez des {holo} et ouvrez ZIP, 7z, RAR et TAR.GZ avant d'extraire.",
+    "download": "Télécharger HOLO",
+    "tryDemo": "Essayer la démo",
+    "meta": "Open source sous {license}. Fonctionne sans internet."
+  },
+  "demo": {
+    "label": "Démonstration interactive",
+    "archiveName": "exemple.holo",
+    "disclaimer": "Fichiers fictifs inclus dans le site. Tailles indicatives.",
+    "sizeNote": "Indicatif, avec la protection normale. Les photos et vidéos sont déjà compressées et ne réduisent presque pas.",
+    "dragHint": "Faites glisser pour tourner",
+    "contents": "Contenu de {archive}",
+    "pdfAria": "Page d'exemple d'un rapport PDF",
+    "pdfKicker": "Rapport trimestriel",
+    "pdfTitle": "Fonds numérique 2026",
+    "imageAlt": "Photo fictive en niveaux de gris : la mer au crépuscule vue depuis une promenade aux motifs de vagues.",
+    "videoAria": "Vidéo fictive : coucher de soleil accéléré sur un front de mer",
+    "concept": "Concept",
+    "type": "Type",
+    "size": "Taille",
+    "compressed": "Compressé",
+    "files": "Fichiers d'exemple",
+    "pressure": "Pression",
+    "compress": "Compresser",
+    "compressing": "Compression…",
+    "open": "Ouvrir {archive}",
+    "reset": "Recommencer",
+    "glAria": "Sphère 3D avec les fichiers d'exemple. Faites glisser ou utilisez les flèches pour tourner ; Début revient à l'avant.",
+    "panelMeta": { "one": "{count} fichier, {size} indicatifs", "other": "{count} fichiers, {size} indicatifs" },
+    "statusEmpty": "La sphère est vide. Cochez au moins un fichier à compresser.",
+    "statusLoose": { "one": "{count} fichier dans la sphère. Compressez ou augmentez la pression.", "other": "{count} fichiers dans la sphère. Compressez ou augmentez la pression." },
+    "statusCompressing": "Compression des fichiers dans {archive}.",
+    "statusSealed": "{archive} est prêt à être ouvert.",
+    "statusOpening": "Ouverture de {archive}.",
+    "statusOpen": "{archive} ouvert. Choisissez un fichier pour l'aperçu.",
+    "statusReset": "La démonstration est revenue au début, avec les 3 fichiers dans la sphère.",
+    "file": {
+      "pdf": {
+        "name": "rapport.pdf",
+        "type": "Document PDF",
+        "note": "Concept. HOLO Studio n'affiche pas encore les PDF : aujourd'hui il montre la taille, le taux et le BLAKE3 et extrait seulement ce fichier."
+      },
+      "image": {
+        "name": "littoral.jpg",
+        "type": "Image JPEG",
+        "note": "Comme dans HOLO Studio : la photo apparaît dans le panneau, sans extraire le fichier."
+      },
+      "video": {
+        "name": "timelapse.mp4",
+        "type": "Vidéo MP4",
+        "note": "Comme dans HOLO Studio : la vidéo se lit dans le panneau, sans extraire le fichier."
+      }
+    }
+  },
+  "features": {
+    "title": "L'archive s'ouvre comme un dossier.",
+    "lead": "Ouvrez dans le Studio les archives d'autres compresseurs. Dans un .holo, vous pouvez aussi chercher dans le contenu et voir texte, images, audio et vidéo sans tout extraire.",
+    "searchAlt": "HOLO Studio en thème sombre : recherche par concepts sur la sauvegarde et la restauration, trois résultats et l'aperçu de relatorio-anual.md.",
+    "searchCaption": "Capture réelle de HOLO Studio en thème sombre.",
+    "callouts": [
+      { "title": "Recherche dans l'archive", "text": "Par texte exact ou par concepts, avec un index enregistré dans le .holo lui-même." },
+      { "title": "Résultats sans extraction", "text": "La liste montre où se trouve chaque passage et à quel point il correspond à la recherche." },
+      { "title": "Aperçu dans le panneau", "text": "Jusqu'à 16 Ko de texte. Photos, vidéos et audio y apparaissent aussi." }
+    ],
+    "repairTitle": "Si le disque lâche, HOLO tente de reconstruire.",
+    "repairText": "Chaque groupe de 2 Mio au plus porte des symboles de réparation RaptorQ, et chaque bloc a un hachage BLAKE3. HOLO rend les octets exacts de l'original ou signale que quelque chose ne va pas.",
+    "protectionCaption": "Niveaux de protection du format 0.7",
+    "protectionColumns": ["Protection", "Prévue pour reconstruire", "Surcoût"],
+    "protectionRows": [
+      ["Normale, par défaut", "environ 10 % de chaque groupe", "environ 12 %"],
+      ["Haute", "environ 33 % de chaque groupe", "environ 36 %"],
+      ["Aucune", "détecte seulement les dommages", "aucun"]
+    ],
+    "repairFine": "Le surcoût vaut pour les données qui ne se compressent pas. Réparer écrit une copie saine, et Récupérer exporte ce qui est encore intact. La protection ne remplace pas une sauvegarde.",
+    "repairAlt": "HOLO Studio affichant une archive endommagée : l'avis indique que la protection a corrigé les dommages et propose Réparer pour écrire une copie intacte.",
+    "repairCaption": "Capture réelle : la protection a corrigé les dommages et le Studio propose Réparer.",
+    "extras": {
+      "formats": { "title": "ZIP, 7z, RAR et TAR.GZ", "text": "Parcourez les dossiers, testez l'intégrité et extrayez toute l'archive ou seulement la sélection.", "label": "Consulter formats et prérequis" },
+      "explorer": { "title": "Menu HOLO dans l'Explorateur", "text": "Choisissez la destination et la protection, ou créez le .holo directement avec les éléments sélectionnés. Sous Windows 11, utilisez Afficher plus d'options.", "label": "Voir les commandes de l'Explorateur" },
+      "volumes": { "title": "ZIP et 7z en volumes", "text": "Exportez des archives depuis la CLI avec 7-Zip. Choisissez la limite de chaque volume quand vous devez découper un fichier.", "label": "Voir des exemples d'export" },
+      "write": { "title": "Enregistrer par le lecteur", "text": "Avec le montage en écriture de la CLI, HOLO ajoute les blocs modifiés et recalcule la protection des groupes touchés.", "label": "Voir comment fonctionne l'édition" },
+      "snapshots": { "title": "Snapshots incrémentiels", "text": "Gardez l'historique d'un dossier dans le même .holo et choisissez la version à restaurer.", "label": "Voir comment restaurer une version" },
+      "chameleon": { "title": "Protection adaptative", "text": "Le mode Caméléon réserve plus de protection RaptorQ aux documents, bases de données et sauvegardes de jeux.", "label": "Découvrir le mode Caméléon" }
+    },
+    "benchmarkLink": "Protocole et chiffres complets sur GitHub",
+    "benchmarkCaption": "Taille finale de HOLO 0.7 et du RAR solide avec 10 % de récupération"
+  },
+  "benchmarks": {
+    "title": "Là où RAR gagne encore",
+    "summary": "Au banc d'essai, RAR a produit des archives plus petites dans les six familles mesurées. L'objectif du projet est d'être au moins 25 % en dessous pour le texte, le code et les journaux, sans désactiver la protection.",
+    "context": "HOLO 1.1.0 avec la protection normale contre RAR 7.23 avec -m5 -s -rr10 %, en un passage avec cache chaud, sur un Ryzen 7 5700X sous Windows 11. Les deux réservent des budgets de réparation proches, mais la capacité de récupération n'a pas été comparée lors de ce passage.",
+    "columns": ["Famille", "HOLO 0.7", "RAR solide", "HOLO ÷ RAR"],
+    "families": {
+      "mixed": "Mixte",
+      "small": "Petits fichiers",
+      "versions": "Versions",
+      "logs": "Journaux",
+      "media": "Médias",
+      "entropy": "Haute entropie"
+    }
+  },
+  "games": {
+    "title": "De la cartouche à l'exécutable.",
+    "lead": "La version 1.3.0 exporte des jeux Game Boy Advance et Nintendo 64 sous Windows x64. Personnalisez la jaquette, l'icône et le menu. Pour jouer, ouvrez l'exécutable et sélectionnez votre ROM originale.",
+    "alt": "Menu de l'exécutable Nintendo 64 avec la marque HOLO et les boutons Lancer le jeu et Paramètres.",
+    "caption": "Exécutable créé avec la cartouche de diagnostic de HOLO.",
+    "gbaText": "Traduit le code ARM et Thumb. Utilisez un Clang pour Windows x64 pour générer l'exécutable.",
+    "gbaLink": "Voir la préparation GBA",
+    "n64Text": "Recompile le MIPS pendant le jeu et propose 4:3 ou 16:9. Pour un portage statique, exportez du C avec un ELF ou la table des symboles de la cartouche.",
+    "n64Link": "Voir le flux Nintendo 64",
+    "controls": "Les deux incluent clavier et manette reconfigurables, limite de FPS, VSync, avance rapide 4× avec audio et 12 emplacements de sauvegarde instantanée."
+  },
+  "roadmap": {
+    "title": "Sept idées en action",
+    "lead": "Des prototypes de ce qui peut venir ensuite. Chaque onglet montre la situation réelle du projet, et les scènes utilisent des fichiers fictifs.",
+    "legend": "Comment lire le statut",
+    "picker": "Fonction",
+    "tabs": "Fonctions de la feuille de route",
+    "loading": "Chargement de la scène…",
+    "more": "La feuille de route technique complète, avec les étapes déjà livrées, se trouve dans {link}.",
+    "statuses": {
+      "disponivel": { "label": "Disponible", "meaning": "Déjà sorti dans une version." },
+      "parcial": { "label": "Partiel", "meaning": "Une partie est déjà sortie dans une version." },
+      "em-desenvolvimento": { "label": "En développement", "meaning": "Existe dans le code, sans version publiée." },
+      "planejado": { "label": "Prévu", "meaning": "Dans les plans, sans code." },
+      "pesquisa": { "label": "Recherche", "meaning": "Proposition à valider avant toute promesse." }
+    },
+    "items": {
+      "mount": {
+        "title": "Lecteur virtuel",
+        "benefit": "Utilisez les fichiers d'un .holo dans n'importe quel programme, sans rien extraire.",
+        "how": "HOLO monte l'archive avec WinFsp sous Windows ou FUSE sous Linux et lit les blocs que chaque programme demande.",
+        "note": "Le Studio monte en lecture seule sous Windows. La CLI permet aussi de modifier et d'enregistrer les changements dans le .holo avec --write.",
+        "action": "Monter projet.holo"
+      },
+      "snapshots": {
+        "title": "Snapshots incrémentiels",
+        "benefit": "Gardez plusieurs versions d'un dossier dans la même archive et revenez à n'importe laquelle.",
+        "how": "Chaque nouvelle version réutilise les blocs identiques aux précédentes et n'écrit que ce qui a changé.",
+        "note": "Le format 0.8 écrit des générations incrémentielles. La capture explicite, l'historique par date et la restauration sont déjà implémentés pour une prochaine version.",
+        "action": "Choisissez une version sur la frise"
+      },
+      "p2p": {
+        "title": "Partage P2P",
+        "benefit": "Envoyez un gros .holo directement à quelqu'un, sans serveur au milieu.",
+        "how": "Chaque bloc voyage avec son propre hachage. Si la connexion tombe, le transfert reprend au dernier bloc vérifié.",
+        "note": "Idée à l'étude. Le transport, la découverte et la confiance entre ordinateurs restent à définir.",
+        "action": "Lancer le transfert"
+      },
+      "chameleon": {
+        "title": "Mode Caméléon",
+        "benefit": "Protégez davantage l'irremplaçable et consacrez moins d'espace à ce qui peut se retélécharger.",
+        "how": "La redondance RaptorQ varie selon le type de fichier. Les blocs partagés suivent la priorité la plus haute.",
+        "note": "Déjà implémenté dans le code pour la prochaine version. La scène montre les trois objectifs de parité avant les métadonnées et la marge.",
+        "action": "Réglez la priorité du document et de la vidéo"
+      },
+      "search": {
+        "title": "Recherche sémantique et OCR hors ligne",
+        "benefit": "Retrouvez un fichier par ce qu'il dit, même sans vous rappeler son nom.",
+        "how": "Un index enregistré dans le .holo lui-même répond sans internet. L'OCR étendrait la recherche au texte des images.",
+        "note": "La recherche par concepts fonctionne déjà pour TXT, Markdown, journaux, CSV, JSON et JSONL. Lire le texte des images (OCR) reste un projet.",
+        "action": "Chercher « ticket de pharmacie »"
+      },
+      "vault": {
+        "title": "Chiffrement post-quantique et Double Coffre",
+        "benefit": "Une seule archive avec deux accès séparés, où chaque mot de passe n'ouvre que son propre contenu.",
+        "how": "Chaque accès aurait sa propre clé, protégée par un algorithme post-quantique normalisé comme ML-KEM.",
+        "note": "Proposition de recherche. Aujourd'hui le .holo n'est pas chiffré : qui possède le fichier lit son contenu. Aucune garantie de sécurité ne vaut avant une spécification publique, une implémentation et un audit indépendant.",
+        "action": "Basculez entre Accès A et Accès B"
+      },
+      "mcp": {
+        "title": "Intégration MCP",
+        "benefit": "Laissez un assistant IA consulter un .holo sans rien extraire.",
+        "how": "Un serveur MCP local proposerait de lister, chercher et lire des passages de l'archive. L'agent ne reçoit que ce qu'il demande.",
+        "note": "Rien de cela n'existe encore dans HOLO. Le terminal de la scène est illustratif.",
+        "action": "Résumer les erreurs de connexion"
+      }
+    }
+  },
+  "scenes": {
+    "mount": {
+      "archive": "projet.holo",
+      "volume": "projet",
+      "mount": "Monter {archive}",
+      "unmount": "Démonter {drive}",
+      "thisPc": "Ce PC",
+      "drives": "Lecteurs",
+      "system": "Système {drive}",
+      "readOnly": "Lecture seule",
+      "desktop": "Bureau",
+      "folder": "Dossier",
+      "imageAlt": "Photo fictive du littoral, ouverte directement depuis le lecteur H:",
+      "explorer": "Explorateur de fichiers",
+      "path": "Chemin",
+      "opened": "{name} ouvert directement depuis le lecteur {drive}, sans extraction.",
+      "mounted": "{archive} monté comme lecteur {drive}, en lecture seule. Ouvrez le lecteur pour naviguer.",
+      "unmounted": "Lecteur {drive} démonté.",
+      "folders": {
+        "documents": "documents",
+        "photos": "photos"
+      },
+      "files": {
+        "minutes": {
+          "name": "compte-rendu.txt",
+          "text": "Compte rendu de la réunion du 14/11\n\nPrésents : équipes chantier et architecture.\n\n1. Façade approuvée dans la version B.\n2. Budget révisé d'ici vendredi.\n3. Prochaine visite du terrain : 21/11."
+        },
+        "budget": {
+          "name": "budget.csv",
+          "text": "poste;quantité;montant\nCiment;40;1 480,00\nSable (m³);6;720,00\nBriques;3 000;2 250,00\nMain-d'œuvre;1;9 800,00"
+        },
+        "photo": { "name": "littoral.jpg" },
+        "readme": {
+          "name": "LISEZ-MOI.txt",
+          "text": "Projet de la maison de plage.\nTout ici est lu directement depuis projet.holo, sans extraction."
+        }
+      }
+    },
+    "snapshots": {
+      "archive": "bureau.holo",
+      "dates": ["2 sept.", "9 sept.", "16 sept.", "23 sept."],
+      "files": {
+        "notes": "notes.md",
+        "budget": "budget.xlsx",
+        "draft": "brouillon.docx",
+        "photo1": "photos/chantier-01.jpg",
+        "photo2": "photos/chantier-02.jpg",
+        "contract": "contrat-final.pdf"
+      },
+      "states": { "novo": "nouveau", "alterado": "modifié", "igual": "réutilisé", "removido": "supprimé" },
+      "timeline": "Frise de {archive}",
+      "filesLabel": "Fichiers de la version",
+      "blocksLabel": "Blocs écrits",
+      "legendReused": "réutilisé",
+      "legendNew": "nouveau dans cette version",
+      "summary": "{reused} réutilisés, {fresh} {freshWord}",
+      "freshWord": { "one": "nouveau", "other": "nouveaux" },
+      "stripAria": "{reused} blocs réutilisés et {fresh} nouveaux dans la version {version}",
+      "announce": "Version {version}, {date} : {reused} blocs réutilisés et {fresh} nouveaux."
+    },
+    "p2p": {
+      "file": "photos-mariage.holo",
+      "size": "3,8 Go",
+      "from": "Votre ordinateur",
+      "to": "Ordinateur d'Ana",
+      "label": "Transfert illustratif de {file}, {size}",
+      "progress": "Progression du transfert",
+      "count": "{done} sur {total} blocs",
+      "idle": "Les blocs partent avec leur propre hachage et sont vérifiés à l'arrivée.",
+      "running": "Transfert et vérification de chaque bloc.",
+      "paused": "Connexion perdue à {percent} %. Les {done} blocs vérifiés sont conservés.",
+      "done": "Transfert terminé. Tous les blocs sont arrivés et concordent.",
+      "interrupt": "Simuler une coupure",
+      "resume": "Reprendre",
+      "again": "Transférer à nouveau",
+      "announceDone": "Transfert terminé. Tous les blocs concordent.",
+      "announceStart": "Transfert lancé.",
+      "announcePause": "Connexion interrompue à {done} sur {total} blocs.",
+      "announceResume": "Transfert repris au bloc {next}, sans recommencer."
+    },
+    "chameleon": {
+      "levels": { "baixa": "Basse", "normal": "Normale", "alta": "Haute" },
+      "types": { "documento": "Documents", "foto": "Photos", "video": "Vidéos", "outro": "Autres" },
+      "controls": { "documento": "Priorité du document", "video": "Priorité de la vidéo" },
+      "label": "Redondance RaptorQ par type de fichier, avec des pourcentages d'exemple",
+      "announce": "{type} : priorité {level}, {percent} % de redondance."
+    },
+    "search": {
+      "archive": "maison.holo",
+      "query": "ticket de pharmacie",
+      "scope": "dans {archive}",
+      "placeholder": "Chercher dans le contenu",
+      "empty": "Utilisez l'exemple pour chercher dans l'archive sans rien extraire.",
+      "searching": "Recherche dans l'index local…",
+      "ocrPath": "tickets/2026-03-pharmacie.jpg",
+      "ocrTag": "Concept : texte lu dans l'image",
+      "textPath": "finances/depenses-mars.md",
+      "textTag": "Disponible aujourd'hui : recherche par concepts",
+      "snippet": "J'ai rangé le [ticket de pharmacie] avec les factures de mars, dans le dossier des tickets.",
+      "receiptAria": "Ticket de pharmacie fictif, avec la ligne reconnue mise en évidence",
+      "store": "Pharmacie du Bien-Vivre",
+      "receiptLines": ["SIRET 000 000 000 00000", "TICKET DE CAISSE", "12/03/2026 18:42"],
+      "highlight": "TICKET DE CAISSE",
+      "items": [["Paracétamol 500 mg", "2,90"], ["Crème solaire SPF 50", "14,90"]],
+      "totalLabel": "TOTAL €",
+      "total": "17,80",
+      "announce": "Deux résultats : un ticket en image, lu par OCR à titre de concept, et une note en Markdown."
+    },
+    "vault": {
+      "archive": "coffre.holo",
+      "access": "Accès",
+      "accessA": "Accès A",
+      "accessB": "Accès B",
+      "filesA": ["travail/contrat-prestation.pdf", "travail/factures-2026.zip", "travail/heures-novembre.csv"],
+      "filesB": ["perso/journal.md", "perso/examens-2026.pdf", "perso/photos-famille/"],
+      "research": "Proposition de recherche",
+      "note": "Les fichiers de l'autre accès n'apparaissent même pas dans la liste.",
+      "opened": "{access} ouvert",
+      "announce": "{access} : {count} fichiers visibles. L'autre ensemble reste caché."
+    },
+    "mcp": {
+      "archive": "projet.holo",
+      "terminal": "Terminal illustratif",
+      "waiting": "En attente d'une demande à l'agent.",
+      "again": "Résumer à nouveau",
+      "announce": "Résumé de l'agent : {text}",
+      "agent": "agent",
+      "lines": [
+        { "who": "agent", "text": "Résumer les erreurs de connexion dans projet.holo" },
+        { "who": "mcp", "text": "holo_search(archive=\"projet.holo\", requete=\"erreur de connexion\")" },
+        { "who": "", "text": "3 passages dans logs/api-2026-11-28.log et logs/api-2026-11-29.log" },
+        { "who": "mcp", "text": "holo_read(entree=\"logs/api-2026-11-28.log\", bytes=48210..49018)" },
+        { "who": "", "text": "14:02:11 ERROR db: connection refused (10.0.4.12:5432)" },
+        { "who": "", "text": "14:02:41 ERROR db: timeout after 30s" },
+        { "who": "mcp", "text": "holo_read(entree=\"logs/api-2026-11-29.log\", bytes=1024..1490)" },
+        { "who": "", "text": "09:15:03 WARN  retrying db connection (3/5)" },
+        { "who": "agent", "text": "Trois échecs de connexion à la base 10.0.4.12, tous après le changement de mot de passe du 28/11 à 14 h. Le service est revenu tout seul le 29/11. Aucun fichier n'a été extrait." }
+      ]
+    }
+  },
+  "download": {
+    "title": "Télécharger HOLO",
+    "fixture": "Données de test. Ce build ne doit pas être publié.",
+    "test": "Version de test",
+    "primary": "Télécharger {title} pour {platform}",
+    "version": "Version",
+    "system": "Système",
+    "size": "Taille",
+    "published": "Publiée le",
+    "file": "Fichier",
+    "sumLink": "télécharger le .sha256",
+    "allFiles": "Tous les fichiers de la version {version}",
+    "yours": "Votre système",
+    "get": "Télécharger",
+    "getAria": "Télécharger {name}",
+    "sumAria": "SHA-256 de {name}",
+    "whatsNew": "Voir les nouveautés de la version {version}",
+    "verify": "Pour vérifier dans PowerShell, lancez {command} sur le fichier téléchargé et comparez avec le SHA-256 publié.",
+    "testText": "La version {version} est publiée pour les tests. Utilisez-la pour expérimenter et signaler des problèmes.",
+    "unavailableTitle": "Téléchargement pas encore disponible",
+    "unavailableText": "Il n'y a pas encore de version publique de HOLO à télécharger. Suivez le projet sur GitHub pour savoir quand l'installateur sortira.",
+    "follow": "Suivre sur GitHub",
+    "releases": "Voir les versions sur GitHub",
+    "checked": "Situation vérifiée le {date}.",
+    "unknownTitle": "Impossible de vérifier les fichiers pour le moment",
+    "unknownText": "La liste des installateurs vient des versions du projet sur GitHub. Ouvrez la page pour voir ce qui a été publié.",
+    "consult": "Consulter les versions sur GitHub",
+    "license": "Licence {license}",
+    "assets": {
+      "studio-setup": {
+        "title": "HOLO Studio",
+        "description": "Installateur avec assistant. Installe par utilisateur, sans demander de droits administrateur.",
+        "notice": "L'installateur n'a pas de signature numérique. Vérifiez le SHA-256 publié avec le téléchargement."
+      },
+      "studio-zip": { "title": "HOLO Studio en ZIP", "description": "Installation sans assistant, avec le script setup.ps1." },
+      "cli": { "title": "Ligne de commande", "description": "L'exécutable holo, à utiliser dans le terminal." }
+    },
+    "requirements": {
+      "windows": "Windows 10 ou 11 x64. Le Studio utilise le .NET Framework 4.8, déjà fourni avec le système."
+    },
+    "hints": {
+      "windows": "Le bouton principal est l'installateur de HOLO Studio, fait pour votre système.",
+      "macos": "HOLO Studio n'existe que pour Windows. Sous macOS, utilisez la ligne de commande.",
+      "linux": "HOLO Studio n'existe que pour Windows. Sous Linux, utilisez la ligne de commande.",
+      "mobile": "HOLO fonctionne sur ordinateur. Ouvrez cette page sous Windows, Linux ou macOS pour télécharger."
+    }
+  },
+  "footer": {
+    "project": "Projet",
+    "code": "Code sur GitHub",
+    "releases": "Versions et publications",
+    "changelog": "Historique des changements",
+    "contributing": "Comment contribuer",
+    "docs": "Documentation",
+    "studioGuide": "Guide de HOLO Studio",
+    "cliManual": "Manuel de la ligne de commande",
+    "format": "Format 0.7",
+    "performance": "Performances face à RAR",
+    "docsIndex": "Index de la documentation",
+    "legal": "Licence et sécurité",
+    "license": "Licence {license}",
+    "security": "Politique de sécurité",
+    "text": "Logiciel libre sous {license}. Vous pouvez utiliser, étudier, modifier et redistribuer le programme, et quiconque propose une version modifiée doit aussi en publier le code.",
+    "demos": "Les démonstrations utilisent des fichiers fictifs. Les captures de HOLO Studio sont réelles.",
+    "fonts": "Typographie : Archivo et Martian Mono, sous SIL Open Font License 1.1.",
+    "docsNote": "La documentation technique complète est en portugais."
+  }
+}

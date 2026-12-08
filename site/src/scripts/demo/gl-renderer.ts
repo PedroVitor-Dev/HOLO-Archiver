@@ -22,6 +22,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { DemoFileId } from '../../data/demo.ts';
+import { clientMessages } from '../../i18n/client.ts';
 import { anchor } from './anchor.ts';
 import { aperture, apertureDir, density, easeInOut, itemPose, radiusScale, smoothstep, wobble } from './shape.ts';
 import type { DemoRenderer, DemoView } from './shape.ts';
@@ -524,7 +525,7 @@ export class GlRenderer implements DemoRenderer {
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute(
       'aria-label',
-      'Esfera em 3D com os arquivos de exemplo. Arraste ou use as setas para girar; Home volta à frente.',
+      clientMessages().demo.glAria,
     );
     options.stage.prepend(this.canvas);
     this.canvas.addEventListener('webglcontextlost', this.onLost);

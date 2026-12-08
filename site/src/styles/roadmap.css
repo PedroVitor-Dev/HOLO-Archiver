@@ -18,7 +18,7 @@
 }
 
 .legend-meaning {
-  padding-left: 20px;
+  padding-inline-start: 20px;
   color: var(--smoke);
   font-size: 0.8125rem;
 }
@@ -42,7 +42,8 @@
 .roadmap-select {
   width: 100%;
   min-height: 52px;
-  padding: 0 44px 0 14px;
+  padding-block: 0;
+  padding-inline: 14px 44px;
   border: 1px solid var(--white);
   border-radius: var(--radius);
   background:
@@ -53,6 +54,13 @@
   font-size: 1.0625rem;
   font-weight: 600;
   appearance: none;
+}
+
+[dir='rtl'] .roadmap-select {
+  background-position:
+    16px 50%,
+    22px 50%,
+    0 0;
 }
 
 .roadmap-tabs {
@@ -80,13 +88,14 @@
 .roadmap-tab {
   display: grid;
   gap: 6px;
-  padding: 14px 16px 14px 18px;
+  padding-block: 14px;
+  padding-inline: 18px 16px;
   border: 0;
   border-bottom: 1px solid var(--line);
-  border-left: 2px solid transparent;
+  border-inline-start: 2px solid transparent;
   background: none;
   color: var(--bone);
-  text-align: left;
+  text-align: start;
 }
 
 .roadmap-tab:hover {
@@ -94,7 +103,7 @@
 }
 
 .roadmap-tab[aria-selected='true'] {
-  border-left-color: var(--white);
+  border-inline-start-color: var(--white);
   background: var(--graphite);
   color: var(--white);
 }
@@ -154,8 +163,8 @@
 .rm-note {
   margin-top: 12px;
   max-width: 66ch;
-  padding-left: 14px;
-  border-left: 1px dashed var(--line-strong);
+  padding-inline-start: 14px;
+  border-inline-start: 1px dashed var(--line-strong);
   color: var(--smoke);
   font-size: var(--text-sm);
 }
@@ -252,14 +261,14 @@
   align-items: center;
   min-height: 44px;
   padding: 0 16px;
-  border-left: 1px solid var(--line-strong);
+  border-inline-start: 1px solid var(--line-strong);
   color: var(--bone);
   font-size: var(--text-sm);
   font-weight: 500;
 }
 
 .segmented-option:first-child span {
-  border-left: 0;
+  border-inline-start: 0;
 }
 
 .segmented-option input:checked + span {
@@ -396,7 +405,7 @@ button.crumb:hover {
   border-radius: 6px;
   background: var(--graphite-2);
   color: var(--white);
-  text-align: left;
+  text-align: start;
 }
 
 button.drive:hover {
@@ -485,7 +494,7 @@ button.drive:hover {
   border-radius: 4px;
   background: none;
   color: var(--bone);
-  text-align: left;
+  text-align: start;
 }
 
 .listing-row:hover {
@@ -534,9 +543,9 @@ button.drive:hover {
 @media (min-width: 720px) {
   .viewer {
     padding-top: 0;
-    padding-left: 14px;
+    padding-inline-start: 14px;
     border-top: 0;
-    border-left: 1px solid var(--line);
+    border-inline-start: 1px solid var(--line);
   }
 }
 
@@ -986,7 +995,7 @@ button.drive:hover {
 
 .cham-value {
   color: var(--white);
-  text-align: right;
+  text-align: end;
 }
 
 .cham-level {
@@ -1204,7 +1213,7 @@ button.drive:hover {
 }
 
 .vault-dots {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--smoke);
   letter-spacing: 2px;
   font-size: 0.75rem;

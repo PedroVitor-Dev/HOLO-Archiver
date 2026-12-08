@@ -39,6 +39,39 @@
   box-sizing: border-box;
 }
 
+/* Escritas que a Archivo não cobre: as letras latinas continuam na Archivo e o resto vem das
+   fontes do sistema. Letras espaçadas e caixa alta não se aplicam a essas escritas. */
+:root:lang(zh-Hans) {
+  --sans: 'Archivo Variable', 'Archivo', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', system-ui, sans-serif;
+}
+
+:root:lang(hi) {
+  --sans: 'Archivo Variable', 'Archivo', 'Nirmala UI', 'Noto Sans Devanagari', 'Kohinoor Devanagari', system-ui, sans-serif;
+}
+
+:root:lang(bn) {
+  --sans: 'Archivo Variable', 'Archivo', 'Nirmala UI', 'Noto Sans Bengali', 'Kohinoor Bangla', system-ui, sans-serif;
+}
+
+:root:lang(ar) {
+  --sans: 'Archivo Variable', 'Archivo', 'Segoe UI', 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-serif;
+}
+
+/* Da direita para a esquerda: nomes de arquivo, tamanhos, hashes e código continuam da esquerda
+   para a direita, isolados do texto em volta. */
+[dir='rtl'] :is(.mono, code) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+:root:is(:lang(zh-Hans), :lang(hi), :lang(bn), :lang(ar)) body {
+  line-height: 1.7;
+}
+
+:root:is(:lang(zh-Hans), :lang(hi), :lang(bn), :lang(ar)) :is(h1, h2, h3, p, li, dt, dd, button, a) {
+  letter-spacing: normal;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;

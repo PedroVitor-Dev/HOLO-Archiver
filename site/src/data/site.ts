@@ -1,4 +1,4 @@
-// Endereços e textos gerais do site. Mude aqui links, licença e navegação.
+// Endereços e dados gerais do site. Os textos de cada idioma ficam em src/i18n/messages.
 
 export const repoSlug = 'PedroVitor-Dev/HOLO-Archiver';
 const repoUrl = `https://github.com/${repoSlug}`;
@@ -21,6 +21,7 @@ export const links = {
   security: `${blob}/SECURITY.md`,
   contributing: `${blob}/CONTRIBUTING.md`,
   changelog: `${blob}/CHANGELOG.md`,
+  docsIndex: `${blob}/docs/README.md`,
 };
 
 // Confirmada em LICENSE e em Cargo.toml (license = "AGPL-3.0-only").
@@ -30,17 +31,15 @@ export const license = {
 };
 
 export const meta = {
-  title: 'HOLO Archiver: compactar era só o começo',
-  description:
-    'Compactador de código aberto. Crie .holo, abra ZIP, 7z, RAR e TAR.GZ, monte arquivos como unidades virtuais e recupere dados danificados.',
   shareImage: 'og.png',
   themeColor: '#000000',
 };
 
+/** Âncoras da navegação. O rótulo de cada uma vem da chave nav das mensagens. */
 export const nav = [
-  { href: '#demo', label: 'Demo' },
-  { href: '#recursos', label: 'Recursos' },
-  { href: '#jogos', label: 'Jogos' },
-  { href: '#roadmap', label: 'Roadmap' },
-  { href: '#download', label: 'Download' },
-];
+  { href: '#demo', key: 'demo' },
+  { href: '#recursos', key: 'features' },
+  { href: '#jogos', key: 'games' },
+  { href: '#roadmap', key: 'roadmap' },
+  { href: '#download', key: 'download' },
+] as const;

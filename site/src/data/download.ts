@@ -12,12 +12,10 @@ export interface AssetRule {
   platform: Platform;
   arch: string;
   kind: AssetKind;
-  title: string;
-  description: string;
+  /** Chave dos textos em download.assets das mensagens. */
+  text: 'studio-setup' | 'studio-zip' | 'cli';
   /** Menor número = opção principal do sistema. */
   priority: number;
-  /** Aviso publicado na documentação do projeto. */
-  notice?: string;
 }
 
 export const assetRules: AssetRule[] = [
@@ -27,11 +25,8 @@ export const assetRules: AssetRule[] = [
     platform: 'windows',
     arch: 'x64',
     kind: 'installer',
-    title: 'HOLO Studio',
-    description: 'Instalador com assistente. Instala por usuário, sem pedir administrador.',
+    text: 'studio-setup',
     priority: 0,
-    notice:
-      'O instalador não tem assinatura digital. Confira o SHA-256 publicado junto do download.',
   },
   {
     id: 'studio-zip',
@@ -39,8 +34,7 @@ export const assetRules: AssetRule[] = [
     platform: 'windows',
     arch: 'x64',
     kind: 'portable',
-    title: 'HOLO Studio em ZIP',
-    description: 'Instalação sem assistente, pelo script setup.ps1.',
+    text: 'studio-zip',
     priority: 1,
   },
   {
@@ -49,8 +43,7 @@ export const assetRules: AssetRule[] = [
     platform: 'windows',
     arch: 'x64',
     kind: 'cli',
-    title: 'Linha de comando',
-    description: 'O executável holo, para usar no terminal.',
+    text: 'cli',
     priority: 2,
   },
   {
@@ -59,8 +52,7 @@ export const assetRules: AssetRule[] = [
     platform: 'linux',
     arch: 'x64',
     kind: 'cli',
-    title: 'Linha de comando',
-    description: 'O executável holo, para usar no terminal.',
+    text: 'cli',
     priority: 0,
   },
   {
@@ -69,8 +61,7 @@ export const assetRules: AssetRule[] = [
     platform: 'macos',
     arch: 'Apple Silicon',
     kind: 'cli',
-    title: 'Linha de comando',
-    description: 'O executável holo, para usar no terminal.',
+    text: 'cli',
     priority: 0,
   },
 ];
@@ -83,14 +74,4 @@ export const platformLabels: Record<Platform, string> = {
   macos: 'macOS',
 };
 
-// Requisitos publicados no README e em docs/studio.md. Só aparecem quando há download.
-export const requirements: Partial<Record<Platform, string>> = {
-  windows: 'Windows 10 ou 11 x64. O Studio usa o .NET Framework 4.8, que já vem com o sistema.',
-};
-
-export const platformHints: Record<Platform | 'mobile', string> = {
-  windows: 'O botão principal é o instalador do HOLO Studio, feito para o seu sistema.',
-  macos: 'O HOLO Studio existe só para Windows. No macOS, use a linha de comando.',
-  linux: 'O HOLO Studio existe só para Windows. No Linux, use a linha de comando.',
-  mobile: 'O HOLO roda no computador. Abra esta página no Windows, no Linux ou no macOS para baixar.',
-};
+// Requisitos e dicas por sistema ficam nas mensagens, em download.requirements e download.hints.

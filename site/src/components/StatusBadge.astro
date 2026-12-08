@@ -1,15 +1,17 @@
 ---
-import { statuses } from '../data/roadmap.ts';
+import { messages } from '../i18n/index.ts';
 import type { Status } from '../data/roadmap.ts';
 
 interface Props {
   status: Status;
+  locale: string;
 }
 
-const { status } = Astro.props;
+const { status, locale } = Astro.props;
+const m = messages(locale);
 ---
 
 <span class:list={['status', `status-${status}`]}>
   <span class="status-glyph" aria-hidden="true"></span>
-  {statuses[status].label}
+  {m.roadmap.statuses[status].label}
 </span>

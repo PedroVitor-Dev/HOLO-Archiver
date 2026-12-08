@@ -1,13 +1,18 @@
 // Estado da demonstração: arquivos, pressão, arquivo selado, painel de prévia e reinício.
 // O estado é o mesmo para as duas versões da cena; cada uma só desenha o que recebe.
-import { archiveSize, demo, demoFiles } from '../../data/demo.ts';
+import { archiveSize, demoFiles, demoIds } from '../../data/demo.ts';
 import type { DemoFileId } from '../../data/demo.ts';
+import { clientMessages } from '../../i18n/client.ts';
+import { fill, plural } from '../../i18n/format.ts';
 import { gpuReady } from '../backdrop.ts';
 import { CssRenderer } from './css-renderer.ts';
 import { clamp, easeInOut } from './shape.ts';
 import type { DemoRenderer, DemoView, Phase } from './shape.ts';
 
-const ids = demoFiles.map((file) => file.id);
+const ids = demoIds;
+const text = () => clientMessages().demo;
+const locale = () => clientMessages().locale;
+const allFiles = () => demoFiles(text());
 
 interface Tween {
   key: 'pressure' | 'flatten';
@@ -226,7 +231,7 @@ class DemoController {
       const gl = await GlRenderer.create({
         stage: this.stage,
         panel: this.panel,
-        items: demoFiles.map((file) => ({ id: file.id, name: file.name })),
+        items: allFiles().map((file) => ({ id: file.id, name: file.name })),
         images: { image, video },
         onLost: () => this.useCss(),
       });
@@ -462,9 +467,9 @@ class DemoController {
   private seal(moveFocus: boolean) {
     this.target = 1;
     this.settleClock = 0;
-    const files = demoFiles.filter((file) => this.selected.has(file.id));
+    const files = allFiles().filter((file) => this.selected.has(file.id));
     const size = this.root.querySelector('[data-archive-size]');
-    if (size) size.textContent = archiveSize(files);
+    if (size) size.textContent = archiveSize(locale(), files);
     this.setPhase('sealed');
     this.syncSlider();
     if (moveFocus) this.openButton.focus();
@@ -473,11 +478,11 @@ class DemoController {
 
   private open() {
     if (this.phase !== 'sealed') return;
-    const files = demoFiles.filter((file) => this.selected.has(file.id));
+    const files = allFiles().filter((file) => this.selected.has(file.id));
     for (const entry of this.entries) entry.hidden = !this.selected.has(entry.dataset.entry as DemoFileId);
     const meta = this.root.querySelector('[data-panel-meta]');
     if (meta) {
-      meta.textContent = `${files.length} ${files.length === 1 ? 'arquivo' : 'arquivos'}, ${archiveSize(files)} ilustrativos`;
+      meta.textContent = plural(locale(), files.length, text().panelMeta, { size: archiveSize(locale(), files) });
     }
     this.selectEntry(files[0].id);
 
@@ -560,7 +565,7 @@ class DemoController {
     this.renderer.reset?.();
     this.setPhase('loose');
     this.syncSlider();
-    this.status.textContent = 'A demonstração voltou ao início, com os 3 arquivos na esfera.';
+    this.status.textContent = text().statusReset;
     this.kick();
     this.checkboxes[0]?.focus();
   }
@@ -617,7 +622,7 @@ class DemoController {
     this.slider.disabled = !(loose || sealed);
     this.compressButton.hidden = !(loose || compressing);
     this.compressButton.disabled = !loose || this.selected.size === 0;
-    this.compressButton.textContent = compressing ? 'Compactando…' : 'Compactar';
+    this.compressButton.textContent = compressing ? text().compressing : text().compress;
     this.openButton.hidden = !sealed;
     const pristine = loose && !this.touched && this.target === 0 && this.selected.size === ids.length;
     this.resetButton.hidden = pristine;
@@ -626,16 +631,15 @@ class DemoController {
 
   private announce() {
     let message = '';
+    const t = text();
+    const archive = { archive: t.archiveName };
     if (this.phase === 'loose') {
       const count = this.selected.size;
-      message =
-        count === 0
-          ? 'A esfera está vazia. Marque pelo menos um arquivo para compactar.'
-          : `${count} ${count === 1 ? 'arquivo' : 'arquivos'} na esfera. Compacte ou aumente a pressão.`;
-    } else if (this.phase === 'compressing') message = `Compactando os arquivos em ${demo.archiveName}.`;
-    else if (this.phase === 'sealed') message = `${demo.archiveName} está pronto para abrir.`;
-    else if (this.phase === 'opening') message = `Abrindo ${demo.archiveName}.`;
-    else if (this.phase === 'open') message = `${demo.archiveName} aberto. Escolha um arquivo para ver a prévia.`;
+      message = count === 0 ? t.statusEmpty : plural(locale(), count, t.statusLoose);
+    } else if (this.phase === 'compressing') message = fill(t.statusCompressing, archive);
+    else if (this.phase === 'sealed') message = fill(t.statusSealed, archive);
+    else if (this.phase === 'opening') message = fill(t.statusOpening, archive);
+    else if (this.phase === 'open') message = fill(t.statusOpen, archive);
     if (message && this.status.textContent !== message) this.status.textContent = message;
   }
 

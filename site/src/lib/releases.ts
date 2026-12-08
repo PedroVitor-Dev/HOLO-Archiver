@@ -165,7 +165,7 @@ export function primaryAsset(release: ReleaseInfo, platform: DetectedPlatform): 
   return release.assets.find((asset) => asset.platform === wanted) ?? release.assets[0] ?? null;
 }
 
-export function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number, locale = 'pt-BR'): string {
   const units = ['bytes', 'KB', 'MB', 'GB'];
   let value = bytes;
   let unit = 0;
@@ -174,13 +174,13 @@ export function formatBytes(bytes: number): string {
     unit += 1;
   }
   const digits = unit === 0 || value >= 100 ? 0 : 1;
-  const number = value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const number = value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return `${number} ${units[unit]}`;
 }
 
-export function formatDate(iso: string | null): string {
+export function formatDate(iso: string | null, locale = 'pt-BR'): string {
   if (!iso) return '';
-  return new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
     new Date(iso),
   );
 }

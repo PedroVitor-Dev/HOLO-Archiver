@@ -1,5 +1,7 @@
 import type { APIRoute, GetStaticPaths } from 'astro';
+import { messages } from '../i18n/index.ts';
 import { logoTile, shareImage, trimmedLogo } from '../lib/brand.ts';
+import { shareImageFile, shareLocales } from '../lib/share.ts';
 
 const images: Record<string, () => Promise<Buffer>> = {
   // Logo branca recortada, sem redesenho, para o cabeçalho e o rodapé.
@@ -8,8 +10,10 @@ const images: Record<string, () => Promise<Buffer>> = {
   'favicon-64': () => logoTile(64, { radius: 12, scale: 0.78 }),
   'apple-touch-icon': () => logoTile(180, { scale: 0.62 }),
   'icon-512': () => logoTile(512, { scale: 0.6 }),
-  og: shareImage,
 };
+for (const code of shareLocales) {
+  images[shareImageFile(code).replace(/\.png$/, '')] = () => shareImage(messages(code).share);
+}
 
 export const getStaticPaths: GetStaticPaths = () => Object.keys(images).map((icon) => ({ params: { icon } }));
 

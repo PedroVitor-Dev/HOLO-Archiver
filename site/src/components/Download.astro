@@ -2,19 +2,36 @@
 // Download a partir de src/data/releases.json, gerado por scripts/sync-releases.ts no build.
 // Os links ficam no HTML, então o botão funciona sem consultar nenhuma API no navegador.
 import manifestJson from '../data/releases.json';
-import { assetRules, platformLabels, requirements } from '../data/download.ts';
+import { assetRules, platformLabels } from '../data/download.ts';
 import { links } from '../data/site.ts';
+import { fill } from '../i18n/format.ts';
+import { messages } from '../i18n/index.ts';
+import { localeInfo } from '../i18n/locales.ts';
 import { formatBytes, formatDate } from '../lib/releases.ts';
 import type { ReleaseAsset, ReleaseInfo, ReleaseManifest } from '../lib/releases.ts';
 import '../styles/download.css';
 
+interface Props {
+  locale: string;
+}
+
+const locale = localeInfo(Astro.props.locale).code;
+const d = messages(locale).download;
 const manifest = manifestJson as ReleaseManifest;
 const featured: ReleaseInfo | null = manifest.stable ?? manifest.test;
 const extraTest = manifest.stable && manifest.test ? manifest.test : null;
 const rule = (asset: ReleaseAsset) => assetRules.find((item) => item.id === asset.ruleId);
+const texts = (asset: ReleaseAsset): { title: string; description: string; notice?: string } | null => {
+  const found = rule(asset);
+  return found ? d.assets[found.text] : null;
+};
+const requirements = d.requirements as Partial<Record<string, string>>;
+const bytes = (size: number) => formatBytes(size, locale);
+const date = (iso: string | null) => formatDate(iso, locale);
 const primary = featured ? (featured.assets.find((asset) => asset.platform === 'windows') ?? featured.assets[0]) : null;
-const primaryLabel = (asset: ReleaseAsset) => `Baixar ${rule(asset)?.title ?? asset.name} para ${platformLabels[asset.platform]}`;
-const checked = formatDate(manifest.checkedAt);
+const primaryLabel = (asset: ReleaseAsset) =>
+  fill(d.primary, { title: texts(asset)?.title ?? asset.name, platform: platformLabels[asset.platform] });
+const checked = date(manifest.checkedAt);
 const assetsData = featured
   ? featured.assets.map((asset) => ({
       url: asset.url,
@@ -22,36 +39,40 @@ const assetsData = featured
       label: primaryLabel(asset),
       platformLabel: platformLabels[asset.platform],
       arch: asset.arch,
-      size: formatBytes(asset.size),
+      size: bytes(asset.size),
       name: asset.name,
       sha256: asset.sha256,
       checksumUrl: asset.checksumUrl,
-      notice: rule(asset)?.notice ?? null,
+      notice: texts(asset)?.notice ?? null,
       requirements: requirements[asset.platform] ?? null,
     }))
   : [];
+const split = (template: string) => template.split(/\{\w+\}/);
+const [allBefore, allAfter] = split(d.allFiles);
+const [verifyBefore, verifyAfter] = split(d.verify);
+const [testBefore, testAfter] = split(d.testText);
 ---
 
 <section id="download" class="section download" aria-labelledby="download-title" data-download data-state={manifest.state}>
   <div class="wrap">
-    <h2 id="download-title" class="section-title">Baixar o HOLO</h2>
-    {manifest.source === 'fixture' && <p class="fixture-warning">Dados de teste. Este build não deve ser publicado.</p>}
+    <h2 id="download-title" class="section-title">{d.title}</h2>
+    {manifest.source === 'fixture' && <p class="fixture-warning">{d.fixture}</p>}
 
     {
       manifest.state === 'available' && featured && primary && (
         <div class="dl-grid">
           <div class="dl-primary">
-            {featured.test && <p class="dl-test">Versão de teste</p>}
+            {featured.test && <p class="dl-test">{d.test}</p>}
             <a class="btn btn-primary dl-button" href={primary.url} data-primary-link>
               {primaryLabel(primary)}
             </a>
             <dl class="dl-facts">
               <div>
-                <dt>Versão</dt>
+                <dt>{d.version}</dt>
                 <dd class="mono">{featured.version}</dd>
               </div>
               <div>
-                <dt>Sistema</dt>
+                <dt>{d.system}</dt>
                 <dd>
                   <span data-fact="platform">{platformLabels[primary.platform]}</span>{' '}
                   <span class="mono" data-fact="arch">
@@ -60,17 +81,17 @@ const assetsData = featured
                 </dd>
               </div>
               <div>
-                <dt>Tamanho</dt>
+                <dt>{d.size}</dt>
                 <dd class="mono" data-fact="size">
-                  {formatBytes(primary.size)}
+                  {bytes(primary.size)}
                 </dd>
               </div>
               <div>
-                <dt>Publicada em</dt>
-                <dd>{formatDate(featured.publishedAt)}</dd>
+                <dt>{d.published}</dt>
+                <dd>{date(featured.publishedAt)}</dd>
               </div>
               <div class="dl-wide">
-                <dt>Arquivo</dt>
+                <dt>{d.file}</dt>
                 <dd class="mono" data-fact="name">
                   {primary.name}
                 </dd>
@@ -79,7 +100,7 @@ const assetsData = featured
                 <dt>
                   SHA-256{' '}
                   <a class="dl-sum" href={primary.checksumUrl ?? undefined} data-fact="sha-link">
-                    baixar o .sha256
+                    {d.sumLink}
                   </a>
                 </dt>
                 <dd class="mono dl-hash" data-fact="sha">
@@ -87,8 +108,8 @@ const assetsData = featured
                 </dd>
               </div>
             </dl>
-            <p class="dl-notice" data-fact="notice" hidden={!rule(primary)?.notice}>
-              {rule(primary)?.notice}
+            <p class="dl-notice" data-fact="notice" hidden={!texts(primary)?.notice}>
+              {texts(primary)?.notice}
             </p>
             <p class="dl-req" data-fact="req" hidden={!requirements[primary.platform]}>
               {requirements[primary.platform]}
@@ -98,7 +119,7 @@ const assetsData = featured
 
           <div class="dl-all">
             <h3 class="dl-subtitle">
-              Todos os arquivos da versão <span class="mono">{featured.version}</span>
+              {allBefore}<span class="mono">{featured.version}</span>{allAfter}
             </h3>
             <ul class="dl-list">
               {
@@ -108,23 +129,23 @@ const assetsData = featured
                       <p class="dl-item-title">
                         {platformLabels[asset.platform]} <span class="mono">{asset.arch}</span>
                         <span class="dl-yours" hidden>
-                          Seu sistema
+                          {d.yours}
                         </span>
                       </p>
                       <p class="dl-item-kind">
-                        {rule(asset)?.title}. {rule(asset)?.description}
+                        {texts(asset)?.title}. {texts(asset)?.description}
                       </p>
                       <p class="dl-item-file">
                         <span class="mono">{asset.name}</span>
-                        <span class="mono">{formatBytes(asset.size)}</span>
+                        <span class="mono">{bytes(asset.size)}</span>
                       </p>
                     </div>
                     <div class="dl-item-links">
-                      <a class="btn btn-quiet btn-small" href={asset.url} aria-label={`Baixar ${asset.name}`}>
-                        Baixar
+                      <a class="btn btn-quiet btn-small" href={asset.url} aria-label={fill(d.getAria, { name: asset.name })}>
+                        {d.get}
                       </a>
                       {asset.checksumUrl && (
-                        <a class="dl-sum" href={asset.checksumUrl} aria-label={`SHA-256 de ${asset.name}`}>
+                        <a class="dl-sum" href={asset.checksumUrl} aria-label={fill(d.sumAria, { name: asset.name })}>
                           SHA-256
                         </a>
                       )}
@@ -134,19 +155,17 @@ const assetsData = featured
               }
             </ul>
             <p class="dl-verify">
-              <a href={featured.url}>Ver as novidades da versão {featured.version}</a>
+              <a href={featured.url}>{fill(d.whatsNew, { version: featured.version })}</a>
             </p>
             <p class="dl-verify">
-              Para conferir no PowerShell, rode <code class="mono">Get-FileHash</code> no arquivo baixado e compare com o
-              SHA-256 publicado.
+              {verifyBefore}<code class="mono">Get-FileHash</code>{verifyAfter}
             </p>
             {
               extraTest && (
                 <div class="dl-testblock">
-                  <p class="dl-test">Versão de teste</p>
+                  <p class="dl-test">{d.test}</p>
                   <p>
-                    A versão <span class="mono">{extraTest.version}</span> está publicada para testes. Use-a para
-                    experimentar e relatar problemas.
+                    {testBefore}<span class="mono">{extraTest.version}</span>{testAfter}
                   </p>
                   <ul class="dl-test-list">
                     {extraTest.assets.map((asset) => (
@@ -154,7 +173,7 @@ const assetsData = featured
                         <a href={asset.url}>
                           <span class="mono">{asset.name}</span>
                         </a>
-                        <span class="mono">{formatBytes(asset.size)}</span>
+                        <span class="mono">{bytes(asset.size)}</span>
                       </li>
                     ))}
                   </ul>
@@ -169,20 +188,19 @@ const assetsData = featured
     {
       manifest.state === 'unavailable' && (
         <div class="dl-empty">
-          <p class="dl-empty-title">Download ainda indisponível</p>
+          <p class="dl-empty-title">{d.unavailableTitle}</p>
           <p class="dl-empty-text">
-            Ainda não há uma versão pública do HOLO para baixar. Acompanhe o projeto no GitHub para saber quando o
-            instalador sair.
+            {d.unavailableText}
           </p>
           <div class="dl-actions">
             <a class="btn btn-primary" href={links.github}>
-              Acompanhar no GitHub
+              {d.follow}
             </a>
             <a class="btn btn-quiet" href={links.releases}>
-              Ver versões no GitHub
+              {d.releases}
             </a>
           </div>
-          {checked && <p class="dl-checked">Situação conferida em {checked}.</p>}
+          {checked && <p class="dl-checked">{fill(d.checked, { date: checked })}</p>}
         </div>
       )
     }
@@ -190,14 +208,13 @@ const assetsData = featured
     {
       manifest.state === 'unknown' && (
         <div class="dl-empty">
-          <p class="dl-empty-title">Não foi possível conferir os arquivos agora</p>
+          <p class="dl-empty-title">{d.unknownTitle}</p>
           <p class="dl-empty-text">
-            A lista de instaladores vem das releases do projeto no GitHub. Abra a página para ver o que já foi
-            publicado.
+            {d.unknownText}
           </p>
           <div class="dl-actions">
             <a class="btn btn-primary" href={links.releases}>
-              Consultar releases no GitHub
+              {d.consult}
             </a>
           </div>
         </div>
@@ -207,8 +224,8 @@ const assetsData = featured
     {
       manifest.state === 'available' && (
         <p class="dl-links">
-          <a href={links.releases}>Ver versões no GitHub</a>
-          <a href={links.license}>Licença AGPL-3.0</a>
+          <a href={links.releases}>{d.releases}</a>
+          <a href={links.license}>{fill(d.license, { license: 'AGPL-3.0' })}</a>
         </p>
       )
     }

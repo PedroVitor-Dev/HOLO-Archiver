@@ -1,6 +1,6 @@
 // Destaca o sistema do visitante e, no macOS e no Linux, troca o botão principal pela linha
 // de comando. Os links já estão no HTML; nada aqui consulta a rede.
-import { platformHints } from '../data/download.ts';
+import { clientMessages } from '../i18n/client.ts';
 import { detectPlatform } from '../lib/releases.ts';
 
 interface AssetData {
@@ -24,7 +24,7 @@ export function startDownload(): void {
   const platform = detectPlatform(navigator as Navigator & { userAgentData?: { platform?: string; mobile?: boolean } });
   const hint = root.querySelector<HTMLElement>('[data-platform-hint]');
   if (!platform || !hint) return;
-  hint.textContent = platformHints[platform];
+  hint.textContent = clientMessages().hints[platform];
   hint.hidden = false;
   if (platform === 'mobile') return;
 

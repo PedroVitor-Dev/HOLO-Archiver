@@ -2,14 +2,20 @@
 import { Picture } from 'astro:assets';
 import launcher from '../../../docs/images/studio-n64.png';
 import { links } from '../data/site.ts';
+import { messages } from '../i18n/index.ts';
+
+interface Props {
+  locale: string;
+}
+
+const g = messages(Astro.props.locale).games;
 ---
 
 <section id="jogos" class="section games" aria-labelledby="games-title">
   <div class="wrap">
-    <h2 id="games-title" class="section-title">Do cartucho ao executável.</h2>
+    <h2 id="games-title" class="section-title">{g.title}</h2>
     <p class="section-lead">
-      A versão 1.3.0 traz exportação de jogos de Game Boy Advance e Nintendo 64 no Windows x64.
-      Personalize a capa, o ícone e o menu. Para jogar, abra o executável e selecione sua ROM original.
+      {g.lead}
     </p>
 
     <div class="games-grid">
@@ -19,30 +25,24 @@ import { links } from '../data/site.ts';
           formats={['avif', 'webp']}
           widths={[400, 720]}
           sizes="(min-width: 960px) 50vw, calc(100vw - 32px)"
-          alt="Menu do executável de Nintendo 64 com a marca HOLO e os botões Iniciar jogo e Configurações."
+          alt={g.alt}
           loading="lazy"
         />
-        <figcaption>Executável criado com o cartucho de diagnóstico do HOLO.</figcaption>
+        <figcaption>{g.caption}</figcaption>
       </figure>
 
       <div class="games-details">
         <div>
           <h3>Game Boy Advance</h3>
-          <p>Traduz código ARM e Thumb. Use um Clang para Windows x64 para gerar o executável.</p>
-          <a href={links.games + '#game-boy-advance'}>Ver a preparação do GBA</a>
+          <p>{g.gbaText}</p>
+          <a href={links.games + '#game-boy-advance'}>{g.gbaLink}</a>
         </div>
         <div>
           <h3>Nintendo 64</h3>
-          <p>
-            Recompila MIPS durante o jogo e oferece 4:3 ou 16:9. Para um port estático, exporte C
-            com um ELF ou a tabela de símbolos do cartucho.
-          </p>
-          <a href={links.games + '#nintendo-64'}>Ver o fluxo do Nintendo 64</a>
+          <p>{g.n64Text}</p>
+          <a href={links.games + '#nintendo-64'}>{g.n64Link}</a>
         </div>
-        <p class="games-controls">
-          Os dois incluem teclado e gamepad remapeáveis, limite de FPS, VSync, avanço rápido de 4× com áudio e
-          12 slots de save state.
-        </p>
+        <p class="games-controls">{g.controls}</p>
       </div>
     </div>
   </div>
