@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 use super::super::compiler::{executable_header, on_path, windows::CompilerJob};
 use super::super::{Source, invalid, write_new};
 use super::inspect;
+use super::menu_text::MenuLanguage;
 
 const API: &str = "holo-gba 5";
 const CHECK_FRAMES: u32 = 120;
@@ -46,6 +47,8 @@ pub struct BuildSettings<'a> {
     pub play_label: Option<&'a str>,
     pub palette: Option<&'a str>,
     pub art: Option<&'a Path>,
+    /// The HOLO language tag of the menu, such as `es`; none keeps Portuguese.
+    pub language: Option<&'a str>,
 }
 
 #[derive(Serialize)]
@@ -96,13 +99,16 @@ pub fn build(
     check_cancelled(cancelled)?;
     progress(1, "prepare", "");
     let cartridge = inspect(source)?;
+    let language = MenuLanguage::load(settings.language)?;
+    let default_title = language.format("Jogo de {0}", "Game Boy Advance");
+    let default_play = language.text("Jogar");
     let title = settings
         .title
         .or_else(|| (!cartridge.title.is_empty()).then_some(cartridge.title.as_str()))
-        .unwrap_or("Jogo de Game Boy Advance");
+        .unwrap_or(&default_title);
     let title = menu_text(title, 64, false)?;
     let subtitle = menu_text(settings.subtitle.unwrap_or(""), 108, true)?;
-    let play_label = menu_text(settings.play_label.unwrap_or("Jogar"), 24, false)?;
+    let play_label = menu_text(settings.play_label.unwrap_or(&default_play), 24, false)?;
     let palette = settings.palette.unwrap_or("mint");
     if !matches!(palette, "mint" | "violet" | "blue" | "amber") {
         return Err(invalid("menu palette must be mint, violet, blue or amber"));
@@ -242,7 +248,7 @@ pub fn build(
         }
     };
     progress(94, "menu", "");
-    let launcher = compile_menu(work.path(), artwork, cancelled, Launcher::Gba)?;
+    let launcher = compile_menu(work.path(), artwork, cancelled, Launcher::Gba, &language)?;
     let manifest = serde_json::to_vec(&Menu {
         title,
         subtitle,
@@ -383,6 +389,7 @@ pub(in crate::reverse) fn compile_menu(
     artwork: &str,
     cancelled: &AtomicBool,
     platform: Launcher,
+    language: &MenuLanguage,
 ) -> io::Result<PathBuf> {
     let root = env::var_os("WINDIR").ok_or_else(|| invalid("Windows directory is unavailable"))?;
     let framework = PathBuf::from(root).join("Microsoft.NET/Framework64/v4.0.30319");
@@ -415,6 +422,7 @@ pub(in crate::reverse) fn compile_menu(
     fs::write(work.join("GbaLauncher.cs"), MENU_HOST)?;
     fs::write(work.join("GbaOptions.cs"), MENU_OPTIONS)?;
     fs::write(work.join("GbaControls.cs"), MENU_CONTROLS)?;
+    fs::write(work.join("GameText.cs"), language.csharp())?;
     let mut command = Command::new(compiler);
     command.current_dir(work).args([
         "/nologo",
@@ -430,6 +438,7 @@ pub(in crate::reverse) fn compile_menu(
         "GbaLauncher.cs",
         "GbaOptions.cs",
         "GbaControls.cs",
+        "GameText.cs",
     ]);
     let notices: &[(&str, &str)] = match platform {
         Launcher::Gba => &[

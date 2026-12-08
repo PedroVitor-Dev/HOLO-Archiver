@@ -9,7 +9,7 @@ use holo_archiver::reverse::{Source, n64};
 const USAGE: &str = "\
   holo reverse n64 inspect INPUT [--entry ENTRY] [--dict-dir CACHE]
   holo reverse n64 build INPUT NEW_EXE [--runtime FILE] [--core DLL]
-    [--title TITLE] [--subtitle TEXT] [--play-label TEXT] [--palette PALETTE] [--art IMAGE] [--progress]
+    [--title TITLE] [--subtitle TEXT] [--play-label TEXT] [--palette PALETTE] [--art IMAGE] [--language TAG] [--progress]
   holo reverse n64 static INPUT NEW_DIRECTORY (--symbols TOML | --elf MIPS_ELF) [--recompiler FILE]
 Each command supports archive entries and returns JSON. Build uses a local Windows x64 runtime.";
 
@@ -96,6 +96,7 @@ struct Options<'a> {
     play: Option<&'a str>,
     palette: Option<&'a str>,
     art: Option<&'a Path>,
+    language: Option<&'a str>,
 }
 
 impl<'a> Options<'a> {
@@ -118,6 +119,9 @@ impl<'a> Options<'a> {
                 self.palette = Some(super::super::utf8(value)?)
             }
             ("build", "--art") if self.art.is_none() => self.art = Some(Path::new(value)),
+            ("build", "--language") if self.language.is_none() => {
+                self.language = Some(super::super::utf8(value)?)
+            }
             ("static", "--recompiler") if self.translator.is_none() => {
                 self.translator = Some(Path::new(value))
             }
@@ -149,6 +153,7 @@ fn export(
         play_label: options.play,
         palette: options.palette,
         art: options.art,
+        language: Some(crate::lang::menu_tag(options.language)?),
     };
     let report = n64::build(
         source,

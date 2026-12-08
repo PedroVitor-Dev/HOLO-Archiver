@@ -115,6 +115,19 @@ pub fn matching<'a>(preferences: impl IntoIterator<Item = &'a str>) -> Option<&'
     None
 }
 
+/// The tag of the language for a recompiled game menu: the one given, or the active language.
+pub fn menu_tag(given: Option<&str>) -> io::Result<&'static str> {
+    match given {
+        Some(tag) => matching([tag]).map(|language| language.tag).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("unsupported language: {tag}"),
+            )
+        }),
+        None => Ok(active().0.tag),
+    }
+}
+
 /// The active language and where it came from.
 pub fn active() -> (&'static Language, Source) {
     static ACTIVE: OnceLock<(usize, Source)> = OnceLock::new();

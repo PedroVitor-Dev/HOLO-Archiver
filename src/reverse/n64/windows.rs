@@ -11,6 +11,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use super::super::compiler::on_path;
+use super::super::gba::menu_text::MenuLanguage;
 use super::super::gba::windows::{
     Launcher, append_file, check_binary, check_cancelled, compile_menu, menu_text, run_tool,
 };
@@ -31,6 +32,8 @@ pub struct BuildSettings<'a> {
     pub play_label: Option<&'a str>,
     pub palette: Option<&'a str>,
     pub art: Option<&'a Path>,
+    /// The HOLO language tag of the menu, such as `es`; none keeps Portuguese.
+    pub language: Option<&'a str>,
 }
 
 #[derive(Serialize)]
@@ -73,13 +76,16 @@ pub fn build(
     }
     check_cancelled(cancelled)?;
     let cart = inspect(source)?;
+    let language = MenuLanguage::load(settings.language)?;
+    let default_title = language.format("Jogo de {0}", "Nintendo 64");
+    let default_play = language.text("Jogar");
     let title = settings
         .title
         .or_else(|| (!cart.title.is_empty()).then_some(cart.title.as_str()))
-        .unwrap_or("Jogo de Nintendo 64");
+        .unwrap_or(&default_title);
     let title = menu_text(title, 64, false)?;
     let subtitle = menu_text(settings.subtitle.unwrap_or(""), 108, true)?;
-    let play_label = menu_text(settings.play_label.unwrap_or("Jogar"), 24, false)?;
+    let play_label = menu_text(settings.play_label.unwrap_or(&default_play), 24, false)?;
     let palette = settings.palette.unwrap_or("mint");
     if !matches!(palette, "mint" | "violet" | "blue" | "amber") {
         return Err(invalid("menu palette must be mint, violet, blue or amber"));
@@ -180,7 +186,7 @@ pub fn build(
         "default"
     };
     progress(92, "menu", "");
-    let launcher = compile_menu(work.path(), artwork, cancelled, Launcher::N64)?;
+    let launcher = compile_menu(work.path(), artwork, cancelled, Launcher::N64, &language)?;
     let manifest = serde_json::to_vec(&Menu {
         title,
         subtitle,

@@ -8,7 +8,7 @@ const USAGE: &str = "\
   holo reverse gba inspect INPUT [--entry ENTRY] [--dict-dir CACHE]
   holo reverse gba build INPUT NEW_EXE [--entry ENTRY] [--dict-dir CACHE]
     [--backend FILE] [--compiler CLANG] [--title TITLE] [--subtitle TEXT]
-    [--play-label TEXT] [--palette mint|violet|blue|amber] [--art IMAGE] [--progress]
+    [--play-label TEXT] [--palette mint|violet|blue|amber] [--art IMAGE] [--language TAG] [--progress]
 Both commands return JSON. Build runs on Windows x64 with local tools only.";
 
 pub(super) fn run(args: &[OsString]) -> io::Result<()> {
@@ -75,6 +75,7 @@ struct Options<'a> {
     play_label: Option<&'a str>,
     palette: Option<&'a str>,
     art: Option<&'a Path>,
+    language: Option<&'a str>,
     progress: bool,
     cancel_on_eof: bool,
 }
@@ -95,6 +96,9 @@ impl<'a> Options<'a> {
                 self.palette = Some(super::super::utf8(value)?)
             }
             "--art" if self.art.is_none() => self.art = Some(Path::new(value)),
+            "--language" if self.language.is_none() => {
+                self.language = Some(super::super::utf8(value)?)
+            }
             _ => return Err(argument()),
         }
         Ok(())
@@ -123,6 +127,7 @@ fn export(source: &mut Source, output: &Path, options: Options<'_>) -> io::Resul
         play_label: options.play_label,
         palette: options.palette,
         art: options.art,
+        language: Some(crate::lang::menu_tag(options.language)?),
     };
     let show_progress = options.progress;
     let report = gba::build(

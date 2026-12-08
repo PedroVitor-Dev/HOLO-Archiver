@@ -22,8 +22,8 @@ namespace HoloStudio
         internal readonly string Id, Name;
         internal readonly Color Accent, Glow;
         public Brush Swatch { get { return new SolidColorBrush(Accent); } }
-        public string Label { get { return Name; } }
-        public string AccessibleName { get { return Name; } }
+        public string Label { get { return MenuText.T(Name); } }
+        public string AccessibleName { get { return MenuText.T(Name); } }
 
         private GbaPalette(string id, string name, string accent, string glow)
         {
@@ -34,6 +34,31 @@ namespace HoloStudio
         }
 
         internal static GbaPalette Find(string id) { return All.FirstOrDefault(value => value.Id == id); }
+    }
+
+    /// <summary>
+    /// Texts of the game menu. In the Studio they follow its catalog; in a recompiled game, the table the engine
+    /// writes into it in the language chosen in HOLO.
+    /// </summary>
+    internal static class MenuText
+    {
+        internal static Func<string, string> Translate = text => text;
+        internal static bool RightToLeft { get; set; }
+
+        internal static string T(string text) { return text == null ? null : Translate(text); }
+
+        internal static string F(string format, params object[] args) { return string.Format(T(format), args); }
+
+        /// <summary>Translates the descriptions of a file dialog filter, keeping the patterns.</summary>
+        internal static string Filter(string filter)
+        {
+            string[] parts = filter.Split('|');
+            for (int i = 0; i < parts.Length; i += 2)
+                parts[i] = T(parts[i]);
+            return string.Join("|", parts);
+        }
+
+        internal static FlowDirection Direction { get { return RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight; } }
     }
 
     // The design editor and the generated launcher render the same controls.
@@ -117,22 +142,22 @@ namespace HoloStudio
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Play = Action("Jogar", true);
+            Play = Action(MenuText.T("Jogar"), true);
             Play.Margin = new Thickness(0, 0, 8, 0);
             Play.IsDefault = true;
             row.Children.Add(Play);
-            Controls = Action("Configurações", false);
+            Controls = Action(MenuText.T("Configurações"), false);
             Controls.Margin = new Thickness(0, 0, 8, 0);
             Grid.SetColumn(Controls, 1);
             row.Children.Add(Controls);
-            Exit = Action("Sair", false);
+            Exit = Action(MenuText.T("Sair"), false);
             Grid.SetColumn(Exit, 2);
             row.Children.Add(Exit);
             Grid.SetRow(row, 1);
             Root.Children.Add(row);
 
             var footer = new DockPanel { Margin = new Thickness(16, 9, 16, 12) };
-            ChooseRom = Action("Selecionar ROM…", false);
+            ChooseRom = Action(MenuText.T("Selecionar ROM…"), false);
             ChooseRom.Height = 31;
             ChooseRom.FontSize = 12;
             ChooseRom.Margin = new Thickness(8, 0, 0, 0);
@@ -147,7 +172,7 @@ namespace HoloStudio
             Grid.SetRow(footer, 2);
             Root.Children.Add(footer);
             Root.SizeChanged += (sender, args) => Reflow(args.NewSize.Width < 500);
-            Apply("Seu jogo", "", "Jogar", GbaPalette.All[0]);
+            Apply(MenuText.T("Seu jogo"), "", MenuText.T("Jogar"), GbaPalette.All[0]);
         }
 
         private void Reflow(bool stack)
@@ -170,7 +195,7 @@ namespace HoloStudio
             var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
             var first = decoder.Frames[0];
             if (first.PixelWidth < 16 || first.PixelHeight < 16 || first.PixelWidth > 4096 || first.PixelHeight > 4096)
-                throw new System.IO.InvalidDataException("Use uma imagem com 16 a 4096 pixels em cada lado.");
+                throw new System.IO.InvalidDataException(MenuText.T("Use uma imagem com 16 a 4096 pixels em cada lado."));
             stream.Position = position;
             var bitmap = new BitmapImage();
             bitmap.BeginInit();

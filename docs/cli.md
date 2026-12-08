@@ -74,7 +74,7 @@ holo reverse gba inspect .\cartucho.gba
 holo reverse gba build .\cartucho.gba .\Jogo.exe --title "Meu jogo" --palette mint --progress
 ~~~
 
-Gere um EXE Windows x64 com um motor GBA local e Clang. Use `--entry` para selecionar uma ROM em `.holo`. `--progress` adiciona linhas tabuladas antes do JSON final, que informa blocos, instruções e o resultado da validação. [Preparar dependências e personalizar o menu](REVERSE_ENGINE.md#game-boy-advance)
+Gere um EXE Windows x64 com um motor GBA local e Clang. O menu do jogo usa o idioma do HOLO; `--language` escolhe outro, como `--language es`. Use `--entry` para selecionar uma ROM em `.holo`. `--progress` adiciona linhas tabuladas antes do JSON final, que informa blocos, instruções e o resultado da validação. [Preparar dependências e personalizar o menu](REVERSE_ENGINE.md#game-boy-advance)
 
 ### Recompilar Nintendo 64 offline
 
@@ -84,7 +84,7 @@ holo reverse n64 build .\cartucho.v64 .\Jogo.exe --title "Meu jogo" --palette mi
 holo reverse n64 static .\cartucho.v64 .\fontes --symbols .\cartucho.sym.toml
 ~~~
 
-Use `--entry` com o caminho exato de um cartucho em `.holo`. `build` usa o runtime Windows x64 e o núcleo locais, configuráveis por `--runtime` e `--core`. `static` aceita `--symbols` ou `--elf` e usa `N64Recomp.exe` ao lado do HOLO, no PATH ou no caminho indicado por `--recompiler`. Os destinos devem ser novos. O JSON da geração do EXE informa quadros, amostras estéreo e tamanho do estado verificado. [Preparação e uso](REVERSE_ENGINE.md#nintendo-64)
+Use `--entry` com o caminho exato de um cartucho em `.holo`. Como no GBA, `--language` troca o idioma do menu do jogo. `build` usa o runtime Windows x64 e o núcleo locais, configuráveis por `--runtime` e `--core`. `static` aceita `--symbols` ou `--elf` e usa `N64Recomp.exe` ao lado do HOLO, no PATH ou no caminho indicado por `--recompiler`. Os destinos devem ser novos. O JSON da geração do EXE informa quadros, amostras estéreo e tamanho do estado verificado. [Preparação e uso](REVERSE_ENGINE.md#nintendo-64)
 
 ## Compactar e extrair
 

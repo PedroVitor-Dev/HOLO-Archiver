@@ -16,7 +16,7 @@ namespace HoloStudio
     internal sealed class GbaOption
     {
         internal readonly string Id;
-        internal GbaOption(string id, string text) { Id = id; Text = text; }
+        internal GbaOption(string id, string text) { Id = id; Text = MenuText.T(text); }
         public string Text { get; private set; }
     }
 
@@ -143,66 +143,68 @@ namespace HoloStudio
             var image = Choice(Images, Image);
             var speed = Choice(Speeds, Speed);
             var vsync = new CheckBox {
-                Content = "Sincronizar com o monitor (VSync)", IsChecked = Vsync,
+                Content = MenuText.T("Sincronizar com o monitor (VSync)"), IsChecked = Vsync,
                 Foreground = GbaMenuLook.Brush("#EDF4FA"), Margin = new Thickness(0, 17, 0, 0)
             };
             var window = new Window {
-                Owner = owner, Title = quit == null ? "Configurações do jogo" : "Jogo pausado", Width = 760, MinWidth = 640,
+                Owner = owner, Title = quit == null ? MenuText.T("Configurações do jogo") : MenuText.T("Jogo pausado"), Width = 760, MinWidth = 640,
                 SizeToContent = SizeToContent.Height,
                 WindowStartupLocation = owner == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
                 MaxHeight = Math.Max(350, SystemParameters.WorkArea.Height - 40),
-                ShowInTaskbar = owner == null, Background = GbaMenuLook.Brush("#151326")
+                ShowInTaskbar = owner == null, Background = GbaMenuLook.Brush("#151326"),
+                FlowDirection = MenuText.Direction
             };
             var content = new DockPanel { Margin = new Thickness(18) };
             var columns = new Grid { Margin = new Thickness(0, 0, 5, 12) };
             columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
             columns.ColumnDefinitions.Add(new ColumnDefinition());
             var controls = new StackPanel();
-            controls.Children.Add(GbaMenuLook.Text("Controles", 17, "#EDF4FA", FontWeights.SemiBold));
-            AddField(controls, "Dispositivo", input);
-            AddField(controls, "Padrão dos botões", layout);
-            string held = detected == null ? "Detecção indisponível. O teclado continua disponível."
-                : detected.Count == 0 ? "Nenhum controle detectado. O modo automático aceita conexões durante o jogo." : "";
+            controls.Children.Add(GbaMenuLook.Text(MenuText.T("Controles"), 17, "#EDF4FA", FontWeights.SemiBold));
+            AddField(controls, MenuText.T("Dispositivo"), input);
+            AddField(controls, MenuText.T("Padrão dos botões"), layout);
+            string held = detected == null ? MenuText.T("Detecção indisponível. O teclado continua disponível.")
+                : detected.Count == 0 ? MenuText.T("Nenhum controle detectado. O modo automático aceita conexões durante o jogo.") : "";
             if (held.Length != 0) AddNote(controls, held);
             var bindings = new GbaControls(this, () => Pick(input), () => Pick(layout), capture, palette);
             input.SelectionChanged += (sender, e) => { bindings.Cancel(); bindings.Refresh(); };
             layout.SelectionChanged += (sender, e) => { bindings.Cancel(); bindings.Refresh(); };
             controls.Children.Add(bindings.View);
-            AddField(controls, "Velocidade do avanço rápido", speed);
+            AddField(controls, MenuText.T("Velocidade do avanço rápido"), speed);
             columns.Children.Add(Card(controls, 0));
             var video = new StackPanel();
-            video.Children.Add(GbaMenuLook.Text("Vídeo", 17, "#EDF4FA", FontWeights.SemiBold));
-            AddField(video, "Imagem", image);
+            video.Children.Add(GbaMenuLook.Text(MenuText.T("Vídeo"), 17, "#EDF4FA", FontWeights.SemiBold));
+            AddField(video, MenuText.T("Imagem"), image);
 #if HOLO_N64
             var aspect = Choice(Aspects, Aspect);
-            AddField(video, "Proporção", aspect);
+            AddField(video, MenuText.T("Proporção"), aspect);
 #endif
-            AddField(video, "Limite de FPS", limit);
+            AddField(video, MenuText.T("Limite de FPS"), limit);
             video.Children.Add(vsync);
-            AddNote(video, "O limite de FPS controla a exibição. No avanço rápido, o jogo e o áudio aceleram juntos.");
-            video.Children.Add(GbaMenuLook.Text("Atalhos do jogo", 15, "#EDF4FA", FontWeights.SemiBold));
+            AddNote(video, MenuText.T("O limite de FPS controla a exibição. No avanço rápido, o jogo e o áudio aceleram juntos."));
+            video.Children.Add(GbaMenuLook.Text(MenuText.T("Atalhos do jogo"), 15, "#EDF4FA", FontWeights.SemiBold));
             string pause =
 #if HOLO_N64
-                "menu de pausa";
+                MenuText.T("menu de pausa");
 #else
-                "menu do jogo";
+                MenuText.T("menu do jogo");
 #endif
-            AddNote(video, "Shift + F1–F12 · salvar no slot\nF1–F12 · carregar o slot\nAlt + Enter · tela cheia\nEsc · " + pause);
+            AddNote(video, MenuText.T("Shift + F1–F12 · salvar no slot") + "\n" + MenuText.T("F1–F12 · carregar o slot") + "\n"
+                + MenuText.T("Alt + Enter · tela cheia") + "\nEsc · " + pause);
             columns.Children.Add(Card(video, 1));
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             if (quit != null) {
-                var exit = GbaMenuLook.Action("Voltar ao menu", false);
+                var exit = GbaMenuLook.Action(MenuText.T("Voltar ao menu"), false);
                 exit.Width = 132;
                 exit.Margin = new Thickness(0, 0, 8, 0);
                 exit.Click += (sender, e) => { quit(); window.DialogResult = false; };
                 actions.Children.Add(exit);
             }
-            var cancel = GbaMenuLook.Action(quit == null ? "Cancelar" : "Retomar", false);
+            var cancel = GbaMenuLook.Action(quit == null ? MenuText.T("Cancelar") : MenuText.T("Retomar"), false);
             cancel.Width = 100;
             cancel.IsCancel = true;
             actions.Children.Add(cancel);
-            var apply = GbaMenuLook.Action(quit == null ? "Salvar" : "Salvar e retomar", true);
+            var apply = GbaMenuLook.Action(quit == null ? MenuText.T("Salvar") : MenuText.T("Salvar e retomar"), true);
             apply.Background = new SolidColorBrush(palette.Accent);
             apply.Width = quit == null ? 108 : 138;
             apply.Margin = new Thickness(8, 0, 0, 0);

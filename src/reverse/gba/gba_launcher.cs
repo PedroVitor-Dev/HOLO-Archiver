@@ -34,11 +34,11 @@ namespace HoloStudio
     {
 #if HOLO_N64
         private const string PlatformFolder = "N64", RuntimeFile = "n64-runtime.exe";
-        private const string RomFilter = "Cartucho Nintendo 64|*.z64;*.v64;*.n64;*.rom|Todos os arquivos|*.*";
+        private static string RomFilter { get { return MenuText.Filter("Cartucho Nintendo 64|*.z64;*.v64;*.n64;*.rom|Todos os arquivos|*.*"); } }
         private static readonly string[] Patterns = { "*.z64", "*.v64", "*.n64", "*.rom" };
 #else
         private const string PlatformFolder = "GBA", RuntimeFile = "gba-runtime.exe";
-        private const string RomFilter = "Cartucho Game Boy Advance|*.gba|Todos os arquivos|*.*";
+        private static string RomFilter { get { return MenuText.Filter("Cartucho Game Boy Advance|*.gba|Todos os arquivos|*.*"); } }
         private static readonly string[] Patterns = { "*.gba" };
 #endif
         private readonly EmbeddedGame package;
@@ -52,6 +52,7 @@ namespace HoloStudio
         [STAThread]
         private static int Main(string[] args)
         {
+            GameText.Use();
             try {
                 var application = new Application();
                 var game = new GbaGame(new EmbeddedGame(Assembly.GetExecutingAssembly().Location),
@@ -59,7 +60,7 @@ namespace HoloStudio
                 return application.Run(game.window);
             }
             catch (Exception error) {
-                MessageBox.Show(error.Message, "Menu do jogo", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(error.Message, MenuText.T("Menu do jogo"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }
@@ -82,7 +83,7 @@ namespace HoloStudio
                 Title = settings.Title, Width = 740, Height = 476, MinWidth = 442, MinHeight = 397,
                 Background = GbaMenuLook.Brush("#151326"),
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                UseLayoutRounding = true, AllowDrop = true, Content = menu.Root
+                UseLayoutRounding = true, AllowDrop = true, Content = menu.Root, FlowDirection = MenuText.Direction
             };
             var assembly = Assembly.GetExecutingAssembly();
             using (var cover = assembly.GetManifestResourceStream("GbaCover.png"))
@@ -102,7 +103,7 @@ namespace HoloStudio
                 if (initialRom != null) {
                     await SelectRom(initialRom);
                 } else {
-                    SetWorking(true, "Buscando a ROM ao lado do executável…");
+                    SetWorking(true, MenuText.T("Buscando a ROM ao lado do executável…"));
                     try { rom = await Task.Run(() => FindNearby()); }
                     finally { SetWorking(false, RomStatus()); }
                 }
@@ -143,7 +144,7 @@ namespace HoloStudio
         private Task<bool> PickRom()
         {
             var dialog = new OpenFileDialog {
-                Title = "Selecione a ROM usada na recompilação",
+                Title = MenuText.T("Selecione a ROM usada na recompilação"),
                 Filter = RomFilter,
                 CheckFileExists = true
             };
@@ -152,7 +153,7 @@ namespace HoloStudio
 
         private async Task<bool> SelectRom(string path)
         {
-            SetWorking(true, "Conferindo a ROM…");
+            SetWorking(true, MenuText.T("Conferindo a ROM…"));
             string issue = null;
             try {
                 string fullPath = Path.GetFullPath(path);
@@ -180,7 +181,7 @@ namespace HoloStudio
                             .Equals(package.Settings.RomSha256, StringComparison.OrdinalIgnoreCase))
                             return file;
                 }
-                throw new IOException("A ROM selecionada é diferente da versão usada na recompilação.");
+                throw new IOException(MenuText.T("A ROM selecionada é diferente da versão usada na recompilação."));
             }
             catch {
                 file.Dispose();
@@ -191,7 +192,7 @@ namespace HoloStudio
         private async Task Play()
         {
             if (working || rom == null && !await PickRom()) return;
-            SetWorking(true, "Iniciando o jogo…");
+            SetWorking(true, MenuText.T("Iniciando o jogo…"));
             string saves = Path.Combine(data, "saves");
             string save = Path.Combine(saves, package.Settings.RomSha256 + ".sav");
             string work = Path.Combine(Path.GetTempPath(), "holo-" + PlatformFolder.ToLowerInvariant() + "-play-" + Guid.NewGuid().ToString("N"));
@@ -236,7 +237,7 @@ namespace HoloStudio
                         await lifecycle;
                         string diagnostic = await errors;
                         if (process.ExitCode != 0)
-                            throw new IOException(string.IsNullOrEmpty(diagnostic) ? "O jogo encerrou com erro." : diagnostic);
+                            throw new IOException(string.IsNullOrEmpty(diagnostic) ? MenuText.T("O jogo encerrou com erro.") : diagnostic);
                     }
                 }
             }
@@ -250,13 +251,13 @@ namespace HoloStudio
                 window.Activate();
                 SetWorking(false, issue ?? RomStatus());
             }
-            if (issue != null) MessageBox.Show(window, issue, "Erro ao iniciar o jogo", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (issue != null) MessageBox.Show(window, issue, MenuText.T("Erro ao iniciar o jogo"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
 
         private async Task Configure()
         {
             if (working) return;
-            SetWorking(true, "Buscando controles conectados…");
+            SetWorking(true, MenuText.T("Buscando controles conectados…"));
             List<GbaOption> devices;
             try { devices = await DetectControllers(); }
             finally { SetWorking(false, RomStatus()); }
@@ -283,8 +284,8 @@ namespace HoloStudio
             }
             catch (Exception error) {
                 if (!(error is IOException || error is UnauthorizedAccessException)) throw;
-                if (owner == null) MessageBox.Show(error.Message, "Salvar configurações", MessageBoxButton.OK, MessageBoxImage.Error);
-                else MessageBox.Show(owner, error.Message, "Salvar configurações", MessageBoxButton.OK, MessageBoxImage.Error);
+                if (owner == null) MessageBox.Show(error.Message, MenuText.T("Salvar configurações"), MessageBoxButton.OK, MessageBoxImage.Error);
+                else MessageBox.Show(owner, error.Message, MenuText.T("Salvar configurações"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
         }
@@ -318,7 +319,7 @@ namespace HoloStudio
                     if (!process.WaitForExit(10000)) {
                         StopRuntime(process);
                         process.WaitForExit();
-                        throw new IOException("O motor excedeu o tempo de leitura do controle.");
+                        throw new IOException(MenuText.T("O motor excedeu o tempo de leitura do controle."));
                     }
                     cancellation.ThrowIfCancellationRequested();
                     if (process.ExitCode != 0) throw new IOException(errors.GetAwaiter().GetResult());
@@ -339,7 +340,7 @@ namespace HoloStudio
         {
             try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
             catch (IOException error) {
-                throw new IOException("O save está em uso ou indisponível. Confira se o jogo já está aberto.", error);
+                throw new IOException(MenuText.T("O save está em uso ou indisponível. Confira se o jogo já está aberto."), error);
             }
         }
 
@@ -405,7 +406,7 @@ namespace HoloStudio
                 new string('\\', match.Groups[1].Length * 2 + match.Groups[2].Length) + match.Groups[2].Value) + "\"";
         }
 
-        private string RomStatus() { return rom == null ? "Selecione a ROM original para jogar." : Path.GetFileName(rom); }
+        private string RomStatus() { return rom == null ? MenuText.T("Selecione a ROM original para jogar.") : Path.GetFileName(rom); }
 
         private void SetWorking(bool value, string status)
         {
@@ -484,6 +485,6 @@ namespace HoloStudio
             }
         }
 
-        private static IOException InvalidPackage() { return new IOException("Este executável de jogo está incompleto ou danificado."); }
+        private static IOException InvalidPackage() { return new IOException(MenuText.T("Este executável de jogo está incompleto ou danificado.")); }
     }
 }

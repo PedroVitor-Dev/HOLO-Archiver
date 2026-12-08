@@ -6,6 +6,8 @@ use serde::Serialize;
 
 use super::{Report, Source, invalid};
 
+#[cfg_attr(not(all(windows, target_arch = "x86_64")), allow(dead_code))]
+pub(super) mod menu_text;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(super) mod windows;
 #[cfg(all(windows, target_arch = "x86_64"))]

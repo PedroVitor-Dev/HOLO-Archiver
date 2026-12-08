@@ -17,8 +17,8 @@ namespace HoloStudio
 #if HOLO_N64
         private static readonly string[] PadTokens = ("a b x y back start leftstick rightstick leftshoulder rightshoulder "
             + "dpup dpdown dpleft dpright lefttrigger righttrigger cright cleft cup cdown").Split(' ');
-        private static readonly string[] Roles = { "A", "B", "Z", "L", "R", "Start", "Direcional →", "Direcional ←", "Direcional ↑", "Direcional ↓",
-            "C →", "C ←", "C ↑", "C ↓", "Analógico →", "Analógico ←", "Analógico ↑", "Analógico ↓" };
+        private static readonly string[] Roles = { "A", "B", "Z", "L", "R", "Start", MenuText.T("Direcional →"), MenuText.T("Direcional ←"), MenuText.T("Direcional ↑"), MenuText.T("Direcional ↓"),
+            "C →", "C ←", "C ↑", "C ↓", MenuText.T("Analógico →"), MenuText.T("Analógico ←"), MenuText.T("Analógico ↑"), MenuText.T("Analógico ↓") };
         private static readonly string[] Symbols = { "A", "B", "Z", "L", "R", "START", "→", "←", "↑", "↓",
             "C→", "C←", "C↑", "C↓", "→", "←", "↑", "↓" };
         internal const string DefaultKeys = "X,Z,C,Q,E,Enter,Right,Left,Up,Down,L,J,I,K,D,A,W,S";
@@ -27,7 +27,7 @@ namespace HoloStudio
 #else
         private static readonly string[] PadTokens = ("a b x y back start leftstick rightstick leftshoulder rightshoulder "
             + "dpup dpdown dpleft dpright misc1 misc2 misc3 misc4 misc5 misc6 paddle1 paddle2 paddle3 paddle4 touchpad").Split(' ');
-        private static readonly string[] Roles = { "A", "B", "Select", "Start", "Direita", "Esquerda", "Acima", "Abaixo", "R", "L" };
+        private static readonly string[] Roles = { "A", "B", "Select", "Start", MenuText.T("Direita"), MenuText.T("Esquerda"), MenuText.T("Acima"), MenuText.T("Abaixo"), "R", "L" };
         private static readonly string[] Symbols = { "A", "B", "SELECT", "START", "→", "←", "↑", "↓", "R", "L" };
         internal const string DefaultKeys = "Z,X,RightShift,Enter,Right,Left,Up,Down,S,A";
         private const int PadCount = 10;
@@ -60,9 +60,9 @@ namespace HoloStudio
             buttons = options.Pad.Length == 0 ? null : options.Pad.Split(',');
             TurboKey = options.TurboKey;
             mode = GbaOptions.Choice(new[] { new GbaOption("keys", "Teclado"), new GbaOption("pad", "Controle") }, "keys");
-            GbaOptions.AddField(View, "Editar botões de", mode);
+            GbaOptions.AddField(View, MenuText.T("Editar botões de"), mode);
             mode.SelectionChanged += (sender, args) => { Cancel(); Refresh(); };
-            caption = GbaMenuLook.Text("Selecione um botão para remapear.", 12, "#DDD2EF", FontWeights.Normal);
+            caption = GbaMenuLook.Text(MenuText.T("Selecione um botão para remapear."), 12, "#DDD2EF", FontWeights.Normal);
             caption.TextWrapping = TextWrapping.Wrap;
             caption.MinHeight = 22;
             AutomationProperties.SetLiveSetting(caption, AutomationLiveSetting.Polite);
@@ -123,12 +123,12 @@ namespace HoloStudio
             View.Children.Add(caption);
 
             var edits = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 5) };
-            var all = GbaMenuLook.Action("Definir todos", false);
+            var all = GbaMenuLook.Action(MenuText.T("Definir todos"), false);
             all.Height = 33;
             all.Margin = new Thickness(0, 0, 7, 0);
             all.Click += (sender, args) => Begin(Enumerable.Range(0, EditingPad ? PadCount : Roles.Length));
             edits.Children.Add(all);
-            var defaults = GbaMenuLook.Action("Restaurar padrão", false);
+            var defaults = GbaMenuLook.Action(MenuText.T("Restaurar padrão"), false);
             defaults.Height = 33;
             defaults.Click += (sender, args) => {
                 Cancel();
@@ -168,7 +168,7 @@ namespace HoloStudio
             labels[index].TextAlignment = TextAlignment.Center;
             stack.Children.Add(labels[index]);
             button.Content = stack;
-            AutomationProperties.SetName(button, "Remapear " + Roles[index]);
+            AutomationProperties.SetName(button, MenuText.F("Remapear {0}", Roles[index]));
             button.Click += (sender, args) => Begin(new[] { index });
             bindings[index] = button;
             return button;
@@ -182,7 +182,7 @@ namespace HoloStudio
             foreach (int role in new[] { 3, 2, 5, 4 }) top.Children.Add(ButtonFor(role, 62, 38, palette));
             layout.Children.Add(top);
             var groups = new UniformGrid { Columns = 3 };
-            var names = new[] { "Direcional", "Analógico", "Botões C" };
+            var names = new[] { MenuText.T("Direcional"), MenuText.T("Analógico"), MenuText.T("Botões C") };
             int[][] positions = {
                 new[] { -1, 8, -1, 7, -1, 6, -1, 9, -1 },
                 new[] { -1, 16, -1, 15, -1, 14, -1, 17, -1 },
@@ -223,7 +223,7 @@ namespace HoloStudio
                 labels[i].Text = i >= active.Length ? "Stick" : EditingPad ? PadLabel(active[i]) : KeyLabel(active[i]);
                 labels[i].ToolTip = labels[i].Text;
             }
-            turboButton.Content = "Atalho do avanço rápido · " + KeyLabel(TurboKey);
+            turboButton.Content = MenuText.F("Atalho do avanço rápido · {0}", KeyLabel(TurboKey));
         }
 
         private static string[] PadDefaults(string layout)
@@ -244,7 +244,7 @@ namespace HoloStudio
             var cancellation = controllerCapture;
             controllerCapture = null;
             if (cancellation != null) cancellation.Cancel();
-            caption.Text = "Selecione um botão para remapear.";
+            caption.Text = MenuText.T("Selecione um botão para remapear.");
         }
 
         private void Begin(IEnumerable<int> slots)
@@ -256,16 +256,16 @@ namespace HoloStudio
 
         private void Next()
         {
-            if (pending.Count == 0) { waiting = -1; caption.Text = "Mapeamento atualizado."; return; }
+            if (pending.Count == 0) { waiting = -1; caption.Text = MenuText.T("Mapeamento atualizado."); return; }
             waiting = pending.Dequeue();
             padMode = waiting != Turbo && EditingPad;
-            caption.Text = waiting == Turbo ? "Pressione a tecla do avanço rápido." : "Pressione " +
-                (padMode ? "um botão no controle" : "uma tecla") + " para " + Roles[waiting] + ".";
+            caption.Text = waiting == Turbo ? MenuText.T("Pressione a tecla do avanço rápido.")
+                : MenuText.F(padMode ? "Pressione um botão no controle para {0}." : "Pressione uma tecla para {0}.", Roles[waiting]);
             if (!padMode) return;
             string selected = device();
             if (selected == "keyboard") {
                 Cancel();
-                caption.Text = "Selecione um controle em Dispositivo para capturar botões.";
+                caption.Text = MenuText.T("Selecione um controle em Dispositivo para capturar botões.");
                 return;
             }
             Capture(selected);
@@ -281,7 +281,7 @@ namespace HoloStudio
                 controllerCapture = null;
                 if (!PadTokens.Contains(token)) {
                     Cancel();
-                    caption.Text = "Botão indisponível. Confira o controle e tente novamente.";
+                    caption.Text = MenuText.T("Botão indisponível. Confira o controle e tente novamente.");
                     return;
                 }
                 if (buttons == null) buttons = PadDefaults(layout());
@@ -292,7 +292,7 @@ namespace HoloStudio
                 if (controllerCapture == cancellation) {
                     controllerCapture = null;
                     Cancel();
-                    caption.Text = "Nenhum botão foi recebido do controle selecionado.";
+                    caption.Text = MenuText.T("Nenhum botão foi recebido do controle selecionado.");
                 }
             } finally { cancellation.Dispose(); }
         }
@@ -305,14 +305,14 @@ namespace HoloStudio
             if (padMode || args.IsRepeat) return;
             string key = KeyToken(args.Key);
             if (key == null) {
-                caption.Text = "Use uma letra, número, seta ou tecla de ação.";
+                caption.Text = MenuText.T("Use uma letra, número, seta ou tecla de ação.");
                 return;
             }
             if (waiting == Turbo) {
-                if (keys.Contains(key)) { caption.Text = "Essa tecla já está em uso pelo jogo."; return; }
+                if (keys.Contains(key)) { caption.Text = MenuText.T("Essa tecla já está em uso pelo jogo."); return; }
                 TurboKey = key;
             } else {
-                if (key == TurboKey) { caption.Text = "Essa tecla pertence ao avanço rápido."; return; }
+                if (key == TurboKey) { caption.Text = MenuText.T("Essa tecla pertence ao avanço rápido."); return; }
                 Swap(keys, waiting, key);
             }
             Refresh();
@@ -356,13 +356,13 @@ namespace HoloStudio
         {
             if (token.StartsWith("Numpad", StringComparison.Ordinal)) return "Num " + token[6];
             switch (token) {
-                case "Space": return "Espaço";
-                case "LeftShift": return "Shift E";
-                case "RightShift": return "Shift D";
-                case "Up": return "Seta ↑";
-                case "Down": return "Seta ↓";
-                case "Left": return "Seta ←";
-                case "Right": return "Seta →";
+                case "Space": return MenuText.T("Espaço");
+                case "LeftShift": return MenuText.T("Shift E");
+                case "RightShift": return MenuText.T("Shift D");
+                case "Up": return MenuText.T("Seta ↑");
+                case "Down": return MenuText.T("Seta ↓");
+                case "Left": return MenuText.T("Seta ←");
+                case "Right": return MenuText.T("Seta →");
                 case "Backspace": return "Back";
                 default: return token;
             }
@@ -371,10 +371,10 @@ namespace HoloStudio
         private static string PadLabel(string token)
         {
             switch (token) {
-                case "a": return "Sul";
-                case "b": return "Leste";
-                case "x": return "Oeste";
-                case "y": return "Norte";
+                case "a": return MenuText.T("Sul");
+                case "b": return MenuText.T("Leste");
+                case "x": return MenuText.T("Oeste");
+                case "y": return MenuText.T("Norte");
                 case "dpup": return "D-pad ↑";
                 case "dpdown": return "D-pad ↓";
                 case "dpleft": return "D-pad ←";
