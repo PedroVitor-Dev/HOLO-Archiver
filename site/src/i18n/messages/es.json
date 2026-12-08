@@ -25,10 +25,12 @@
     "label": "Principal",
     "menu": "Menú",
     "demo": "Demo",
+    "video": "Video",
     "features": "Funciones",
     "games": "Juegos",
     "roadmap": "Hoja de ruta",
-    "download": "Descargar"
+    "download": "Descargar",
+    "star": "Estrella en GitHub"
   },
   "hero": {
     "title": "Comprimir era solo el comienzo.",
@@ -401,6 +403,7 @@
   "footer": {
     "project": "Proyecto",
     "code": "Código en GitHub",
+    "star": "Dale una estrella en GitHub",
     "releases": "Versiones y lanzamientos",
     "changelog": "Historial de cambios",
     "contributing": "Cómo contribuir",

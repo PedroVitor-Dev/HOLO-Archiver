@@ -53,14 +53,22 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
         </button>
         <ul id="nav-list" class="nav-list">
           {
-            nav.map((item) => (
+            nav.filter((item) => !item.only || item.only === current.code).map((item) => (
               <li>
                 <a href={item.href}>{m.nav[item.key]}</a>
               </li>
             ))
           }
           <li class="nav-github">
-            <a href={links.github}>GitHub</a>
+            <a href={links.github} aria-label={m.footer.star}>
+              <svg class="nav-star" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"
+                ></path>
+              </svg>
+              {m.nav.star}
+            </a>
           </li>
         </ul>
       </nav>
@@ -274,8 +282,14 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
   }
 
   .nav-github a {
+    gap: 8px;
     color: var(--smoke);
     font-size: var(--text-sm);
+  }
+
+  .nav-star {
+    flex: none;
+    color: var(--white);
   }
 
   @media (max-width: 859px) {

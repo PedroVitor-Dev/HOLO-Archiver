@@ -25,10 +25,12 @@
     "label": "الرئيسية",
     "menu": "القائمة",
     "demo": "العرض التجريبي",
+    "video": "فيديو",
     "features": "الميزات",
     "games": "الألعاب",
     "roadmap": "خارطة الطريق",
-    "download": "التنزيل"
+    "download": "التنزيل",
+    "star": "نجمة على GitHub"
   },
   "hero": {
     "title": "الضغط كان مجرد البداية.",
@@ -414,6 +416,7 @@
   "footer": {
     "project": "المشروع",
     "code": "الشيفرة على GitHub",
+    "star": "امنح HOLO نجمة على GitHub",
     "releases": "الإصدارات",
     "changelog": "سجل التغييرات",
     "contributing": "كيف تساهم",

@@ -25,10 +25,12 @@
     "label": "主导航",
     "menu": "菜单",
     "demo": "演示",
+    "video": "视频",
     "features": "功能",
     "games": "游戏",
     "roadmap": "路线图",
-    "download": "下载"
+    "download": "下载",
+    "star": "在 GitHub 上加星"
   },
   "hero": {
     "title": "压缩只是开始。",
@@ -401,6 +403,7 @@
   "footer": {
     "project": "项目",
     "code": "GitHub 上的代码",
+    "star": "在 GitHub 上为 HOLO 加星",
     "releases": "版本与发布",
     "changelog": "更新日志",
     "contributing": "如何参与贡献",

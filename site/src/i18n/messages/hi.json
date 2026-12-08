@@ -25,10 +25,12 @@
     "label": "मुख्य",
     "menu": "मेनू",
     "demo": "डेमो",
+    "video": "वीडियो",
     "features": "सुविधाएँ",
     "games": "गेम",
     "roadmap": "रोडमैप",
-    "download": "डाउनलोड"
+    "download": "डाउनलोड",
+    "star": "GitHub पर स्टार"
   },
   "hero": {
     "title": "कंप्रेस करना तो बस शुरुआत थी।",
@@ -401,6 +403,7 @@
   "footer": {
     "project": "प्रोजेक्ट",
     "code": "GitHub पर कोड",
+    "star": "GitHub पर HOLO को स्टार दें",
     "releases": "संस्करण और रिलीज़",
     "changelog": "बदलावों का इतिहास",
     "contributing": "योगदान कैसे करें",

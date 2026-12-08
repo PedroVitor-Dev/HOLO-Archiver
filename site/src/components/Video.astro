@@ -1,0 +1,111 @@
+---
+// Vídeo de apresentação. O arquivo só baixa quando a pessoa dá play (preload="none").
+// A narração é em português, então a seção só existe em pt-BR e seus textos ficam aqui, sem catálogo.
+import { links } from '../data/site.ts';
+import { defaultLocale, localeInfo } from '../i18n/locales.ts';
+
+interface Props {
+  locale: string;
+}
+
+const show = localeInfo(Astro.props.locale).code === defaultLocale;
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+{show && (
+<section id="video" class="section video" aria-labelledby="video-title">
+  <div class="wrap">
+    <h2 id="video-title" class="section-title">O HOLO em um minuto.</h2>
+    <p class="section-lead">
+      Compactar, abrir como pasta, buscar, montar como unidade e recuperar danos, mostrado no próprio HOLO Studio.
+    </p>
+
+    <figure class="video-frame">
+      <video
+        controls
+        preload="none"
+        playsinline
+        width="1920"
+        height="1080"
+        poster={`${base}video/holo-apresentacao.jpg`}
+        aria-describedby="video-caption"
+      >
+        <source src={`${base}video/holo-apresentacao.mp4`} type="video/mp4" />
+        <a href={`${base}video/holo-apresentacao.mp4`}>Baixar o vídeo de apresentação (MP4)</a>
+      </video>
+      <figcaption id="video-caption" class="video-caption">Vídeo de apresentação do HOLO Archiver, 60 segundos, com som.</figcaption>
+    </figure>
+
+    <div class="star-cta">
+      <p class="star-text">
+        Gostou do HOLO? Uma estrela no GitHub ajuda outras pessoas a encontrar o projeto.
+      </p>
+      <a class="btn btn-primary star-button" href={links.github}>
+        <svg class="star-icon" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"
+          ></path>
+        </svg>
+        Deixar uma estrela no GitHub
+      </a>
+    </div>
+  </div>
+</section>
+)}
+
+<style>
+  .video-frame {
+    margin-top: clamp(32px, 5vw, 56px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--graphite);
+    overflow: hidden;
+  }
+
+  .video-frame video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    background: var(--void);
+  }
+
+  .video-caption {
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+    color: var(--smoke);
+    font-size: var(--text-sm);
+  }
+
+  .star-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 32px;
+    margin-top: 32px;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .star-text {
+    max-width: 52ch;
+    color: var(--bone);
+    font-size: var(--text-md);
+    line-height: 1.45;
+  }
+
+  .star-icon {
+    flex: none;
+  }
+
+  @media (max-width: 520px) {
+    .star-button {
+      width: 100%;
+      white-space: normal;
+    }
+  }
+</style>

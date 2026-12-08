@@ -25,10 +25,12 @@
     "label": "Main",
     "menu": "Menu",
     "demo": "Demo",
+    "video": "Video",
     "features": "Features",
     "games": "Games",
     "roadmap": "Roadmap",
-    "download": "Download"
+    "download": "Download",
+    "star": "Star on GitHub"
   },
   "hero": {
     "title": "Compressing was just the beginning.",
@@ -401,6 +403,7 @@
   "footer": {
     "project": "Project",
     "code": "Code on GitHub",
+    "star": "Star HOLO on GitHub",
     "releases": "Versions and releases",
     "changelog": "Changelog",
     "contributing": "How to contribute",

@@ -25,10 +25,12 @@
     "label": "প্রধান",
     "menu": "মেনু",
     "demo": "ডেমো",
+    "video": "ভিডিও",
     "features": "বৈশিষ্ট্য",
     "games": "গেম",
     "roadmap": "রোডম্যাপ",
-    "download": "ডাউনলোড"
+    "download": "ডাউনলোড",
+    "star": "GitHub-এ স্টার"
   },
   "hero": {
     "title": "কমপ্রেস করা ছিল কেবল শুরু।",
@@ -401,6 +403,7 @@
   "footer": {
     "project": "প্রকল্প",
     "code": "GitHub-এ কোড",
+    "star": "GitHub-এ HOLO-কে স্টার দিন",
     "releases": "সংস্করণ ও রিলিজ",
     "changelog": "পরিবর্তনের ইতিহাস",
     "contributing": "কীভাবে অবদান রাখবেন",

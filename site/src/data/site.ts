@@ -35,11 +35,19 @@ export const meta = {
   themeColor: '#000000',
 };
 
-/** Âncoras da navegação. O rótulo de cada uma vem da chave nav das mensagens. */
-export const nav = [
+/**
+ * Âncoras da navegação. O rótulo de cada uma vem da chave nav das mensagens. `only` limita a âncora a um
+ * idioma: o vídeo de apresentação é dublado em português e só aparece em pt-BR.
+ */
+export const nav: readonly {
+  href: string;
+  key: 'demo' | 'video' | 'features' | 'games' | 'roadmap' | 'download';
+  only?: string;
+}[] = [
   { href: '#demo', key: 'demo' },
+  { href: '#video', key: 'video', only: 'pt-BR' },
   { href: '#recursos', key: 'features' },
   { href: '#jogos', key: 'games' },
   { href: '#roadmap', key: 'roadmap' },
   { href: '#download', key: 'download' },
-] as const;
+];

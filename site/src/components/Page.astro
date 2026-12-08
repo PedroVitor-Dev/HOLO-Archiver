@@ -8,6 +8,7 @@ import Games from './Games.astro';
 import Header from './Header.astro';
 import Hero from './Hero.astro';
 import Roadmap from './Roadmap.astro';
+import Video from './Video.astro';
 
 interface Props {
   locale: string;
@@ -20,6 +21,7 @@ const { locale } = Astro.props;
   <Header locale={locale} />
   <main id="conteudo">
     <Hero locale={locale} />
+    <Video locale={locale} />
     <Features locale={locale} />
     <Games locale={locale} />
     <Roadmap locale={locale} />

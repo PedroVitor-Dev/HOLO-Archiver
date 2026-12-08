@@ -25,10 +25,12 @@
     "label": "Principal",
     "menu": "Menu",
     "demo": "Demo",
+    "video": "Vídeo",
     "features": "Recursos",
     "games": "Jogos",
     "roadmap": "Roadmap",
-    "download": "Download"
+    "download": "Download",
+    "star": "Estrela no GitHub"
   },
   "hero": {
     "title": "Compactar era só o começo.",
@@ -401,6 +403,7 @@
   "footer": {
     "project": "Projeto",
     "code": "Código no GitHub",
+    "star": "Deixar uma estrela no GitHub",
     "releases": "Versões e releases",
     "changelog": "Histórico de mudanças",
     "contributing": "Como contribuir",
