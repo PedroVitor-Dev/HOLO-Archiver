@@ -22,7 +22,7 @@ A CLI roda com o executável extraído. Para o Studio, extraia o ZIP e siga o [m
 
 Uma tag `v*` dispara o workflow `release.yml`. Ele confere que a tag corresponde à versão do `Cargo.toml`, compila e verifica a CLI de Windows, Linux e macOS, gera o instalador gráfico e o ZIP offline do Studio e cria a Release no GitHub com os pacotes, os arquivos `.sha256` e a seção da versão no histórico como notas. Para uma tag que já existe, execute o workflow manualmente pela aba Actions e informe a tag. Uma Release existente recebe os pacotes novos no lugar dos anteriores.
 
-Na preparação local, atualize Cargo.toml, Cargo.lock e a seção da versão em CHANGELOG.md. Rode benchmarks/components.ps1 para atualizar o inventário e valide os pacotes com os binários extraídos. Crie a tag anotada no commit verificado. Quando main e a tag chegam ao GitHub, a publicação da Release dispara o workflow do site. O site atualiza os links depois de conferir os arquivos públicos e seus checksums. [Pipeline do site](../site/README.md)
+Na preparação local, atualize Cargo.toml, Cargo.lock e a seção da versão em CHANGELOG.md, e escreva `.github/whats-new/<versão>.md` com os destaques em inglês. A Release abre com esse **What's new** e segue com a seção do histórico; sem o arquivo, a publicação falha. Rode benchmarks/components.ps1 para atualizar o inventário e valide os pacotes com os binários extraídos. Crie a tag anotada no commit verificado. Quando main e a tag chegam ao GitHub, a publicação da Release dispara o workflow do site. O site atualiza os links depois de conferir os arquivos públicos e seus checksums. [Pipeline do site](../site/README.md)
 
 ## Critérios de bloqueio
 

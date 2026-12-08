@@ -50,7 +50,7 @@ No [site do HOLO](https://pedrovitor-dev.github.io/HOLO-Archiver/#download), que
 
 | Você quer | Baixe |
 | --- | --- |
-| O aplicativo no Windows | `HOLO-Studio-Setup.exe`. A 1.3.0 inclui as ferramentas de GBA e Nintendo 64 e instala por usuário. [Guia do Studio](docs/studio.md) |
+| O aplicativo no Windows | `HOLO-Studio-Setup.exe`. A 1.4.0 inclui as ferramentas de GBA e Nintendo 64 e instala por usuário. [Guia do Studio](docs/studio.md) |
 | Instalar sem assistente | `HOLO-Studio-Windows-x64-offline.zip`, com o script `setup.ps1`. |
 | A linha de comando | O pacote `holo` para Windows x64, Linux x64 ou macOS com Apple Silicon. [Manual da CLI](docs/cli.md) |
 | Os fontes das ferramentas de jogos | `HOLO-Reverse-Sources.zip`, na mesma release dos binários. [Componentes e licenças](docs/components.md) |

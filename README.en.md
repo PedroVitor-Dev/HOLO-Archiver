@@ -37,7 +37,7 @@
 
 ## Quick start
 
-Download `HOLO-Studio-Setup.exe` for Windows or the `holo` command-line package for Windows x64, Linux x64 or Apple Silicon. The 1.3.0 installer includes the GBA backend, the Nintendo 64 runtime and core, and N64Recomp. The release also provides `HOLO-Reverse-Sources.zip` with their sources and build scripts. [Website](https://pedrovitor-dev.github.io/HOLO-Archiver/#download) · [Latest release](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest)
+Download `HOLO-Studio-Setup.exe` for Windows or the `holo` command-line package for Windows x64, Linux x64 or Apple Silicon. The 1.4.0 installer includes the GBA backend, the Nintendo 64 runtime and core, and N64Recomp. The release also provides `HOLO-Reverse-Sources.zip` with their sources and build scripts. [Website](https://pedrovitor-dev.github.io/HOLO-Archiver/#download) · [Latest release](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest)
 
 ```sh
 holo pack Documents documents.holo        # compress with normal protection

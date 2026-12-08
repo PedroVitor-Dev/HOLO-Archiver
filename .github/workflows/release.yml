@@ -130,7 +130,12 @@ jobs:
           if (!$section.Success) { throw "CHANGELOG.md has no section for $version." }
           $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
           $docs = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/$env:TAG/docs/"
-          $body = $section.Groups[1].Value.Trim().Replace('](docs/', "]($docs")
+          $details = $section.Groups[1].Value.Trim().Replace('](docs/', "]($docs")
+          # Each version opens with a short "What's new" in English, followed by the detailed changelog.
+          $whatsNew = ".github/whats-new/$version.md"
+          if (!(Test-Path -LiteralPath $whatsNew)) { throw "$whatsNew is missing." }
+          $highlights = (Get-Content -LiteralPath $whatsNew -Raw -Encoding utf8).Replace("`r`n", "`n").Trim().Replace('](docs/', "]($docs")
+          $body = "## What's new`n`n$highlights`n`n## Novidades em detalhe`n`n$details"
           # A short line in each HOLO language points to the translated README and site.
           $readme = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/$env:TAG/README"
           if (Test-Path .github/release-notes-languages.md) {
