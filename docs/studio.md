@@ -40,6 +40,16 @@ O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e 
 - **Ver.** Mostra a prévia do arquivo selecionado no painel de detalhes: texto, fotos ou vídeo e áudio, que tocam no painel. Outros binários mostram um aviso. Um resultado de busca abre a prévia na posição encontrada. Na busca exata, o trecho aparece destacado.
 - **Menu de contexto da lista.** Abre a pasta, extrai a seleção e copia caminhos ou o BLAKE3.
 
+## Extrair liberando espaço
+
+Quem tem 100 GB livres não consegue extrair, do jeito comum, um `.holo` de 70 GB que vira 75 GB: o arquivo compactado e os extraídos teriam de existir juntos. **Extrair liberando espaço**, em **Comandos** no Studio ou em **HOLO** no menu do Explorador, apaga o `.holo` aos poucos, pelo fim, à medida que os arquivos daquela parte já estão gravados. O disco precisa de espaço só para os arquivos extraídos e uma pequena folga.
+
+- **Sugestão automática.** Ao extrair um `.holo` inteiro para uma pasta nova, o HOLO confere o espaço antes. Se manter o `.holo` não couber e a extração que libera espaço couber, ele oferece essa opção. Se nenhuma couber, ele avisa antes de alterar qualquer coisa. O HOLO sempre deixa 256 MB livres para o sistema.
+- **Confirmação.** Como o `.holo` deixa de existir, o HOLO sempre pergunta antes e mostra quanto espaço cada tipo de extração precisa. Se você precisar do `.holo` depois, guarde uma cópia em outro lugar antes.
+- **Segurança.** O `.holo` é verificado inteiro antes do primeiro corte; se tiver dano, nada é alterado. Cada parte só é apagada depois que os arquivos feitos a partir dela estão gravados no disco. Os arquivos aparecem na pasta final só quando tudo termina.
+- **Interrupções.** Se a extração for cancelada, o computador desligar ou o espaço acabar, os arquivos já extraídos ficam guardados. Escolha **Extrair liberando espaço** de novo, ou abra o `.holo`: o HOLO continua de onde parou.
+- **Limites.** Vale para `.holo` nos formatos 0.7 e 0.8, sem snapshots. Leva mais tempo que a extração comum, porque verifica o arquivo inteiro antes. [Detalhes na CLI](cli.md#extrair-liberando-espaço)
+
 ## Montar como unidade
 
 **Montar** mostra o `.holo` aberto como uma unidade do Windows, como `H:`, e abre essa unidade no Explorador. Os arquivos ficam disponíveis sem extrair nada. Um vídeo toca, um documento abre e um banco SQLite responde consultas direto do `.holo`, e o HOLO lê só os blocos que cada programa pede. O botão vira **Desmontar** enquanto a unidade existe. Fechar o arquivo, abrir outro ou fechar o Studio também desmonta.
@@ -114,6 +124,7 @@ Todos os comandos ficam em uma única entrada, o submenu **HOLO**. O conteúdo m
 | **HOLO → Extrair aqui** | Arquivos `.holo` | Um `.holo` feito de uma pasta volta como uma pasta com o nome do arquivo. Um `.holo` de um único arquivo coloca esse arquivo ao lado dele. |
 | **HOLO → Extrair aqui** | RAR, ZIP, 7Z e TAR.GZ | Um arquivo com um único item coloca esse item ao lado dele. Com vários itens, cria uma pasta com o nome do arquivo. |
 | **HOLO → Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
+| **HOLO → Extrair liberando espaço…** | Arquivos `.holo` | Extrai para uma pasta nova e apaga o `.holo` aos poucos, para caber em discos sem espaço para os dois. Pede confirmação. [Extrair liberando espaço](#extrair-liberando-espaço) |
 | **HOLO → Extrair para nova pasta** | RAR, ZIP, 7Z e TAR.GZ | Cria uma pasta nova com o nome do arquivo. Uma raiz com esse mesmo nome é promovida para evitar níveis repetidos. |
 | **HOLO → Montar como unidade** | Arquivos `.holo` | Mostra o arquivo como uma unidade somente leitura, como `H:`, enquanto a janela do HOLO estiver aberta. Requer o WinFsp. [Montar como unidade](#montar-como-unidade) |
 | **HOLO → Adicionar snapshot…** | Um arquivo `.holo` | Acrescenta ao `.holo` uma nova versão de uma pasta. [Snapshots incrementais](snapshots.md) |

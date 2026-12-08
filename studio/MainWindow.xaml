@@ -137,6 +137,7 @@
         <MenuItem Header="_Comandos">
           <MenuItem Name="MenuCompress" Header="_Compactar arquivos ou pasta…" InputGestureText="Ctrl+N"/>
           <MenuItem Name="MenuExtract" Header="_Extrair para…" InputGestureText="Ctrl+E"/>
+          <MenuItem Name="MenuExtractFree" Header="Extrair _liberando espaço…"/>
           <Separator/>
           <MenuItem Name="MenuVerify" Header="_Verificar integridade" InputGestureText="Ctrl+T"/>
           <MenuItem Name="MenuHeal" Header="_Reparar em uma cópia…" InputGestureText="Ctrl+R"/>

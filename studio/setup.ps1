@@ -35,6 +35,7 @@ $menus = [ordered]@{
     'Software\Classes\*\shell\PedroVitor.Holo' = @($addOptions, $addQuick)
     'Software\Classes\Directory\shell\PedroVitor.Holo' = @($addOptions, $addQuick)
     ($typeKey + '.holo\shell\PedroVitor.Holo') = @($open, $extractHere, $extractTo,
+        @('ExtractFree', 'Extrair liberando espaço…', '--explorer-extract-free'),
         @('Mount', 'Montar como unidade', '--explorer-mount'), @('Snapshot', 'Adicionar snapshot…', '--snapshot-add'))
 }
 foreach ($type in @('.rar', '.zip', '.7z', '.gz')) {

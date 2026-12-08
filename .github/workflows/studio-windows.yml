@@ -16,6 +16,9 @@ jobs:
       - name: Build offline package
         shell: pwsh
         run: ./studio/package.ps1
+      - name: Extract while freeing space, killed halfway and resumed
+        shell: pwsh
+        run: ./studio/consume-smoke.ps1 -Holo ./target/release/holo.exe -Work (Join-Path $env:RUNNER_TEMP 'holo-consume') -SizeMiB 256
       - name: Mount archives through WinFsp
         shell: pwsh
         run: |
@@ -66,7 +69,8 @@ jobs:
           $menus = [ordered]@{
             'Software\Classes\*\shell\PedroVitor.Holo' = $add
             'Software\Classes\Directory\shell\PedroVitor.Holo' = $add
-            ($types + '.holo\shell\PedroVitor.Holo') = $open + @(@('Mount', 'Montar como unidade', '--explorer-mount'),
+            ($types + '.holo\shell\PedroVitor.Holo') = $open + @(@('ExtractFree', 'Extrair liberando espaço…', '--explorer-extract-free'),
+              @('Mount', 'Montar como unidade', '--explorer-mount'),
               @('Snapshot', 'Adicionar snapshot…', '--snapshot-add'))
           }
           foreach ($type in @('.rar', '.zip', '.7z', '.gz')) { $menus[$types + $type + '\shell\PedroVitor.Holo'] = $open + $add }

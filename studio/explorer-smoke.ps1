@@ -130,6 +130,44 @@ foreach ($ext in @('zip', '7z', 'tar.gz')) {
     Assert-Text (Join-Path $case 'nota.txt') $text
 }
 
+# Extracting while freeing space deletes the .holo, so automation must confirm it with --yes.
+$freeing = Join-Path $Work 'liberar'
+New-Item -ItemType Directory -Path (Join-Path $freeing 'origem\docs') | Out-Null
+[IO.File]::WriteAllText((Join-Path $freeing 'origem\docs\nota.txt'), $text)
+# Large enough that freeing space as it goes needs less room than keeping the archive.
+$noise = New-Object byte[] (1MB)
+$random = New-Object Random 9
+$large = [IO.File]::Create((Join-Path $freeing 'origem\grande.bin'))
+try { for ($i = 0; $i -lt 160; $i++) { $random.NextBytes($noise); $large.Write($noise, 0, $noise.Length) } } finally { $large.Dispose() }
+$holo = Join-Path (Split-Path -Parent $Executable) 'holo.exe'
+$consumable = Join-Path $freeing 'origem.holo'
+& $holo pack (Join-Path $freeing 'origem') $consumable | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'pack failed.' }
+Invoke-ExplorerAction '--explorer-extract-free' $consumable ' --quiet' 1
+if (!(Test-Path -LiteralPath $consumable)) { throw 'An unconfirmed extraction deleted the archive.' }
+Invoke-ExplorerAction '--explorer-extract-free' $consumable ' --quiet --yes'
+Assert-Text (Join-Path $freeing 'origem (2)\docs\nota.txt') $text
+if ((Test-Path -LiteralPath $consumable) -or (Test-Path -LiteralPath "$consumable.unpacking")) {
+    throw 'The archive or its journal remained after extracting while freeing space.'
+}
+# With too little room to keep the .holo, Extrair para nova pasta extracts while freeing space once confirmed.
+& $holo pack (Join-Path $freeing 'origem') $consumable | Out-Null
+$env:HOLO_TEST_FREE_BYTES = '1'
+try {
+    Invoke-ExplorerAction '--explorer-extract-to' $consumable ' --quiet' 1
+    if (!(Test-Path -LiteralPath $consumable)) { throw 'A failed extraction deleted the archive.' }
+} finally { Remove-Item Env:\HOLO_TEST_FREE_BYTES }
+$space = & $holo space $consumable (Join-Path $freeing 'origem (3)')
+$plan = @{}; foreach ($line in $space) { $key, $value = $line -split "`t"; $number = 0L; if ([long]::TryParse($value, [ref]$number)) { $plan[$key] = $number } }
+$env:HOLO_TEST_FREE_BYTES = [string]($plan.consume + $plan.reserve)
+try {
+    if ($plan.consume -lt $plan.keep) {
+        Invoke-ExplorerAction '--explorer-extract-to' $consumable ' --quiet --yes'
+        Assert-Text (Join-Path $freeing 'origem (3)\docs\nota.txt') $text
+        if (Test-Path -LiteralPath $consumable) { throw 'The suggested extraction kept the archive.' }
+    }
+} finally { Remove-Item Env:\HOLO_TEST_FREE_BYTES }
+
 # Mounting needs WinFsp; --quiet mounts, checks the drive and unmounts at once.
 $winfsp = Get-ItemProperty -Path 'HKLM:\SOFTWARE\WOW6432Node\WinFsp' -Name InstallDir -ErrorAction SilentlyContinue
 if ($winfsp) {

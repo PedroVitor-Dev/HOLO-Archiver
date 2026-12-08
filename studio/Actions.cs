@@ -57,6 +57,7 @@ namespace HoloStudio
             Command("Exit", "MenuExit", null, null, () => { Window.Close(); return Done; });
             Command("Compress", "MenuCompress", "G.Tray", "G.ArrowIn", () => Compress(null));
             Command("Extract", "MenuExtract", "G.Tray", "G.ArrowOut", Extract);
+            Command("ExtractFree", "MenuExtractFree", null, null, () => ExtractFreeingSpace(null, false));
             Command("Verify", "MenuVerify", "G.Shield", "G.ShieldCheck", Verify);
             Command("Heal", "MenuHeal", "G.Bandage", null, Heal);
             Command("Salvage", "MenuSalvage", "G.Buoy", "G.BuoyBands", Salvage);
@@ -297,8 +298,96 @@ namespace HoloStudio
             List<Item> selected = Selected();
             string label = selected.Count == 1 ? selected[0].Name : Format.Count(selected.Count, "item", "itens");
             ExtractRequest request = ExtractDialog.Show(Window, Archive.File, selected.Count, label);
-            if (request != null)
-                await ExtractTo(request.Destination, request.Selection ? selected : null, request.OpenWhenDone, null);
+            if (request == null)
+                return;
+            // A whole .holo into a new folder can free its own space when keeping it does not fit.
+            if (!request.Selection && !Archive.External && !Directory.Exists(request.Destination)) {
+                SpacePlan plan = await SpacePlan.Read(engine, Archive.File, request.Destination);
+                if (plan != null && !plan.KeepFits) {
+                    await OfferFreeingSpace(plan, request.Destination);
+                    return;
+                }
+            }
+            await ExtractTo(request.Destination, request.Selection ? selected : null, request.OpenWhenDone, null);
+        }
+
+        private async Task OfferFreeingSpace(SpacePlan plan, string destination)
+        {
+            string free = plan.Free.HasValue ? Consume.Size(plan.Free.Value) : "?";
+            if (!plan.ConsumeFits) {
+                ShowError("Falta espaço no disco", "Os arquivos extraídos ocupam " + Consume.Size(plan.Keep) + " e há " + free
+                    + " livres. Mesmo apagando o .holo durante a extração, seriam necessários "
+                    + Consume.Size(plan.Consume + plan.Reserve) + ", com a folga de " + Consume.Size(plan.Reserve)
+                    + " que o HOLO deixa para o sistema.");
+                return;
+            }
+            if (Unattended)
+                return;
+            int choice = Prompt.Show(Window, PromptKind.Warning, "Não há espaço para manter o .holo",
+                "Os arquivos extraídos ocupam " + Consume.Size(plan.Keep) + " e, com a folga de " + Consume.Size(plan.Reserve)
+                + " que o HOLO deixa para o sistema, não cabem nos " + free + " livres. O HOLO pode extrair apagando "
+                + "o “" + Archive.Name + "” aos poucos, à medida que os arquivos ficam prontos: assim bastam "
+                + Consume.Size(plan.Consume) + ". Depois disso, o .holo deixa de existir.",
+                null, "Extrair liberando espaço", "Cancelar");
+            if (choice == 0)
+                await ExtractFreeingSpace(destination, true);
+        }
+
+        /// <summary>
+        /// Extracts the whole .holo into a new folder while deleting the archive bit by bit. Without a destination,
+        /// it uses a folder named after the archive next to it.
+        /// </summary>
+        internal async Task<bool> ExtractFreeingSpace(string destination, bool confirmed)
+        {
+            if (busy || Archive == null || Archive.External)
+                return false;
+            string archive = Archive.File, name = Archive.Name;
+            if (destination == null)
+                destination = Files.Unique(Path.GetDirectoryName(archive), Files.FolderStem(archive), false);
+            if (!confirmed) {
+                SpacePlan plan = await SpacePlan.Read(engine, archive, destination);
+                if (plan != null && !plan.ConsumeFits) {
+                    await OfferFreeingSpace(plan, destination);
+                    return false;
+                }
+                if (!Unattended && Prompt.Show(Window, PromptKind.Warning, "Extrair e apagar o .holo aos poucos?",
+                    "O “" + name + "” será apagado à medida que os arquivos forem extraídos para “" + Path.GetFileName(destination)
+                    + "”. " + (plan == null ? "" : "O disco precisa de " + Consume.Size(plan.Consume) + " livres em vez de "
+                    + Consume.Size(plan.Keep) + ". ") + "Se precisar do .holo depois, guarde uma cópia em outro lugar antes.",
+                    null, "Extrair e apagar", "Cancelar") != 0)
+                    return false;
+            }
+            Unmount(false);
+            return await RunFreeingSpace(archive, destination);
+        }
+
+        /// <summary>Runs or continues a consuming extraction; a null destination continues the pending one.</summary>
+        internal async Task<bool> RunFreeingSpace(string archive, string destination)
+        {
+            string name = Path.GetFileName(archive);
+            string published = null;
+            bool done = await Operate("Extraindo " + name + " e liberando espaço…", async () => {
+                await CheckProtocol();
+                try {
+                    IProgress<EngineProgress> progress = BeginProgress("Extraindo “" + name + "” e liberando espaço", false);
+                    published = await Consume.Run(engine, archive, destination, progress);
+                    await FinishProgress();
+                } finally {
+                    EndProgress();
+                }
+            });
+            if (!done) {
+                if (Consume.Pending(archive))
+                    SetStatus("Extração pausada. Os arquivos já extraídos estão guardados; use Extrair liberando espaço de novo para continuar.",
+                        Tone.Warning);
+                return false;
+            }
+            if (Archive != null && string.Equals(Archive.File, archive, StringComparison.OrdinalIgnoreCase))
+                CloseArchive();
+            SetStatus(name + " foi extraído em " + published + " e apagado.", Tone.Success);
+            if (!Unattended && published != null)
+                Shell.OpenFolder(published);
+            return true;
         }
 
         /// <summary>

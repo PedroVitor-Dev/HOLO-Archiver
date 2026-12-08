@@ -63,6 +63,7 @@ namespace HoloStudio
                     new Menu { Path = @"Software\Classes\Directory" + MenuKey, Items = new[] { AddOptions, AddQuick } },
                     new Menu { Path = TypeKey + ".holo" + MenuKey, Items = new[] {
                         Open, ExtractHere, ExtractTo,
+                        new[] { "ExtractFree", "Extrair liberando espaço…", "--explorer-extract-free" },
                         new[] { "Mount", "Montar como unidade", "--explorer-mount" },
                         new[] { "Snapshot", "Adicionar snapshot…", "--snapshot-add" } } }
                 };
