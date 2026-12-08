@@ -56,13 +56,13 @@ namespace HoloStudio
             mediaPlay.Click += (sender, args) => {
                 if (playing) previewMedia.Pause(); else previewMedia.Play();
                 playing = !playing;
-                mediaPlay.Content = playing ? "Pausar" : "Reproduzir";
+                mediaPlay.Content = playing ? L.T("Pausar") : L.T("Reproduzir");
                 if (playing) mediaTimer.Start(); else mediaTimer.Stop();
             };
             Find<Button>("MediaStop").Click += (sender, args) => {
                 previewMedia.Stop();
                 playing = false;
-                mediaPlay.Content = "Reproduzir";
+                mediaPlay.Content = L.T("Reproduzir");
                 mediaTimer.Stop();
                 ShowMediaTime();
             };
@@ -74,12 +74,12 @@ namespace HoloStudio
             previewMedia.MediaEnded += (sender, args) => {
                 previewMedia.Stop();
                 playing = false;
-                mediaPlay.Content = "Reproduzir";
+                mediaPlay.Content = L.T("Reproduzir");
                 mediaTimer.Stop();
             };
             previewMedia.MediaFailed += (sender, args) => {
                 ResetMedia();
-                ShowNote("O Windows não tem um decodificador para reproduzir este arquivo. Use Extrair para abri-lo em outro programa.");
+                ShowNote(L.T("O Windows não tem um decodificador para reproduzir este arquivo. Use Extrair para abri-lo em outro programa."));
             };
             Window.Closed += (sender, args) => {
                 ResetMedia();
@@ -127,7 +127,7 @@ namespace HoloStudio
         {
             mediaTimer.Stop();
             playing = false;
-            mediaPlay.Content = "Reproduzir";
+            mediaPlay.Content = L.T("Reproduzir");
             previewMedia.Stop();
             previewMedia.Close();
             previewMedia.Source = null;
@@ -190,7 +190,7 @@ namespace HoloStudio
         {
             if (File.Exists(cached))
                 return true;
-            return await Operate("Preparando a prévia de " + item.Name + "…", async () => {
+            return await Operate(L.F("Preparando a prévia de {0}…", item.Name), async () => {
                 Directory.CreateDirectory(PreviewCache);
                 await Files.WriteNew(engine, cached, staging => ExtractArguments(item.Path, staging), false);
             }, true);
@@ -202,9 +202,9 @@ namespace HoloStudio
             pendingPreview = false;
             if (item.Size > MaxExternalText) {
                 previewed = item;
-                previewTitle.Text = "PRÉVIA";
-                ShowNote("Fora dos arquivos .holo, a prévia de texto vai até " + Format.Bytes(MaxExternalText) + ". Este tem "
-                    + Format.Bytes(item.Size) + ". Use Extrair para abri-lo.");
+                previewTitle.Text = L.T("PRÉVIA");
+                ShowNote(L.F("Fora dos arquivos .holo, a prévia de texto vai até {0}. Este tem {1}. Use Extrair para abri-lo.",
+                    Format.Bytes(MaxExternalText), Format.Bytes(item.Size)));
                 loadPreview.Visibility = Visibility.Collapsed;
                 return true;
             }
@@ -242,8 +242,8 @@ namespace HoloStudio
             pendingPreview = false;
             if (item.Size > MaxMedia) {
                 previewed = item;
-                previewTitle.Text = "PRÉVIA";
-                ShowNote("O arquivo tem " + Format.Bytes(item.Size) + ", grande demais para a prévia. Use Extrair para abri-lo.");
+                previewTitle.Text = L.T("PRÉVIA");
+                ShowNote(L.F("O arquivo tem {0}, grande demais para a prévia. Use Extrair para abri-lo.", Format.Bytes(item.Size)));
                 loadPreview.Visibility = Visibility.Collapsed;
                 return true;
             }
@@ -257,7 +257,7 @@ namespace HoloStudio
             preview.Text = "";
             preview.Visibility = previewNote.Visibility = Visibility.Collapsed;
             if (kind == "image") {
-                previewTitle.Text = "PRÉVIA DA IMAGEM";
+                previewTitle.Text = L.T("PRÉVIA DA IMAGEM");
                 try {
                     var bitmap = new BitmapImage();
                     bitmap.BeginInit();
@@ -272,14 +272,14 @@ namespace HoloStudio
                     if (!(error is NotSupportedException || error is FileFormatException || error is IOException
                           || error is ArgumentException || error is System.Runtime.InteropServices.COMException))
                         throw;
-                    ShowNote("O Windows não tem um decodificador para mostrar esta imagem. Use Extrair para abri-la em outro programa.");
+                    ShowNote(L.T("O Windows não tem um decodificador para mostrar esta imagem. Use Extrair para abri-la em outro programa."));
                     return true;
                 }
                 previewImage.Visibility = Visibility.Visible;
                 previewMedia.Visibility = mediaControls.Visibility = Visibility.Collapsed;
                 mediaHost.Visibility = Visibility.Visible;
             } else {
-                previewTitle.Text = kind == "video" ? "PRÉVIA DO VÍDEO" : "PRÉVIA DO ÁUDIO";
+                previewTitle.Text = kind == "video" ? L.T("PRÉVIA DO VÍDEO") : L.T("PRÉVIA DO ÁUDIO");
                 previewImage.Visibility = Visibility.Collapsed;
                 previewMedia.Visibility = kind == "video" ? Visibility.Visible : Visibility.Collapsed;
                 mediaControls.Visibility = Visibility.Visible;

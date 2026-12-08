@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -93,6 +94,7 @@ namespace HoloStudio
                     return Done;
                 });
             }
+            BuildLanguageMenu();
             Command("ShowTree", "MenuShowTree", null, null, () => {
                 ShowTree(!settings.ShowTree);
                 settings.Save();
@@ -119,6 +121,65 @@ namespace HoloStudio
                 args.Handled = true;
             };
             Command("About", "MenuAbout", "G.Circle", "G.InfoMark", About);
+        }
+
+        /// <summary>Lists the languages under Exibir > Idioma; the first item follows Windows.</summary>
+        private void BuildLanguageMenu()
+        {
+            MenuItem parent = Find<MenuItem>("MenuLanguage");
+            string saved = L.Saved;
+            Language chosen = saved == null ? null : L.Match(new[] { saved });
+            var system = new MenuItem { Header = L.T("Igual ao _sistema"), IsChecked = chosen == null };
+            system.Click += (sender, args) => ChooseLanguage(null);
+            parent.Items.Add(system);
+            parent.Items.Add(new Separator());
+            foreach (Language language in L.All) {
+                Language value = language;
+                // The names stay in their own language and script, so anyone can find theirs.
+                var item = new MenuItem { Header = value.Name, IsChecked = chosen == value };
+                item.SetValue(FrameworkElement.LanguageProperty, System.Windows.Markup.XmlLanguage.GetLanguage(value.Tag));
+                item.FlowDirection = value.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+                item.Click += (sender, args) => ChooseLanguage(value);
+                parent.Items.Add(item);
+            }
+        }
+
+        private void ChooseLanguage(Language language)
+        {
+            string saved = L.Saved;
+            Language before = saved == null ? null : L.Match(new[] { saved });
+            if (before == language)
+                return;
+            try {
+                L.Save(language);
+            } catch (Exception error) {
+                if (error is IOException || error is UnauthorizedAccessException) {
+                    ShowError(L.T("Não foi possível salvar o idioma"), error.Message);
+                    return;
+                }
+                throw;
+            }
+            MenuItem parent = Find<MenuItem>("MenuLanguage");
+            for (int i = 0; i < parent.Items.Count; i++) {
+                var item = parent.Items[i] as MenuItem;
+                if (item != null)
+                    item.IsChecked = i == 0 ? language == null : L.All[i - 2] == language;
+            }
+            Language next = L.Choose(Environment.GetEnvironmentVariable("HOLO_LANG"), L.Saved, L.SystemLanguages());
+            if (next == L.Current) {
+                SetStatus(L.T("Idioma salvo."), Tone.Success);
+                return;
+            }
+            if (Unattended)
+                return;
+            int choice = Prompt.Show(Window, PromptKind.Question, L.T("Reiniciar o HOLO Studio?"),
+                L.F("O HOLO Studio vai aparecer em {0} na próxima vez que abrir. O menu do Explorador e o holo na linha de comando também passam a usar esse idioma.",
+                next.Name), null, L.T("Reiniciar agora"), L.T("Depois"));
+            if (choice != 0)
+                return;
+            string executable = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            Window.Closed += (sender, args) => Process.Start(new ProcessStartInfo(executable) { UseShellExecute = false });
+            Window.Close();
         }
 
         private void Command(string name, string control, string line, string accent, Func<Task> action)
@@ -148,7 +209,7 @@ namespace HoloStudio
                     Navigate(Parent(single.Path), single.Path);
                     return Done;
                 }));
-            entries.Add(Entry(selected.Count == 1 ? "Extrair para…" : "Extrair seleção para…", "G.Tray", "G.ArrowOut", Extract));
+            entries.Add(Entry(selected.Count == 1 ? L.T("Extrair para…") : L.T("Extrair seleção para…"), "G.Tray", "G.ArrowOut", Extract));
             entries.Add(new Separator());
             entries.Add(Entry("Copiar caminho no arquivo", null, null, () => {
                 Copy(string.Join(Environment.NewLine, selected.Select(item => item.Path)));
@@ -161,7 +222,7 @@ namespace HoloStudio
 
         private static MenuItem Entry(string header, string line, string accent, Func<Task> action)
         {
-            var item = new MenuItem { Header = header };
+            var item = new MenuItem { Header = L.T(header) };
             if (line != null || accent != null)
                 item.Icon = Theme.MenuGlyph(line, accent);
             item.Click += async (sender, args) => await action();
@@ -172,9 +233,9 @@ namespace HoloStudio
         {
             try {
                 Clipboard.SetText(text);
-                SetStatus("Copiado para a área de transferência.", Tone.Success);
+                SetStatus(L.T("Copiado para a área de transferência."), Tone.Success);
             } catch (System.Runtime.InteropServices.COMException) {
-                SetStatus("A área de transferência está ocupada. Tente de novo.", Tone.Warning);
+                SetStatus(L.T("A área de transferência está ocupada. Tente de novo."), Tone.Warning);
             }
         }
 
@@ -191,20 +252,20 @@ namespace HoloStudio
                 return;
             if (!MountSession.WinFspInstalled) {
                 if (Unattended) {
-                    SetStatus("O WinFsp não está instalado.", Tone.Warning);
+                    SetStatus(L.T("O WinFsp não está instalado."), Tone.Warning);
                     return;
                 }
-                int choice = Prompt.Show(Window, PromptKind.Info, "Instale o WinFsp para montar arquivos",
-                    "O HOLO usa o WinFsp, gratuito e de código aberto, para mostrar um .holo como uma unidade do Windows. "
-                    + "A instalação é feita uma vez e pede permissão de administrador.", null,
-                    "Baixar o WinFsp", "Agora não");
+                int choice = Prompt.Show(Window, PromptKind.Info, L.T("Instale o WinFsp para montar arquivos"),
+                    L.T("O HOLO usa o WinFsp, gratuito e de código aberto, para mostrar um .holo como uma unidade do Windows. "
+                    + "A instalação é feita uma vez e pede permissão de administrador."), null,
+                    L.T("Baixar o WinFsp"), L.T("Agora não"));
                 if (choice == 0)
                     Shell.OpenDocument(MountSession.WinFspPage);
                 return;
             }
             string archive = Archive.File, name = Path.GetFileName(archive);
             MountSession session = null;
-            if (!await Operate("Montando " + name + " como unidade…", async () => {
+            if (!await Operate(L.F("Montando {0} como unidade…", name), async () => {
                 session = await MountSession.Start(engine.Executable, archive);
             }))
                 return;
@@ -214,10 +275,10 @@ namespace HoloStudio
                     return;
                 mounted = null;
                 UpdateMount();
-                SetStatus("A unidade " + session.Drive + " foi desmontada.", Tone.Warning);
+                SetStatus(L.F("A unidade {0} foi desmontada.", session.Drive), Tone.Warning);
             }));
             UpdateMount();
-            SetStatus(name + " está montado como " + session.Drive + ", somente leitura. Clique em Desmontar ao terminar.",
+            SetStatus(L.F("{0} está montado como {1}, somente leitura. Clique em Desmontar ao terminar.", name, session.Drive),
                 Tone.Success);
             if (!Unattended)
                 Shell.OpenFolder(session.Root);
@@ -232,7 +293,7 @@ namespace HoloStudio
             session.Dispose();
             UpdateMount();
             if (report)
-                SetStatus("Unidade " + session.Drive + " desmontada.", Tone.Neutral);
+                SetStatus(L.F("Unidade {0} desmontada.", session.Drive), Tone.Neutral);
         }
 
         internal string MountedDrive { get { return mounted == null ? null : mounted.Drive; } }
@@ -241,14 +302,14 @@ namespace HoloStudio
         {
             Button button;
             if (tools.TryGetValue("Mount", out button)) {
-                button.Content = mounted == null ? "Montar" : "Desmontar";
+                button.Content = mounted == null ? L.T("Montar") : L.T("Desmontar");
                 AutomationProperties.SetName(button, (string)button.Content);
-                button.ToolTip = mounted == null ? "Abrir o .holo como uma unidade do Windows, somente leitura (Ctrl+M)"
-                    : "Desmontar a unidade " + mounted.Drive + " (Ctrl+M)";
+                button.ToolTip = mounted == null ? L.T("Abrir o .holo como uma unidade do Windows, somente leitura (Ctrl+M)")
+                    : L.F("Desmontar a unidade {0} (Ctrl+M)", mounted.Drive);
             }
             MenuItem item;
             if (menu.TryGetValue("Mount", out item))
-                item.Header = mounted == null ? "_Montar como unidade" : "Des_montar " + mounted.Drive;
+                item.Header = mounted == null ? L.T("_Montar como unidade") : L.F("Des_montar {0}", mounted.Drive);
             SetActionState();
         }
 
@@ -257,8 +318,8 @@ namespace HoloStudio
             if (busy)
                 return;
             var dialog = new OpenFileDialog {
-                Filter = "Arquivos compactados|" + ExternalArchive.Filter + "|Todos os arquivos|*.*",
-                CheckFileExists = true, Title = "Abrir arquivo compactado"
+                Filter = L.T("Arquivos compactados") + "|" + ExternalArchive.Filter + "|" + L.T("Todos os arquivos") + "|*.*",
+                CheckFileExists = true, Title = L.T("Abrir arquivo compactado")
             };
             if (dialog.ShowDialog(Window) != true)
                 return;
@@ -277,18 +338,18 @@ namespace HoloStudio
         internal async Task<bool> PackArchive(CompressRequest request)
         {
             string result = null;
-            bool written = await Operate("Compactando " + Path.GetFileName(request.Source.TrimEnd('\\')) + "…", async () => {
+            bool written = await Operate(L.F("Compactando {0}…", Path.GetFileName(request.Source.TrimEnd('\\'))), async () => {
                 await CheckProtocol();
                 result = await Files.WriteNew(engine, request.Target, request.Arguments, false);
             });
             if (!written || closeRequested || !await OpenArchive(request.Target))
                 return false;
             report = result.Trim();
-            reportTitle = "RESUMO DA COMPACTAÇÃO";
+            reportTitle = L.T("RESUMO DA COMPACTAÇÃO");
             UpdateDetails();
             ulong original = PackField(result, "Original"), stored = PackField(result, "Archive");
-            SetStatus("Arquivo criado: " + Format.Bytes(original) + " → " + Format.Bytes(stored)
-                + " (" + Format.Percent(stored, original) + " do original, com proteção).", Tone.Success);
+            SetStatus(L.F("Arquivo criado: {0} → {1} ({2} do original, com proteção).", Format.Bytes(original),
+                Format.Bytes(stored), Format.Percent(stored, original)), Tone.Success);
             return true;
         }
 
@@ -328,20 +389,19 @@ namespace HoloStudio
         {
             string free = plan.Free.HasValue ? Consume.Size(plan.Free.Value) : "?";
             if (!plan.ConsumeFits) {
-                ShowError("Falta espaço no disco", "Os arquivos extraídos ocupam " + Consume.Size(plan.Keep) + " e há " + free
-                    + " livres. Mesmo apagando o .holo durante a extração, seriam necessários "
-                    + Consume.Size(plan.Consume + plan.Reserve) + ", com a folga de " + Consume.Size(plan.Reserve)
-                    + " que o HOLO deixa para o sistema.");
+                ShowError(L.T("Falta espaço no disco"), L.F("Os arquivos extraídos ocupam {0} e há {1} livres. Mesmo apagando o .holo "
+                    + "durante a extração, seriam necessários {2}, com a folga de {3} que o HOLO deixa para o sistema.",
+                    Consume.Size(plan.Keep), free, Consume.Size(plan.Consume + plan.Reserve), Consume.Size(plan.Reserve)));
                 return;
             }
             if (Unattended)
                 return;
-            int choice = Prompt.Show(Window, PromptKind.Warning, "Não há espaço para manter o .holo",
-                "Os arquivos extraídos ocupam " + Consume.Size(plan.Keep) + " e, com a folga de " + Consume.Size(plan.Reserve)
-                + " que o HOLO deixa para o sistema, não cabem nos " + free + " livres. O HOLO pode extrair apagando "
-                + "o “" + Archive.Name + "” aos poucos, à medida que os arquivos ficam prontos: assim bastam "
-                + Consume.Size(plan.Consume) + ". Depois disso, o .holo deixa de existir.",
-                null, "Extrair liberando espaço", "Cancelar");
+            int choice = Prompt.Show(Window, PromptKind.Warning, L.T("Não há espaço para manter o .holo"),
+                L.F("Os arquivos extraídos ocupam {0} e, com a folga de {1} que o HOLO deixa para o sistema, não cabem nos "
+                + "{2} livres. O HOLO pode extrair apagando o “{3}” aos poucos, à medida que os arquivos ficam prontos: "
+                + "assim bastam {4}. Depois disso, o .holo deixa de existir.", Consume.Size(plan.Keep),
+                Consume.Size(plan.Reserve), free, Archive.Name, Consume.Size(plan.Consume)),
+                null, L.T("Extrair liberando espaço"), L.T("Cancelar"));
             if (choice == 0)
                 await ExtractFreeingSpace(destination, true);
         }
@@ -363,11 +423,12 @@ namespace HoloStudio
                     await OfferFreeingSpace(plan, destination);
                     return false;
                 }
-                if (!Unattended && Prompt.Show(Window, PromptKind.Warning, "Extrair e apagar o .holo aos poucos?",
-                    "O “" + name + "” será apagado à medida que os arquivos forem extraídos para “" + Path.GetFileName(destination)
-                    + "”. " + (plan == null ? "" : "O disco precisa de " + Consume.Size(plan.Consume) + " livres em vez de "
-                    + Consume.Size(plan.Keep) + ". ") + "Se precisar do .holo depois, guarde uma cópia em outro lugar antes.",
-                    null, "Extrair e apagar", "Cancelar") != 0)
+                if (!Unattended && Prompt.Show(Window, PromptKind.Warning, L.T("Extrair e apagar o .holo aos poucos?"),
+                    L.F("O “{0}” será apagado à medida que os arquivos forem extraídos para “{1}”.", name,
+                    Path.GetFileName(destination)) + " " + (plan == null ? "" : L.F("O disco precisa de {0} livres em vez de {1}.",
+                    Consume.Size(plan.Consume), Consume.Size(plan.Keep)) + " ")
+                    + L.T("Se precisar do .holo depois, guarde uma cópia em outro lugar antes."),
+                    null, L.T("Extrair e apagar"), L.T("Cancelar")) != 0)
                     return false;
             }
             Unmount(false);
@@ -379,10 +440,10 @@ namespace HoloStudio
         {
             string name = Path.GetFileName(archive);
             string published = null;
-            bool done = await Operate("Extraindo " + name + " e liberando espaço…", async () => {
+            bool done = await Operate(L.F("Extraindo {0} e liberando espaço…", name), async () => {
                 await CheckProtocol();
                 try {
-                    IProgress<EngineProgress> progress = BeginProgress("Extraindo “" + name + "” e liberando espaço", false);
+                    IProgress<EngineProgress> progress = BeginProgress(L.F("Extraindo “{0}” e liberando espaço", name), false);
                     published = await Consume.Run(engine, archive, destination, progress);
                     await FinishProgress();
                 } finally {
@@ -391,13 +452,13 @@ namespace HoloStudio
             });
             if (!done) {
                 if (Consume.Pending(archive))
-                    SetStatus("Extração pausada. Os arquivos já extraídos estão guardados; use Extrair liberando espaço de novo para continuar.",
+                    SetStatus(L.T("Extração pausada. Os arquivos já extraídos estão guardados; use Extrair liberando espaço de novo para continuar."),
                         Tone.Warning);
                 return false;
             }
             if (Archive != null && string.Equals(Archive.File, archive, StringComparison.OrdinalIgnoreCase))
                 CloseArchive();
-            SetStatus(name + " foi extraído em " + published + " e apagado.", Tone.Success);
+            SetStatus(L.F("{0} foi extraído em {1} e apagado.", name, published), Tone.Success);
             if (!Unattended && published != null)
                 Shell.OpenFolder(published);
             return true;
@@ -421,29 +482,30 @@ namespace HoloStudio
                 List<string> conflicts = Files.Conflicts(names, destination);
                 if (conflicts.Count > 0) {
                     if (keepBoth == null)
-                        keepBoth = !Unattended && Prompt.Show(Window, PromptKind.Warning, "Já existem itens com esses nomes",
-                            Format.Count(conflicts.Count, "item já existe", "itens já existem") + " em " + destination + ": "
-                            + Files.Describe(conflicts) + ".\nO HOLO não substitui arquivos. Os itens extraídos podem receber um nome numerado.",
-                            null, "Manter os dois", "Cancelar") == 0;
+                        keepBoth = !Unattended && Prompt.Show(Window, PromptKind.Warning, L.T("Já existem itens com esses nomes"),
+                            L.F("{0} em {1}: {2}.", Format.Count(conflicts.Count, "item já existe", "itens já existem"),
+                            destination, Files.Describe(conflicts))
+                            + "\n" + L.T("O HOLO não substitui arquivos. Os itens extraídos podem receber um nome numerado."),
+                            null, L.T("Manter os dois"), L.T("Cancelar")) == 0;
                     if (keepBoth != true) {
-                        SetStatus("Extração cancelada: nada foi alterado no destino.", Tone.Warning);
+                        SetStatus(L.T("Extração cancelada: nada foi alterado no destino."), Tone.Warning);
                         return false;
                     }
                     keep = true;
                 }
             }
             int total = 0;
-            bool done = await Operate(selection == null ? "Extraindo " + Archive.Name + "…" : "Extraindo a seleção…", async () => {
+            bool done = await Operate(selection == null ? L.F("Extraindo {0}…", Archive.Name) : L.T("Extraindo a seleção…"), async () => {
                 await CheckProtocol();
                 string parent = exists ? destination : Path.GetDirectoryName(destination);
                 if (string.IsNullOrEmpty(parent))
-                    throw new IOException("Escolha uma pasta de destino dentro de uma unidade existente.");
+                    throw new IOException(L.T("Escolha uma pasta de destino dentro de uma unidade existente."));
                 Directory.CreateDirectory(parent);
                 string staging = Files.CreateStaging(parent);
                 try {
                     string output = Path.Combine(staging, "output");
                     if (selection == null) {
-                        IProgress<EngineProgress> progress = BeginProgress("Extraindo “" + Archive.Name + "”", Archive.External);
+                        IProgress<EngineProgress> progress = BeginProgress(L.F("Extraindo “{0}”", Archive.Name), Archive.External);
                         await engine.Read(progress, Archive.External ? new[] { "compat", "extract", Archive.File, output }
                             : Paths.Reader("unpack-dir", Archive.File, output));
                         total = Archive.FileCount;
@@ -465,14 +527,14 @@ namespace HoloStudio
                                     files.Add(nested);
                             }
                         }
-                        IProgress<EngineProgress> progress = BeginProgress(files.Count == 1 ? "Extraindo “" + files[0].Name + "”"
-                            : "Extraindo " + Format.Count(files.Count, "item selecionado", "itens selecionados"), false);
+                        IProgress<EngineProgress> progress = BeginProgress(files.Count == 1 ? L.F("Extraindo “{0}”", files[0].Name)
+                            : L.F("Extraindo {0}", Format.Count(files.Count, "item selecionado", "itens selecionados")), false);
                         var selected = new SelectionProgress(progress, files.Aggregate(0UL, (sum, item) => sum + item.Size),
                             (ulong)files.Count, !Archive.External);
                         foreach (Item file in files) {
                             total++;
-                            SetStatus("Extraindo " + total.ToString("N0", Format.Culture) + " de "
-                                + files.Count.ToString("N0", Format.Culture) + ": " + file.Name, Tone.Busy);
+                            SetStatus(L.F("Extraindo {0} de {1}: {2}", total.ToString("N0", Format.Culture),
+                                files.Count.ToString("N0", Format.Culture), file.Name), Tone.Busy);
                             string target = Path.Combine(output, Relative(file.Path, baseFolder));
                             Directory.CreateDirectory(Path.GetDirectoryName(target));
                             await engine.Read(selected, ExtractArguments(file.Path, target));
@@ -491,8 +553,8 @@ namespace HoloStudio
             });
             if (!done)
                 return false;
-            SetStatus("Extração concluída: " + Format.Count(total, "arquivo conferido", "arquivos conferidos") + " em "
-                + destination + ".", Tone.Success);
+            SetStatus(L.F("Extração concluída: {0} em {1}.", Format.Count(total, "arquivo conferido", "arquivos conferidos"),
+                destination), Tone.Success);
             if (openWhenDone && !Unattended)
                 Shell.OpenFolder(destination);
             return true;
@@ -513,13 +575,13 @@ namespace HoloStudio
 
         internal Task<bool> ExtractEntry(Item item, string output)
         {
-            return Operate("Extraindo " + item.Name + "…", async () => {
+            return Operate(L.F("Extraindo {0}…", item.Name), async () => {
                 try {
-                    IProgress<EngineProgress> progress = BeginProgress("Extraindo “" + item.Name + "”", Archive.External);
+                    IProgress<EngineProgress> progress = BeginProgress(L.F("Extraindo “{0}”", item.Name), Archive.External);
                     await Files.WriteNew(engine, output, staging => ExtractArguments(item.Path, staging), false, progress);
                     await FinishProgress();
                 } finally { EndProgress(); }
-                SetStatus("Entrada extraída e conferida.", Tone.Success);
+                SetStatus(L.T("Entrada extraída e conferida."), Tone.Success);
             });
         }
 
@@ -549,7 +611,7 @@ namespace HoloStudio
             if (busy || Archive == null)
                 return false;
             string text = null;
-            bool done = await Operate("Verificando a integridade de " + Archive.Name + "…", async () => {
+            bool done = await Operate(L.F("Verificando a integridade de {0}…", Archive.Name), async () => {
                 if (Archive.External) {
                     text = await engine.Read("compat", "test", Archive.File);
                     return;
@@ -563,15 +625,15 @@ namespace HoloStudio
                 return false;
             health = Archive.External ? null : Health.Parse(text);
             report = text;
-            reportTitle = "RELATÓRIO DE VERIFICAÇÃO";
+            reportTitle = L.T("RELATÓRIO DE VERIFICAÇÃO");
             rows.UnselectAll();
             UpdateDetails();
             if (health == null || health.State == "Intact")
-                SetStatus("Verificação concluída: o arquivo está íntegro.", Tone.Success);
+                SetStatus(L.T("Verificação concluída: o arquivo está íntegro."), Tone.Success);
             else if (health.State == "Recovered")
-                SetStatus("A proteção corrigiu danos. Grave uma cópia com Reparar.", Tone.Warning);
+                SetStatus(L.T("A proteção corrigiu danos. Grave uma cópia com Reparar."), Tone.Warning);
             else
-                SetStatus("Faltam dados. Use Resgatar para exportar os arquivos completos.", Tone.Error);
+                SetStatus(L.T("Faltam dados. Use Resgatar para exportar os arquivos completos."), Tone.Error);
             return true;
         }
 
@@ -581,10 +643,10 @@ namespace HoloStudio
         {
             if (busy || Archive == null || Archive.External || Archive.SnapshotCount > 0)
                 return;
-            string output = SaveCopyAs(Files.FolderStem(Archive.File) + ".reparado.holo", "Salvar a cópia reparada");
+            string output = SaveCopyAs(Files.FolderStem(Archive.File) + L.T(".reparado.holo"), L.T("Salvar a cópia reparada"));
             if (output == null || !await MakeCopy("heal", output) || Unattended)
                 return;
-            if (Prompt.Show(Window, PromptKind.Success, "Cópia reparada gravada", output, null, "Abrir a cópia", "Fechar") == 0)
+            if (Prompt.Show(Window, PromptKind.Success, L.T("Cópia reparada gravada"), output, null, L.T("Abrir a cópia"), L.T("Fechar")) == 0)
                 await OpenArchive(output);
         }
 
@@ -592,12 +654,12 @@ namespace HoloStudio
         {
             if (busy || Archive == null)
                 return;
-            string output = SaveCopyAs(Files.FolderStem(Archive.File) + ".indexado.holo", "Salvar a cópia indexada");
+            string output = SaveCopyAs(Files.FolderStem(Archive.File) + L.T(".indexado.holo"), L.T("Salvar a cópia indexada"));
             if (output == null || !await MakeCopy("index", output) || Unattended)
                 return;
-            if (Prompt.Show(Window, PromptKind.Success, "Cópia indexada gravada",
-                "A cópia aceita busca por conceitos, em português e inglês, sem conexão.\n" + output, null,
-                "Abrir a cópia", "Fechar") == 0)
+            if (Prompt.Show(Window, PromptKind.Success, L.T("Cópia indexada gravada"),
+                L.T("A cópia aceita busca por conceitos, em português e inglês, sem conexão.") + "\n" + output, null,
+                L.T("Abrir a cópia"), L.T("Fechar")) == 0)
                 await OpenArchive(output);
         }
 
@@ -605,13 +667,13 @@ namespace HoloStudio
         {
             string folderPath = Path.GetDirectoryName(Archive.File);
             var dialog = new SaveFileDialog {
-                Filter = "Arquivos HOLO (*.holo)|*.holo", OverwritePrompt = false, AddExtension = true, DefaultExt = ".holo",
+                Filter = L.T("Arquivos HOLO (*.holo)") + "|*.holo", OverwritePrompt = false, AddExtension = true, DefaultExt = ".holo",
                 InitialDirectory = folderPath, FileName = Path.GetFileName(Files.Unique(folderPath, name, true)), Title = title
             };
             if (dialog.ShowDialog(Window) != true)
                 return null;
             if (Files.Exists(dialog.FileName)) {
-                ShowError("O destino já existe", "Escolha um nome novo. O HOLO não substitui arquivos existentes.");
+                ShowError(L.T("O destino já existe"), L.T("Escolha um nome novo. O HOLO não substitui arquivos existentes."));
                 return null;
             }
             return dialog.FileName;
@@ -621,16 +683,16 @@ namespace HoloStudio
         {
             string result = null;
             bool heal = operation == "heal";
-            bool done = await Operate(heal ? "Reparando em uma cópia nova…" : "Gerando o índice semântico…", async () => {
+            bool done = await Operate(heal ? L.T("Reparando em uma cópia nova…") : L.T("Gerando o índice semântico…"), async () => {
                 result = await Files.WriteNew(engine, output, staging => Paths.Reader(operation, Archive.File, staging), false);
             });
             if (!done)
                 return false;
             report = result.Trim();
-            reportTitle = heal ? "REPARO" : "ÍNDICE SEMÂNTICO";
+            reportTitle = heal ? L.T("REPARO") : L.T("ÍNDICE SEMÂNTICO");
             rows.UnselectAll();
             UpdateDetails();
-            SetStatus((heal ? "Cópia reparada e verificada: " : "Cópia indexada gravada: ") + Path.GetFileName(output), Tone.Success);
+            SetStatus(L.F(heal ? "Cópia reparada e verificada: {0}" : "Cópia indexada gravada: {0}", Path.GetFileName(output)), Tone.Success);
             return true;
         }
 
@@ -639,12 +701,12 @@ namespace HoloStudio
             if (busy || Archive == null)
                 return;
             string parent = Path.GetDirectoryName(Archive.File);
-            string target = Files.Unique(parent, Files.FolderStem(Archive.File) + " (resgate)", false);
-            int choice = Prompt.Show(Window, PromptKind.Question, "Resgatar arquivos íntegros",
-                "Os arquivos completos, com BLAKE3 conferido, vão para uma pasta nova. Entradas com dados ausentes ficam de fora e aparecem no relatório.",
-                target, "Resgatar", "Escolher outra pasta…", "Cancelar");
+            string target = Files.Unique(parent, Files.FolderStem(Archive.File) + L.T(" (resgate)"), false);
+            int choice = Prompt.Show(Window, PromptKind.Question, L.T("Resgatar arquivos íntegros"),
+                L.T("Os arquivos completos, com BLAKE3 conferido, vão para uma pasta nova. Entradas com dados ausentes ficam de fora e aparecem no relatório."),
+                target, L.T("Resgatar"), L.T("Escolher outra pasta…"), L.T("Cancelar"));
             if (choice == 1) {
-                string chosen = Shell.PickFolder(Window, "Escolha onde criar a pasta do resgate", parent);
+                string chosen = Shell.PickFolder(Window, L.T("Escolha onde criar a pasta do resgate"), parent);
                 if (chosen == null)
                     return;
                 target = Files.Unique(chosen, Path.GetFileName(target), false);
@@ -657,22 +719,22 @@ namespace HoloStudio
         internal async Task<bool> SalvageTo(string target)
         {
             string result = null;
-            bool done = await Operate("Resgatando os arquivos íntegros…", async () => {
+            bool done = await Operate(L.T("Resgatando os arquivos íntegros…"), async () => {
                 result = await Files.WriteNew(engine, target, staging => Paths.Reader("salvage", Archive.File, staging), true);
             });
             if (!done)
                 return false;
             report = result.Trim();
-            reportTitle = "RESGATE";
+            reportTitle = L.T("RESGATE");
             rows.UnselectAll();
             UpdateDetails();
             string summary = ArchiveIndex.Lines(result).FirstOrDefault() ?? "";
             Match counts = Regex.Match(summary, @"Exported (\d+) verified files; (\d+) missing");
             string message = counts.Success
-                ? counts.Groups[1].Value + " arquivo(s) exportado(s); " + counts.Groups[2].Value + " ausente(s)."
-                : "Resgate concluído.";
+                ? L.F("{0} arquivo(s) exportado(s); {1} ausente(s).", counts.Groups[1].Value, counts.Groups[2].Value)
+                : L.T("Resgate concluído.");
             SetStatus(message + " " + target, counts.Success && counts.Groups[2].Value == "0" ? Tone.Success : Tone.Warning);
-            if (!Unattended && Prompt.Show(Window, PromptKind.Success, "Resgate concluído", message, target, "Abrir a pasta", "Fechar") == 0)
+            if (!Unattended && Prompt.Show(Window, PromptKind.Success, L.T("Resgate concluído"), message, target, L.T("Abrir a pasta"), L.T("Fechar")) == 0)
                 Shell.OpenFolder(target);
             return true;
         }
@@ -682,19 +744,19 @@ namespace HoloStudio
             if (busy)
                 return;
             int imported = Directory.Exists(Paths.Dictionaries) ? Directory.GetFiles(Paths.Dictionaries, "*.hdict").Length : 0;
-            int choice = Prompt.Show(Window, PromptKind.Info, "Dicionários locais",
-                "Um dicionário .hdict ajuda a compactar dados parecidos. Quem extrai precisa do mesmo pacote. "
-                + Format.Count(imported, "dicionário importado", "dicionários importados") + " no cache do usuário.",
-                Paths.Dictionaries, "Importar…", "Inspecionar…", "Fechar");
+            int choice = Prompt.Show(Window, PromptKind.Info, L.T("Dicionários locais"),
+                L.T("Um dicionário .hdict ajuda a compactar dados parecidos. Quem extrai precisa do mesmo pacote.") + " "
+                + L.F("{0} no cache do usuário.", Format.Count(imported, "dicionário importado", "dicionários importados")),
+                Paths.Dictionaries, L.T("Importar…"), L.T("Inspecionar…"), L.T("Fechar"));
             if (choice != 0 && choice != 1)
                 return;
-            var picker = new OpenFileDialog { Filter = "Dicionários HOLO (*.hdict)|*.hdict", Title = "Escolha um dicionário" };
+            var picker = new OpenFileDialog { Filter = L.T("Dicionários HOLO (*.hdict)") + "|*.hdict", Title = L.T("Escolha um dicionário") };
             if (choice == 1 && Directory.Exists(Paths.Dictionaries))
                 picker.InitialDirectory = Paths.Dictionaries;
             if (picker.ShowDialog(Window) != true)
                 return;
             string info = null;
-            bool done = await Operate("Verificando o dicionário…", async () => {
+            bool done = await Operate(L.T("Verificando o dicionário…"), async () => {
                 await CheckProtocol();
                 info = await engine.Read("dict", "inspect", picker.FileName);
                 if (choice == 0) {
@@ -706,28 +768,29 @@ namespace HoloStudio
             });
             if (!done)
                 return;
-            SetStatus(choice == 0 ? "Dicionário importado." : "Dicionário verificado.", Tone.Success);
-            Prompt.Show(Window, PromptKind.Success, choice == 0 ? "Dicionário importado" : "Dicionário verificado",
+            SetStatus(choice == 0 ? L.T("Dicionário importado.") : L.T("Dicionário verificado."), Tone.Success);
+            Prompt.Show(Window, PromptKind.Success, choice == 0 ? L.T("Dicionário importado") : L.T("Dicionário verificado"),
                 Path.GetFileName(picker.FileName), info.Trim(), "OK");
         }
 
         private async Task About()
         {
-            string engineVersion = "indisponível";
+            string engineVersion = L.T("indisponível");
             if (!busy)
-                await Operate("Consultando o motor…", async () => {
+                await Operate(L.T("Consultando o motor…"), async () => {
                     engineVersion = (await engine.Read("--version")).Trim();
                 }, true);
             int choice = Prompt.Show(Window, PromptKind.Brand, "HOLO Studio " + Program.Version,
-                "Arquivador com compactação sem perdas, prévia, busca e recuperação de danos. Criado por PedroVitor-Dev "
-                + "e colaboradores, como software livre.",
-                "Studio " + Program.Version + "\nMotor: " + engineVersion + "\nProtocolo do Studio: 3"
-                + "\nLicença: GNU AGPL-3.0-only"
-                + "\nCódigo, versões e relatos de problemas: github.com/PedroVitor-Dev/HOLO-Archiver"
-                + "\nUsa projetos de código aberto como RaptorQ, Zstandard, BLAKE3, FastCDC, libarchive e WinFsp;"
-                + " a lista completa e as licenças estão em components.md, no repositório."
-                + "\nO HOLO só usa a internet para procurar atualizações no GitHub e capas de jogos; o resto funciona sem conexão.",
-                "Abrir no GitHub", "Procurar atualizações", "OK");
+                L.T("Arquivador com compactação sem perdas, prévia, busca e recuperação de danos. Criado por PedroVitor-Dev "
+                + "e colaboradores, como software livre."),
+                "Studio " + Program.Version + "\n" + L.F("Motor: {0}", engineVersion) + "\n" + L.T("Protocolo do Studio: 3")
+                + "\n" + L.T("Licença: GNU AGPL-3.0-only")
+                + "\n" + L.T("Código, versões e relatos de problemas: github.com/PedroVitor-Dev/HOLO-Archiver")
+                + "\n" + L.T("Usa projetos de código aberto como RaptorQ, Zstandard, BLAKE3, FastCDC, libarchive e WinFsp;"
+                + " a lista completa e as licenças estão em components.md, no repositório.")
+                + "\n" + L.T("O HOLO só usa a internet para procurar atualizações no GitHub e capas de jogos; o resto funciona sem conexão.")
+                + "\n" + L.F("Idioma: {0}", L.Current.Name) + (L.PendingReview ? " " + L.T("(tradução automática, aguardando revisão nativa)") : ""),
+                L.T("Abrir no GitHub"), L.T("Procurar atualizações"), "OK");
             if (choice == 0)
                 Shell.OpenDocument(Updater.Project);
             else if (choice == 1)
@@ -740,7 +803,7 @@ namespace HoloStudio
             if (File.Exists(manual))
                 Shell.OpenDocument(manual);
             else
-                ShowError("Manual não encontrado", "O manual studio.md acompanha o pacote de instalação do HOLO Studio.");
+                ShowError(L.T("Manual não encontrado"), L.T("O manual studio.md acompanha o pacote de instalação do HOLO Studio."));
         }
 
         private async Task CheckProtocol()
@@ -748,7 +811,7 @@ namespace HoloStudio
             if (protocolChecked)
                 return;
             if ((await engine.Read("studio-protocol")).Trim() != "3")
-                throw new IOException("A versão do motor HOLO é incompatível com o Studio. Reinstale o HOLO Studio.");
+                throw new IOException(L.T("A versão do motor HOLO é incompatível com o Studio. Reinstale o HOLO Studio."));
             protocolChecked = true;
         }
     }

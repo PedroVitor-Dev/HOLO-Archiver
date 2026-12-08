@@ -41,7 +41,7 @@ namespace HoloStudio
             operationActive = true;
             operationHeading.Text = heading;
             operationMeter.ArchiveBytes = archiveBytes;
-            operationMeter.Reset("Preparando…");
+            operationMeter.Reset(L.T("Preparando…"));
             operationTimer.Start();
             return operationMeter.Reporter;
         }

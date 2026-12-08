@@ -54,9 +54,13 @@ namespace HoloStudio
                 DeleteDC(memory);
                 ReleaseDC(handle, screen);
             }
-            var crop = new Int32Rect(frame.Left - outer.Left, frame.Top - outer.Top,
+            // A right-to-left window has a mirrored device context, so PrintWindow returns it flipped.
+            bool mirrored = window.FlowDirection == FlowDirection.RightToLeft;
+            var crop = new Int32Rect(mirrored ? outer.Right - frame.Right : frame.Left - outer.Left, frame.Top - outer.Top,
                 Math.Min(frame.Right - frame.Left, width), Math.Min(frame.Bottom - frame.Top, height));
             BitmapSource cropped = new CroppedBitmap(image, crop);
+            if (mirrored)
+                cropped = new TransformedBitmap(cropped, new ScaleTransform(-1, 1));
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(cropped, PixelFormats.Bgr24, null, 0)));
             using (FileStream stream = File.Create(output))

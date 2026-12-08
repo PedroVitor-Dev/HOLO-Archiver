@@ -19,7 +19,7 @@
 
 </div>
 
-> The project is developed in Brazilian Portuguese. The website and the command line speak English and seven other languages; the technical documentation, the Studio and the issue templates are in Portuguese. Code, commit messages and pull requests in English are welcome, and issues in English are answered. [Languages](docs/i18n.md)
+> The project is developed in Brazilian Portuguese. The website, the command line, the Studio, the Explorer menu and the menus of recompiled games speak English and seven other languages; the technical documentation and the issue templates are in Portuguese. Code, commit messages and pull requests in English are welcome, and issues in English are answered. [Languages](docs/i18n.md)
 
 ## What it does
 

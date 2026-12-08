@@ -16,8 +16,8 @@ namespace HoloStudio
         {
             if (busy) return Done;
             var picker = new OpenFileDialog {
-                Title = "Escolha um jogo ou binário para analisar",
-                Filter = "Jogos e executáveis|*.elf;*.bin;*.self;*.sprx;*.pkg;*.nro;*.nso;*.nsp;*.xci;*.nca;*.iso;*.exe;*.dll|Todos os arquivos|*.*"
+                Title = L.T("Escolha um jogo ou binário para analisar"),
+                Filter = L.Filter("Jogos e executáveis|*.elf;*.bin;*.self;*.sprx;*.pkg;*.nro;*.nso;*.nsp;*.xci;*.nca;*.iso;*.exe;*.dll|Todos os arquivos|*.*")
             };
             if (picker.ShowDialog(Window) == true)
                 ReverseWorkspace.Show(Window, engine.Executable, picker.FileName, null);
@@ -27,7 +27,7 @@ namespace HoloStudio
         private Task PickReverseFolder()
         {
             if (busy) return Done;
-            string path = Shell.PickFolder(Window, "Escolha uma pasta de jogo de PS3", null);
+            string path = Shell.PickFolder(Window, L.T("Escolha uma pasta de jogo de PS3"), null);
             if (path != null)
                 ReverseWorkspace.Show(Window, engine.Executable, path, null);
             return Done;
@@ -79,7 +79,7 @@ namespace HoloStudio
         public string FileOffset { get { return Offset.HasValue ? "0x" + Offset.Value.ToString("x") : "—"; } }
         public string VirtualAddress { get { return Address.HasValue ? "0x" + Address.Value.ToString("x") : "—"; } }
         public string StoredSize { get { return Offset.HasValue ? Format.Exact(StoredBytes) : "—"; } }
-        public string Kind { get { return Compressed ? "Comprimida" : Executable ? "Executável" : "Dados"; } }
+        public string Kind { get { return L.T(Compressed ? "Comprimida" : Executable ? "Executável" : "Dados"); } }
     }
 
     internal sealed partial class ReverseWorkspace
@@ -122,7 +122,7 @@ namespace HoloStudio
             Find<TextBlock>("ReverseName").Text = entry ?? Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar));
             Find<TabItem>("CodeTab").IsEnabled = false;
             regions.SelectionChanged += (s, e) => RegionButtons();
-            window.Loaded += async (s, e) => await Work("Lendo cabeçalhos…", Inspect);
+            window.Loaded += async (s, e) => await Work(L.T("Lendo cabeçalhos…"), Inspect);
             window.Closing += (s, e) => {
                 if (!busy) return;
                 e.Cancel = true;
@@ -137,19 +137,19 @@ namespace HoloStudio
                 await Hex(0);
             };
             regionExtract.Click += async (s, e) => {
-                var file = Save("Exportar região", "Dados binários|*.bin|Todos os arquivos|*.*", "regiao.bin");
-                if (file != null) await Work("Exportando região…", async () => {
+                var file = Save(L.T("Exportar região"), L.Filter("Dados binários|*.bin|Todos os arquivos|*.*"), L.T("regiao.bin"));
+                if (file != null) await Work(L.T("Exportando região…"), async () => {
                     await Read("extract-region", regions.SelectedIndex.ToString(CultureInfo.InvariantCulture), file);
-                    status.Text = "Região salva em " + file;
+                    status.Text = L.F("Região salva em {0}", file);
                 });
             };
             Find<Button>("HexRead").Click += async (s, e) => await Hex(0);
             Find<Button>("HexPrevious").Click += async (s, e) => await Hex(-1);
             Find<Button>("HexNext").Click += async (s, e) => await Hex(1);
-            Find<Button>("StringsRead").Click += async (s, e) => await Work("Lendo strings…", async () => {
+            Find<Button>("StringsRead").Click += async (s, e) => await Work(L.T("Lendo strings…"), async () => {
                 string text = await Read("strings", "--offset", stringsOffset.Text.Trim());
-                Find<TextBox>("StringsContent").Text = text.Length == 0 ? "Nenhuma string ASCII na página." : text;
-                status.Text = "Leitura concluída.";
+                Find<TextBox>("StringsContent").Text = text.Length == 0 ? L.T("Nenhuma string ASCII na página.") : text;
+                status.Text = L.T("Leitura concluída.");
             });
             Find<Button>("AssemblyRead").Click += async (s, e) => await ReadRoutine("disassemble");
             Find<Button>("DecompileRead").Click += async (s, e) => await ReadRoutine("decompile");
@@ -164,10 +164,10 @@ namespace HoloStudio
             report = await new RecompileSource(path, entry).Inspect(engine);
             string confidence;
             switch (report.Confidence) {
-                case "structural": confidence = "estrutura verificada"; break;
-                case "signature": confidence = "assinatura"; break;
-                case "hint": confidence = "pista pela extensão"; break;
-                default: confidence = "formato desconhecido"; break;
+                case "structural": confidence = L.T("estrutura verificada"); break;
+                case "signature": confidence = L.T("assinatura"); break;
+                case "hint": confidence = L.T("pista pela extensão"); break;
+                default: confidence = L.T("formato desconhecido"); break;
             }
             TextBlock heading = Find<TextBlock>("ReverseName");
             int separator = report.Name.LastIndexOfAny(new[] { '/', '\\' });
@@ -177,9 +177,9 @@ namespace HoloStudio
                 + (report.Architecture == null ? "" : " · " + report.Architecture) + " · " + Format.Exact(report.Size);
             string evidence = string.Join(Environment.NewLine, report.Evidence);
             if (report.EntryAddress.HasValue)
-                evidence += Environment.NewLine + "Endereço de entrada 0x" + report.EntryAddress.Value.ToString("x");
-            evidence += Environment.NewLine + "Entropia da amostra " + report.Entropy.ToString("F2", Format.Culture)
-                + " bits/byte em " + Format.Exact((ulong)report.SampleBytes);
+                evidence += Environment.NewLine + L.F("Endereço de entrada {0}", "0x" + report.EntryAddress.Value.ToString("x"));
+            evidence += Environment.NewLine + L.F("Entropia da amostra {0} bits/byte em {1}", report.Entropy.ToString("F2", Format.Culture),
+                Format.Exact((ulong)report.SampleBytes));
             Find<TextBlock>("Evidence").Text = evidence.TrimStart();
             regions.ItemsSource = report.Regions;
             if (report.Regions.Length != 0) regions.SelectedIndex = 0;
@@ -187,8 +187,8 @@ namespace HoloStudio
             Find<TabItem>("ProgramTab").IsEnabled = report.CanTranslate;
             Find<CheckBox>("ProgramMapElf").IsEnabled = report.CanMapElf;
             status.Text = report.Regions.Length == 0
-                ? "Use Hexadecimal ou Strings para explorar os bytes."
-                : "Selecione uma região para inspecionar ou exportar.";
+                ? L.T("Use Hexadecimal ou Strings para explorar os bytes.")
+                : L.T("Selecione uma região para inspecionar ou exportar.");
         }
 
         private void RegionButtons()
@@ -199,46 +199,46 @@ namespace HoloStudio
 
         private Task Hex(int direction)
         {
-            return Work("Lendo bytes…", async () => {
+            return Work(L.T("Lendo bytes…"), async () => {
                 ulong offset;
                 string value = hexOffset.Text.Trim();
                 bool hex = value.StartsWith("0x", StringComparison.OrdinalIgnoreCase);
                 if (!ulong.TryParse(hex ? value.Substring(2) : value, hex ? NumberStyles.AllowHexSpecifier : NumberStyles.None,
                     CultureInfo.InvariantCulture, out offset) || offset > report.Size)
-                    throw new IOException("Informe um offset dentro do arquivo, em decimal ou com prefixo 0x.");
+                    throw new IOException(L.T("Informe um offset dentro do arquivo, em decimal ou com prefixo 0x."));
                 if (direction < 0) offset = offset < HexPage ? 0 : offset - HexPage;
                 if (direction > 0 && report.Size - offset > HexPage) offset += HexPage;
                 hexOffset.Text = "0x" + offset.ToString("x");
                 string text = await Read("hex", "--offset", hexOffset.Text, "--length", HexPage.ToString(CultureInfo.InvariantCulture));
-                Find<TextBox>("HexContent").Text = text.Length == 0 ? "Fim do arquivo." : text;
-                status.Text = "Leitura concluída.";
+                Find<TextBox>("HexContent").Text = text.Length == 0 ? L.T("Fim do arquivo.") : text;
+                status.Text = L.T("Leitura concluída.");
             });
         }
 
         private Task ReadRoutine(string command)
         {
-            return Work(command == "decompile" ? "Traduzindo para C…" : "Desmontando instruções…", async () => {
+            return Work(command == "decompile" ? L.T("Traduzindo para C…") : L.T("Desmontando instruções…"), async () => {
                 TextBox code = Find<TextBox>("CodeContent");
                 code.Clear();
                 code.Text = await Read(command, "--address", address.Text.Trim());
-                status.Text = "Código gerado para o endereço informado.";
+                status.Text = L.T("Código gerado para o endereço informado.");
             });
         }
 
         private async Task SaveRoutine(bool objectFile)
         {
             string output = objectFile
-                ? Save("Salvar objeto recompilado", "Objeto COFF|*.obj", "rotina.obj")
-                : Save("Salvar código C", "Código C|*.c", "rotina.c");
+                ? Save(L.T("Salvar objeto recompilado"), L.Filter("Objeto COFF|*.obj"), L.T("rotina.obj"))
+                : Save(L.T("Salvar código C"), L.Filter("Código C|*.c"), L.T("rotina.c"));
             if (output == null) return;
             var arguments = new List<string> { output, "--address", address.Text.Trim() };
             if (objectFile && !string.IsNullOrWhiteSpace(compiler.Text)) {
                 arguments.Add("--compiler");
                 arguments.Add(compiler.Text.Trim());
             }
-            await Work(objectFile ? "Recompilando a função…" : "Exportando código C…", async () => {
+            await Work(objectFile ? L.T("Recompilando a função…") : L.T("Exportando código C…"), async () => {
                 await Read(objectFile ? "recompile" : "decompile", arguments.ToArray());
-                status.Text = (objectFile ? "Objeto salvo em " : "Código C salvo em ") + output;
+                status.Text = L.F(objectFile ? "Objeto salvo em {0}" : "Código C salvo em {0}", output);
             });
         }
 
@@ -274,9 +274,9 @@ namespace HoloStudio
             try {
                 await action();
             } catch (OperationCanceledException) {
-                status.Text = "Operação cancelada.";
+                status.Text = L.T("Operação cancelada.");
             } catch (Exception error) {
-                status.Text = error.Message;
+                status.Text = Studio.Clean(error.Message);
             } finally {
                 cancel.Visibility = Visibility.Collapsed;
                 tabs.IsEnabled = report != null;

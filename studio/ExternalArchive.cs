@@ -34,7 +34,7 @@ namespace HoloStudio
         internal static async Task Extract(Engine engine, string archive, string output, IProgress<EngineProgress> progress = null)
         {
             if (!File.Exists(archive))
-                throw new IOException("O arquivo não existe mais: " + archive);
+                throw new IOException(L.F("O arquivo não existe mais: {0}", archive));
             EngineReply compat = await engine.Run(progress, "compat", "extract", archive, output);
             if (compat.ExitCode == 0)
                 return;
@@ -47,7 +47,7 @@ namespace HoloStudio
             if (reply.ExitCode != 0)
                 throw new IOException(Explain(reply.Error));
             if (!Directory.EnumerateFileSystemEntries(output).Any())
-                throw new IOException("O arquivo compactado não tem nenhum item para extrair.");
+                throw new IOException(L.T("O arquivo compactado não tem nenhum item para extrair."));
             RejectLinks(output);
         }
 
@@ -59,7 +59,7 @@ namespace HoloStudio
                 foreach (string entry in Directory.EnumerateFileSystemEntries(pending.Pop())) {
                     FileAttributes attributes = File.GetAttributes(entry);
                     if ((attributes & FileAttributes.ReparsePoint) != 0)
-                        throw new IOException("A extração de arquivos com links não é suportada.");
+                        throw new IOException(L.T("A extração de arquivos com links não é suportada."));
                     if ((attributes & FileAttributes.Directory) != 0)
                         pending.Push(entry);
                 }
@@ -71,7 +71,7 @@ namespace HoloStudio
             IProgress<EngineProgress> progress = null)
         {
             if (Files.Exists(destination))
-                throw new IOException("O destino já existe: " + destination);
+                throw new IOException(L.F("O destino já existe: {0}", destination));
             string staging = Files.CreateStaging(Path.GetDirectoryName(destination));
             try {
                 string output = Path.Combine(staging, "output");
@@ -133,9 +133,11 @@ namespace HoloStudio
 
         private static readonly byte[] Rar4Signature = { 0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00 };
 
-        private const string Volumes = "Este .rar é parte de um arquivo dividido em volumes (.part1.rar, .part2.rar…), que o HOLO ainda não extrai. Nada foi extraído.";
+        private static string Volumes { get { return L.T(VolumesText); } }
+        private const string VolumesText = "Este .rar é parte de um arquivo dividido em volumes (.part1.rar, .part2.rar…), que o HOLO ainda não extrai. Nada foi extraído.";
 
-        private const string Incomplete = "O arquivo .rar está incompleto ou danificado: falta o final do arquivo. Nada foi extraído.";
+        private static string Incomplete { get { return L.T(IncompleteText); } }
+        private const string IncompleteText = "O arquivo .rar está incompleto ou danificado: falta o final do arquivo. Nada foi extraído.";
 
         /// <summary>Reads a RAR5 variable-length integer, or returns -1 past the buffer.</summary>
         private static long Vint(byte[] buffer, int length, ref int position)
@@ -174,20 +176,20 @@ namespace HoloStudio
             string text = (error ?? "").Trim();
             if (text.IndexOf("encrypt", StringComparison.OrdinalIgnoreCase) >= 0
                 || text.IndexOf("passphrase", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Arquivos protegidos por senha ainda não são suportados. Use o programa que criou o arquivo para extraí-lo.";
+                return L.T("Arquivos protegidos por senha ainda não são suportados. Use o programa que criou o arquivo para extraí-lo.");
             if (text.IndexOf("multivolume", StringComparison.OrdinalIgnoreCase) >= 0
                 || text.IndexOf("multi-volume", StringComparison.OrdinalIgnoreCase) >= 0)
                 return Volumes;
             if (text.IndexOf("Unrecognized archive format", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "O extrator do Windows não reconheceu este arquivo.";
+                return L.T("O extrator do Windows não reconheceu este arquivo.");
             if (text.IndexOf("checksum", StringComparison.OrdinalIgnoreCase) >= 0
                 || text.IndexOf("CRC", StringComparison.Ordinal) >= 0 || text.IndexOf("Truncated", StringComparison.OrdinalIgnoreCase) >= 0
                 || text.IndexOf("Damaged", StringComparison.OrdinalIgnoreCase) >= 0 || text.IndexOf("corrupt", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "O arquivo compactado está danificado. Nada foi extraído.";
+                return L.T("O arquivo compactado está danificado. Nada foi extraído.");
             string first = text.Split('\n')[0].Trim();
             if (first.StartsWith("tar.exe: ", StringComparison.Ordinal))
                 first = first.Substring(9);
-            return first.Length == 0 ? "O extrator do Windows falhou sem detalhes." : "O extrator do Windows falhou: " + first;
+            return first.Length == 0 ? L.T("O extrator do Windows falhou sem detalhes.") : L.F("O extrator do Windows falhou: {0}", first);
         }
     }
 }

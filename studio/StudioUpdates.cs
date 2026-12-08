@@ -53,15 +53,15 @@ namespace HoloStudio
             } catch (HttpRequestException failure) {
                 error = failure.InnerException != null ? failure.InnerException.Message : failure.Message;
             } catch (OperationCanceledException) {
-                error = "O GitHub demorou demais para responder.";
+                error = L.T("O GitHub demorou demais para responder.");
             } catch (IOException failure) {
                 error = failure.Message;
             } catch (WebException failure) {
                 error = failure.Message;
             } catch (SerializationException) {
-                error = "A resposta do GitHub veio num formato inesperado.";
+                error = L.T("A resposta do GitHub veio num formato inesperado.");
             } catch (UriFormatException) {
-                error = "A resposta do GitHub trouxe um endereço inválido.";
+                error = L.T("A resposta do GitHub trouxe um endereço inválido.");
             }
             settings.LastUpdateCheck = DateTime.UtcNow.Ticks;
             if (release != null && Updater.Newer(release)) {
@@ -77,14 +77,14 @@ namespace HoloStudio
             if (!asked || Unattended)
                 return;
             if (error != null)
-                ShowError("Não foi possível procurar atualizações", error + " Confira a conexão e tente de novo.");
+                ShowError(L.T("Não foi possível procurar atualizações"), L.F("{0} Confira a conexão e tente de novo.", error));
             else if (Updater.Current == null)
-                Prompt.Show(Window, PromptKind.Info, "Versão de desenvolvimento",
-                    "Esta é uma versão compilada do código. A versão publicada mais recente é a "
-                    + (release == null ? "indicada na página de versões" : release.Version.ToString()) + ".", null, "OK");
+                Prompt.Show(Window, PromptKind.Info, L.T("Versão de desenvolvimento"),
+                    release == null ? L.T("Esta é uma versão compilada do código. A versão publicada mais recente está na página de versões.")
+                    : L.F("Esta é uma versão compilada do código. A versão publicada mais recente é a {0}.", release.Version), null, L.T("OK"));
             else
-                Prompt.Show(Window, PromptKind.Success, "O HOLO Studio está atualizado",
-                    "Você tem a versão " + Program.Version + ", a mais recente publicada no GitHub.", null, "OK");
+                Prompt.Show(Window, PromptKind.Success, L.T("O HOLO Studio está atualizado"),
+                    L.F("Você tem a versão {0}, a mais recente publicada no GitHub.", Program.Version), null, L.T("OK"));
         }
 
         /// <summary>For documentation captures: the offer for a made-up newer release.</summary>
@@ -103,8 +103,8 @@ namespace HoloStudio
         {
             update = release;
             Button button = Find<Button>("UpdateButton");
-            button.Content = "Atualizar para " + release.Version;
-            button.ToolTip = "O HOLO Studio " + release.Version + " foi publicado no GitHub";
+            button.Content = L.F("Atualizar para {0}", release.Version);
+            button.ToolTip = L.F("O HOLO Studio {0} foi publicado no GitHub", release.Version);
             button.Visibility = Visibility.Visible;
         }
 
@@ -113,10 +113,9 @@ namespace HoloStudio
             string notes = release.Notes.Trim();
             if (notes.Length > 900)
                 notes = notes.Substring(0, 900).TrimEnd() + "…";
-            int choice = Prompt.Show(Window, PromptKind.Brand, "HOLO Studio " + release.Version + " disponível",
-                "Você usa a versão " + Program.Version + ". A atualização vem da página oficial do projeto no GitHub, é "
-                + "conferida pelo SHA-256 publicado e mantém seus arquivos e preferências.",
-                notes.Length == 0 ? null : notes, "Atualizar agora", "Ver novidades", "Depois");
+            int choice = Prompt.Show(Window, PromptKind.Brand, L.F("HOLO Studio {0} disponível", release.Version),
+                L.F("Você usa a versão {0}. A atualização vem da página oficial do projeto no GitHub, é conferida pelo SHA-256 publicado e mantém seus arquivos e preferências.", Program.Version),
+                notes.Length == 0 ? null : notes, L.T("Atualizar agora"), L.T("Ver novidades"), L.T("Depois"));
             if (choice == 0)
                 await InstallUpdate(release);
             else if (choice == 1)
@@ -129,23 +128,23 @@ namespace HoloStudio
             if (!Updater.Installed) {
                 if (Unattended)
                     return false;
-                if (Prompt.Show(Window, PromptKind.Info, "Baixe a nova versão",
-                    "Esta cópia do HOLO Studio não foi instalada pelo instalador, então não pode se atualizar sozinha. "
-                    + "Baixe o HOLO-Studio-Setup.exe na página da versão.", null, "Abrir a página", "Cancelar") == 0)
+                if (Prompt.Show(Window, PromptKind.Info, L.T("Baixe a nova versão"),
+                    L.T("Esta cópia do HOLO Studio não foi instalada pelo instalador, então não pode se atualizar sozinha. Baixe o HOLO-Studio-Setup.exe na página da versão."),
+                    null, L.T("Abrir a página"), L.T("Cancelar")) == 0)
                     Shell.OpenDocument(release.Page);
                 return false;
             }
             string setup = null;
-            bool done = await Operate("Baixando o HOLO Studio " + release.Version + "…", async () => {
+            bool done = await Operate(L.F("Baixando o HOLO Studio {0}…", release.Version), async () => {
                 using (var cancel = new CancellationTokenSource()) {
                     download = cancel;
                     try {
-                        IProgress<EngineProgress> progress = BeginProgress("Baixando o HOLO Studio " + release.Version, false);
+                        IProgress<EngineProgress> progress = BeginProgress(L.F("Baixando o HOLO Studio {0}", release.Version), false);
                         try {
                             setup = await Updater.Download(release, progress, cancel.Token);
                         } catch (HttpRequestException failure) {
-                            throw new IOException("Não foi possível baixar a atualização do GitHub: "
-                                + (failure.InnerException != null ? failure.InnerException.Message : failure.Message));
+                            throw new IOException(L.F("Não foi possível baixar a atualização do GitHub: {0}",
+                                failure.InnerException != null ? failure.InnerException.Message : failure.Message));
                         }
                         await FinishProgress();
                     } finally {
@@ -156,7 +155,7 @@ namespace HoloStudio
             });
             if (!done || setup == null)
                 return false;
-            SetStatus("Abrindo o instalador do HOLO Studio " + release.Version + "…", Tone.Busy);
+            SetStatus(L.F("Abrindo o instalador do HOLO Studio {0}…", release.Version), Tone.Busy);
             Updater.Install(setup);
             Window.Close();
             return true;

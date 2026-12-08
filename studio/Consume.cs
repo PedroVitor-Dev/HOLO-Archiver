@@ -58,7 +58,7 @@ namespace HoloStudio
         {
             long value;
             if (!long.TryParse(Text(values, key), out value))
-                throw new IOException("O motor HOLO não informou o espaço necessário (" + key + ").");
+                throw new IOException(L.F("O motor HOLO não informou o espaço necessário ({0}).", key));
             return value;
         }
     }
@@ -91,19 +91,19 @@ namespace HoloStudio
 
         internal static string Explain(string error)
         {
-            string text = Studio.Clean(error);
-            if (text.IndexOf("snapshots", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Este .holo guarda snapshots, que seriam perdidos ao extrair liberando espaço. Extraia normalmente para manter o histórico.";
-            if (text.IndexOf("is damaged", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "O .holo tem danos. Nada foi alterado. Extraia normalmente, o que repara os dados, ou grave uma cópia com Reparar antes.";
-            if (text.IndexOf("format 0.7 or 0.8", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Este .holo usa um formato antigo. Extraia normalmente; a extração que libera espaço exige o formato 0.7 ou 0.8.";
-            if (text.IndexOf("not enough free space", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Não há espaço livre suficiente nem para extrair liberando espaço. Libere espaço no disco e tente de novo; nada foi perdido.";
-            if (text.IndexOf("changed after the extraction started", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Uma parte do .holo mudou ou se danificou durante a extração. Ela parou sem apagar mais nada; os arquivos já extraídos estão na pasta oculta ao lado do destino.";
-            if (text.IndexOf("interrupted extraction", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Este .holo já tem uma extração em andamento para outra pasta. Use Continuar a extração.";
+            string text = Studio.Clean(error), raw = error ?? "";
+            if (raw.IndexOf("snapshots", StringComparison.OrdinalIgnoreCase) >= 0)
+                return L.T("Este .holo guarda snapshots, que seriam perdidos ao extrair liberando espaço. Extraia normalmente para manter o histórico.");
+            if (raw.IndexOf("is damaged", StringComparison.OrdinalIgnoreCase) >= 0)
+                return L.T("O .holo tem danos. Nada foi alterado. Extraia normalmente, o que repara os dados, ou grave uma cópia com Reparar antes.");
+            if (raw.IndexOf("format 0.7 or 0.8", StringComparison.OrdinalIgnoreCase) >= 0)
+                return L.T("Este .holo usa um formato antigo. Extraia normalmente; a extração que libera espaço exige o formato 0.7 ou 0.8.");
+            if (raw.IndexOf("not enough free space", StringComparison.OrdinalIgnoreCase) >= 0)
+                return L.T("Não há espaço livre suficiente nem para extrair liberando espaço. Libere espaço no disco e tente de novo; nada foi perdido.");
+            if (raw.IndexOf("changed after the extraction started", StringComparison.OrdinalIgnoreCase) >= 0)
+                return L.T("Uma parte do .holo mudou ou se danificou durante a extração. Ela parou sem apagar mais nada; os arquivos já extraídos estão na pasta oculta ao lado do destino.");
+            if (raw.IndexOf("interrupted extraction", StringComparison.OrdinalIgnoreCase) >= 0)
+                return L.T("Este .holo já tem uma extração em andamento para outra pasta. Use Continuar a extração.");
             return text;
         }
 

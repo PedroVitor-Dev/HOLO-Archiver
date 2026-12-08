@@ -74,7 +74,9 @@ namespace HoloStudio
             using (var reader = new StreamReader(stream, Encoding.UTF8))
                 text = reader.ReadToEnd();
             text = text.Replace("assembly=HoloStudio\"", "assembly=" + assembly.GetName().Name + "\"");
-            return (T)XamlReader.Parse(text);
+            var result = (T)XamlReader.Parse(L.Xaml(text));
+            L.Apply(result);
+            return result;
         }
 
         /// <summary>Raised for every window loaded from XAML; the screenshot mode uses it to capture dialogs.</summary>
@@ -433,12 +435,13 @@ namespace HoloStudio
 
     internal static class Format
     {
-        internal static readonly CultureInfo Culture = new CultureInfo("pt-BR");
+        /// <summary>Numbers follow the chosen language.</summary>
+        internal static CultureInfo Culture { get { return L.Culture; } }
 
         internal static string Bytes(ulong bytes)
         {
             if (bytes < 1024)
-                return bytes.ToString("N0", Culture) + (bytes == 1 ? " byte" : " bytes");
+                return L.N((long)bytes, "{0} byte", "{0} bytes");
             string[] units = { "KB", "MB", "GB", "TB" };
             double value = bytes;
             int unit = -1;
@@ -451,7 +454,7 @@ namespace HoloStudio
 
         internal static string Exact(ulong bytes)
         {
-            return bytes.ToString("N0", Culture) + (bytes == 1 ? " byte" : " bytes");
+            return bytes < long.MaxValue ? L.N((long)bytes, "{0} byte", "{0} bytes") : bytes.ToString("N0", Culture) + " bytes";
         }
 
         internal static string Percent(ulong part, ulong whole)
@@ -463,7 +466,8 @@ namespace HoloStudio
 
         internal static string Count(int count, string singular, string plural)
         {
-            return count.ToString("N0", Culture) + " " + (count == 1 ? singular : plural);
+            // The catalog keys are "{0} arquivo" and "{0} arquivos", so each language orders number and word.
+            return L.N(count, "{0} " + singular, "{0} " + plural);
         }
     }
 }

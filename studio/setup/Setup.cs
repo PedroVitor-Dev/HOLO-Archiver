@@ -95,20 +95,18 @@ namespace HoloStudio
             Window = Theme.LoadWindow("SetupWindow.xaml");
             string installed = Installer.Installed ? Installer.InstalledVersion : null;
             if (uninstall) {
-                Window.Title = "Desinstalar o HOLO Studio";
-                Text("Heading").Text = "Desinstalar o HOLO Studio";
-                Text("Subheading").Text = "Versão " + (installed ?? Installer.Version);
-                Text("Intro").Text = "Remove o HOLO Studio, os comandos do Explorador e a associação de arquivos. "
-                    + "Suas preferências, dicionários e arquivos .holo continuam no computador.";
+                Window.Title = L.T("Desinstalar o HOLO Studio");
+                Text("Heading").Text = L.T("Desinstalar o HOLO Studio");
+                Text("Subheading").Text = L.F("Versão {0}", installed ?? Installer.Version);
+                Text("Intro").Text = L.T("Remove o HOLO Studio, os comandos do Explorador e a associação de arquivos. Suas preferências, dicionários e arquivos .holo continuam no computador.");
                 Find<StackPanel>("InstallOptions").Visibility = Visibility.Collapsed;
                 Find<Button>("Proceed").Content = "_Desinstalar";
             } else {
                 bool upgrade = installed != null;
-                Window.Title = upgrade ? "Atualizar o HOLO Studio" : "Instalar o HOLO Studio";
+                Window.Title = upgrade ? L.T("Atualizar o HOLO Studio") : L.T("Instalar o HOLO Studio");
                 Text("Heading").Text = Window.Title;
-                Text("Subheading").Text = "Versão " + Installer.Version + (upgrade ? " · instalada: " + installed : "");
-                Text("Intro").Text = "Compacte, explore e recupere arquivos .holo no seu computador, sem conexão. "
-                    + "A instalação vale para o seu usuário e não pede permissão de administrador.";
+                Text("Subheading").Text = upgrade ? L.F("Versão {0} · instalada: {1}", Installer.Version, installed) : L.F("Versão {0}", Installer.Version);
+                Text("Intro").Text = L.T("Compacte, explore e recupere arquivos .holo no seu computador, sem conexão. A instalação vale para o seu usuário e não pede permissão de administrador.");
                 Find<TextBox>("Destination").Text = Installer.Root;
                 Find<Button>("Proceed").Content = upgrade ? "_Atualizar" : "_Instalar";
             }
@@ -146,7 +144,7 @@ namespace HoloStudio
             Find<StackPanel>("OptionsPage").Visibility = Visibility.Collapsed;
             Find<StackPanel>("ProgressPage").Visibility = Visibility.Visible;
             TextBlock step = Text("Step");
-            step.Text = uninstall ? "Desinstalando…" : "Instalando…";
+            step.Text = uninstall ? L.T("Desinstalando…") : L.T("Instalando…");
             Action<string> report = message => Window.Dispatcher.BeginInvoke(new Action(() => step.Text = message));
             busy = true;
             Exception failure = null;
@@ -166,15 +164,14 @@ namespace HoloStudio
             var launch = Find<CheckBox>("Launch");
             launch.Visibility = succeeded && !uninstall ? Visibility.Visible : Visibility.Collapsed;
             if (succeeded) {
-                Text("ResultHeading").Text = uninstall ? "O HOLO Studio foi removido" : "O HOLO Studio está instalado";
+                Text("ResultHeading").Text = uninstall ? L.T("O HOLO Studio foi removido") : L.T("O HOLO Studio está instalado");
                 Text("ResultText").Text = uninstall
-                    ? "Suas preferências, dicionários e arquivos .holo continuam no computador."
-                    : "Abra pelo menu Iniciar ou com um clique duplo num arquivo .holo. No Windows 11, os comandos do "
-                      + "Explorador ficam em Mostrar mais opções.";
+                    ? L.T("Suas preferências, dicionários e arquivos .holo continuam no computador.")
+                    : L.T("Abra pelo menu Iniciar ou com um clique duplo num arquivo .holo. No Windows 11, os comandos do Explorador ficam em Mostrar mais opções.");
             } else {
-                Text("ResultHeading").Text = uninstall ? "Não foi possível desinstalar" : "Não foi possível instalar";
+                Text("ResultHeading").Text = uninstall ? L.T("Não foi possível desinstalar") : L.T("Não foi possível instalar");
                 Text("ResultText").Text = failure.Message;
-                Find<Button>("Finish").Content = "Fechar";
+                Find<Button>("Finish").Content = L.T("Fechar");
                 Find<Shapes.Path>("ResultMark").Data = (Geometry)Theme.Resource("G.Cross");
                 foreach (string name in new[] { "ResultShape", "ResultMark" })
                     Find<Shapes.Path>(name).SetResourceReference(Shapes.Shape.StrokeProperty, "B.Danger");

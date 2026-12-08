@@ -83,10 +83,10 @@ namespace HoloStudio
             IProgress<EngineProgress> progress = null)
         {
             if (Exists(destination))
-                throw new IOException("O destino já existe: " + destination);
+                throw new IOException(L.F("O destino já existe: {0}", destination));
             string parent = Path.GetDirectoryName(destination);
             if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent))
-                throw new IOException("A pasta de destino não existe.");
+                throw new IOException(L.T("A pasta de destino não existe."));
             string staging = CreateStaging(parent);
             try {
                 string output = Path.Combine(staging, "output");
@@ -116,7 +116,7 @@ namespace HoloStudio
                 string target = Path.Combine(destination, name);
                 if (Exists(target)) {
                     if (!keepBoth)
-                        throw new IOException("Já existe um item chamado " + name + " no destino.");
+                        throw new IOException(L.F("Já existe um item chamado {0} no destino.", name));
                     target = Unique(destination, name, file);
                 }
                 moves.Add(new KeyValuePair<string, string>(source, target));
@@ -137,7 +137,7 @@ namespace HoloStudio
             const int shown = 4;
             string list = string.Join(", ", names.Take(shown));
             if (names.Count > shown)
-                list += " e mais " + (names.Count - shown).ToString(CultureInfo.InvariantCulture);
+                list = L.F("{0} e mais {1}", list, (names.Count - shown).ToString(CultureInfo.InvariantCulture));
             return list;
         }
     }

@@ -77,7 +77,7 @@ namespace HoloStudio
         private async Task<EngineReply> RunTool(string executable, IProgress<EngineProgress> progress, Func<string, bool> consumeLine, string[] args)
         {
             if (running != null)
-                throw new InvalidOperationException("O motor já está executando uma operação.");
+                throw new InvalidOperationException(L.T("O motor já está executando uma operação."));
 
             var start = new ProcessStartInfo(executable) {
                 UseShellExecute = false, CreateNoWindow = true,
@@ -89,6 +89,9 @@ namespace HoloStudio
             // Progress lines only when someone listens, so they never mix with error messages.
             if (progress != null) start.EnvironmentVariables["HOLO_PROGRESS"] = "1";
             else start.EnvironmentVariables.Remove("HOLO_PROGRESS");
+            // The Studio reads the engine in English and translates it itself, so a HOLO_LANG set for the
+            // terminal must not reach the engine it talks to.
+            start.EnvironmentVariables.Remove("HOLO_LANG");
             cancelled = false;
             using (var process = Process.Start(start))
             {

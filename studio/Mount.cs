@@ -63,6 +63,9 @@ namespace HoloStudio
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
                 Arguments = "mount \"" + archive + "\""
             };
+            // The Studio reads the engine in English and translates it itself, so a HOLO_LANG set for the
+            // terminal must not reach the engine it talks to.
+            start.EnvironmentVariables.Remove("HOLO_LANG");
             Process process = Process.Start(start);
             Task<string> errors = process.StandardError.ReadToEndAsync();
             Task<string> line = process.StandardOutput.ReadLineAsync();
@@ -83,19 +86,20 @@ namespace HoloStudio
                 await Task.Delay(100);
             if (!Directory.Exists(session.Root)) {
                 session.Stop();
-                throw new IOException("O Windows não mostrou a unidade " + session.Drive + ". Tente montar de novo.");
+                throw new IOException(L.F("O Windows não mostrou a unidade {0}. Tente montar de novo.", session.Drive));
             }
             return session;
         }
 
         private static string Explain(string detail)
         {
-            string text = Studio.Clean(detail).Replace("The service holo has been started.", "").Trim();
-            if (text.IndexOf("WinFsp is not installed", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "O WinFsp não está instalado. Instale-o em " + WinFspPage + " para montar arquivos como unidade.";
-            if (text.IndexOf("no free drive letter", StringComparison.OrdinalIgnoreCase) >= 0)
-                return "Não há letra de unidade livre para montar o arquivo. Desmonte outra unidade e tente de novo.";
-            return text.Length == 0 ? "O HOLO não conseguiu montar o arquivo como unidade." : text;
+            string raw = (detail ?? "").Replace("The service holo has been started.", "").Trim();
+            string text = raw.Length == 0 ? "" : Studio.Clean(raw);
+            if (raw.IndexOf("WinFsp is not installed", StringComparison.OrdinalIgnoreCase) >= 0)
+                return L.F("O WinFsp não está instalado. Instale-o em {0} para montar arquivos como unidade.", WinFspPage);
+            if (raw.IndexOf("no free drive letter", StringComparison.OrdinalIgnoreCase) >= 0)
+                return L.T("Não há letra de unidade livre para montar o arquivo. Desmonte outra unidade e tente de novo.");
+            return text.Length == 0 ? L.T("O HOLO não conseguiu montar o arquivo como unidade.") : text;
         }
 
         /// <summary>Unmounts and waits for the holo process; never throws.</summary>

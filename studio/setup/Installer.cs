@@ -122,10 +122,10 @@ namespace HoloStudio
         internal static void Install(bool associate, bool explorerMenu, Action<string> report)
         {
             if (!Environment.Is64BitOperatingSystem)
-                throw new IOException("O HOLO Studio requer o Windows de 64 bits.");
+                throw new IOException(L.T("O HOLO Studio requer o Windows de 64 bits."));
             if (Directory.Exists(Root) && !Installed && Directory.GetFileSystemEntries(Root).Length > 0)
-                throw new IOException("A pasta " + Root + " contém arquivos de outra instalação.");
-            report("Copiando os arquivos…");
+                throw new IOException(L.F("A pasta {0} contém arquivos de outra instalação.", Root));
+            report(L.T("Copiando os arquivos…"));
             Directory.CreateDirectory(Root);
             Assembly assembly = Assembly.GetExecutingAssembly();
             CopyProgramFiles(Root);
@@ -140,10 +140,13 @@ namespace HoloStudio
                 File.Delete(legacyScript);
             File.WriteAllText(Path.Combine(Root, MarkerName), ProgId);
 
-            report("Registrando no Windows…");
+            report(L.T("Registrando no Windows…"));
             CreateShortcut();
             Register(installedSelf);
-            if (explorerMenu) AddVerbs();
+            if (explorerMenu) {
+                AddVerbs();
+                ExplorerLabels.WriteExtensionLabels();
+            }
             else RemoveKeys(MenuPaths);
             RemoveKeys(Legacy);
             if (associate) Associate(); else RemoveAssociation();
@@ -161,7 +164,7 @@ namespace HoloStudio
             foreach (string name in includesGames ? Payload.Concat(GamePayload) : Payload) {
                 string target = Path.Combine(directory, name), staging = target + ".new";
                 using (Stream source = assembly.GetManifestResourceStream("payload/" + name)) {
-                    if (source == null) throw new IOException("Arquivo ausente no instalador: " + name);
+                    if (source == null) throw new IOException(L.F("Arquivo ausente no instalador: {0}", name));
                     using (FileStream output = File.Create(staging))
                         source.CopyTo(output);
                 }
@@ -177,18 +180,18 @@ namespace HoloStudio
                 else File.Move(staging, target);
             } catch (UnauthorizedAccessException) {
                 File.Delete(staging);
-                throw new IOException("Feche o HOLO Studio e tente de novo: " + Path.GetFileName(target) + " está em uso.");
+                throw new IOException(L.F("Feche o HOLO Studio e tente de novo: {0} está em uso.", Path.GetFileName(target)));
             } catch (IOException) {
                 File.Delete(staging);
-                throw new IOException("Feche o HOLO Studio e tente de novo: " + Path.GetFileName(target) + " está em uso.");
+                throw new IOException(L.F("Feche o HOLO Studio e tente de novo: {0} está em uso.", Path.GetFileName(target)));
             }
         }
 
         internal static void Uninstall(Action<string> report)
         {
             if (!Installed)
-                throw new IOException("O HOLO Studio não está instalado para este usuário.");
-            report("Removendo os comandos e a associação…");
+                throw new IOException(L.T("O HOLO Studio não está instalado para este usuário."));
+            report(L.T("Removendo os comandos e a associação…"));
             RemoveKeys(MenuPaths);
             RemoveKeys(Legacy);
             ConfigureDrop(null);
@@ -196,17 +199,18 @@ namespace HoloStudio
             RemoveOldDropLibraries(null);
             RemoveEmptyKeys();
             Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false);
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\HOLO\Explorer", false);
             string shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "HOLO Studio.lnk");
             if (File.Exists(shortcut))
                 File.Delete(shortcut);
-            report("Removendo os arquivos…");
+            report(L.T("Removendo os arquivos…"));
             foreach (string name in Payload.Concat(GamePayload).Concat(new[] { "setup.ps1", SelfName })) {
                 string path = Path.Combine(Root, name);
                 try {
                     if (File.Exists(path))
                         File.Delete(path);
                 } catch (UnauthorizedAccessException) {
-                    throw new IOException("Feche o HOLO Studio e tente de novo: " + name + " está em uso.");
+                    throw new IOException(L.F("Feche o HOLO Studio e tente de novo: {0} está em uso.", name));
                 }
             }
             File.Delete(Path.Combine(Root, MarkerName));
@@ -264,7 +268,8 @@ namespace HoloStudio
                     key.DeleteSubKeyTree("shell", false);
                     using (RegistryKey shell = key.CreateSubKey("shell"))
                         for (int i = 0; i < menu.Items.Length; i++)
-                            AddVerb(shell, (i + 1).ToString("00") + menu.Items[i][0], menu.Items[i][1], menu.Items[i][2]);
+                            // The labels come from the language catalogs; the Studio rewrites them when the language changes.
+                            AddVerb(shell, (i + 1).ToString("00") + menu.Items[i][0], ExplorerLabels.Label(menu.Items[i][0]), menu.Items[i][2]);
                 }
         }
 
@@ -333,7 +338,7 @@ namespace HoloStudio
         private static void Associate()
         {
             using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + ProgId)) {
-                key.SetValue("", "Arquivo HOLO");
+                key.SetValue("", L.T("Arquivo HOLO"));
                 using (RegistryKey icon = key.CreateSubKey("DefaultIcon"))
                     icon.SetValue("", "\"" + Exe + "\",0");
                 using (RegistryKey command = key.CreateSubKey(@"shell\open\command"))

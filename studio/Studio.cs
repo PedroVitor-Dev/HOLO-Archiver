@@ -140,7 +140,7 @@ namespace HoloStudio
                     UpdateDetails();
                 }
             };
-            Find<TextBlock>("WelcomeVersion").Text = "Versão " + Program.Version;
+            Find<TextBlock>("WelcomeVersion").Text = L.F("Versão {0}", Program.Version);
             UpdateThemeControls();
             ShowWelcome();
         }
@@ -262,7 +262,7 @@ namespace HoloStudio
                         engine.Cancel();
                         CancelDownload();
                     }
-                    SetStatus("Aguardando a operação terminar para fechar a janela.", Tone.Busy);
+                    SetStatus(L.T("Aguardando a operação terminar para fechar a janela."), Tone.Busy);
                     return;
                 }
                 Unmount(false);
@@ -330,14 +330,13 @@ namespace HoloStudio
             string full = Path.GetFullPath(path);
             // A .holo cut by an extraction that frees space no longer opens; it can only be finished.
             if (Consume.Pending(full)) {
-                if (Unattended || Prompt.Show(Window, PromptKind.Info, "Extração em andamento",
-                    "A extração de “" + Path.GetFileName(full) + "” liberando espaço foi interrompida. Parte do .holo já foi apagada, "
-                    + "e os arquivos extraídos até agora estão guardados. Continue para terminar.",
-                    null, "Continuar a extração", "Agora não") == 0)
+                if (Unattended || Prompt.Show(Window, PromptKind.Info, L.T("Extração em andamento"),
+                    L.F("A extração de “{0}” liberando espaço foi interrompida. Parte do .holo já foi apagada, e os arquivos extraídos até agora estão guardados. Continue para terminar.", Path.GetFileName(full)),
+                    null, L.T("Continuar a extração"), L.T("Agora não")) == 0)
                     await RunFreeingSpace(full, null);
                 return false;
             }
-            bool opened = await Operate("Abrindo " + Path.GetFileName(full) + "…", async () => {
+            bool opened = await Operate(L.F("Abrindo {0}…", Path.GetFileName(full)), async () => {
                 await CheckProtocol();
                 bool external = !string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase);
                 string output = await engine.Read(external ? new[] { "compat", "list", full } : Paths.Reader("list", full, "--long"));
@@ -357,10 +356,10 @@ namespace HoloStudio
                 settings.Remember(full);
                 RefreshRecent();
                 Navigate("", null);
-                string summary = Format.Count(index.FolderCount, "pasta", "pastas") + " e "
-                    + Format.Count(index.FileCount, "arquivo", "arquivos") + ".";
+                string summary = L.F("{0} e {1}.", Format.Count(index.FolderCount, "pasta", "pastas"),
+                    Format.Count(index.FileCount, "arquivo", "arquivos"));
                 if (index.DictionaryStatus != null && index.DictionaryStatus != "available")
-                    SetStatus("Dicionário externo indisponível: algumas entradas podem exigir o .hdict. " + summary, Tone.Warning);
+                    SetStatus(L.F("Dicionário externo indisponível: algumas entradas podem exigir o .hdict. {0}", summary), Tone.Warning);
                 else
                     SetStatus(index.Name + " aberto. " + summary, Tone.Success);
             });
@@ -398,14 +397,14 @@ namespace HoloStudio
             welcome.Visibility = Visibility.Visible;
             crumbs.Children.Clear();
             var placeholder = new TextBlock {
-                Text = "Nenhum arquivo aberto", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0)
+                Text = L.T("Nenhum arquivo aberto"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0)
             };
             placeholder.SetResourceReference(TextBlock.ForegroundProperty, "B.TextFaint");
             crumbs.Children.Add(placeholder);
             totals.Text = "";
             selectionText.Text = "";
             RefreshRecent();
-            SetStatus("Abra um arquivo .holo ou arraste arquivos e pastas para esta janela.", Tone.Neutral);
+            SetStatus(L.T("Abra um arquivo .holo ou arraste arquivos e pastas para esta janela."), Tone.Neutral);
             SetActionState();
         }
 
@@ -455,7 +454,7 @@ namespace HoloStudio
                 settings.Recent.Remove(path);
                 settings.Save();
                 RefreshRecent();
-                ShowError("Arquivo não encontrado", "O arquivo foi movido ou apagado:\n" + path);
+                ShowError(L.T("Arquivo não encontrado"), L.F("O arquivo foi movido ou apagado:\n{0}", path));
                 return;
             }
             await OpenArchive(path);
@@ -487,7 +486,7 @@ namespace HoloStudio
                 });
             rows.ItemsSource = items;
             UpdateSortMarks();
-            emptyText.Text = "Esta pasta está vazia.";
+            emptyText.Text = L.T("Esta pasta está vazia.");
             emptyText.Visibility = Archive.Children[folder].Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (select != null) {
                 Item chosen = items.FirstOrDefault(item => item.Path == select);
@@ -589,7 +588,7 @@ namespace HoloStudio
             if (showingResults) {
                 crumbs.Children.Add(CrumbSeparator());
                 var label = new TextBlock {
-                    Text = "Resultados da busca", FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+                    Text = L.T("Resultados da busca"), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(6, 0, 0, 0)
                 };
                 crumbs.Children.Add(label);
@@ -643,7 +642,7 @@ namespace HoloStudio
                 return false;
             bool concepts = semantic.IsChecked == true;
             string note = null;
-            bool done = await Operate(concepts ? "Buscando por conceitos…" : "Buscando no conteúdo…", async () => {
+            bool done = await Operate(concepts ? L.T("Buscando por conceitos…") : L.T("Buscando no conteúdo…"), async () => {
                 EngineReply reply = await engine.Run(concepts
                     ? Paths.Reader("search", Archive.File, phrase, "--semantic")
                     : Paths.Reader("search", Archive.File, phrase));
@@ -657,7 +656,7 @@ namespace HoloStudio
                     if ((fields.Length != 2 && fields.Length != 4)
                         || !ulong.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out offset)
                         || (fields.Length == 4 && !double.TryParse(fields[2], NumberStyles.Float, CultureInfo.InvariantCulture, out score)))
-                        throw new IOException("Resposta de busca inválida.");
+                        throw new IOException(L.T("Resposta de busca inválida."));
                     string path = fields[fields.Length - 1];
                     Item entry;
                     Archive.Entries.TryGetValue(path, out entry);
@@ -670,10 +669,10 @@ namespace HoloStudio
                     });
                 }
                 if (reply.Error.Contains("no semantic results"))
-                    note = Archive.SemanticIndex ? "Sem resultados por conceito; mostrando a busca exata."
-                        : "Este arquivo não tem índice semântico; mostrando a busca exata. Use Indexar para criar uma cópia indexada.";
+                    note = Archive.SemanticIndex ? L.T("Sem resultados por conceito; mostrando a busca exata.")
+                        : L.T("Este arquivo não tem índice semântico; mostrando a busca exata. Use Indexar para criar uma cópia indexada.");
                 else if (reply.Error.Contains("partial search"))
-                    note = "Busca parcial: o limite de leitura foi atingido.";
+                    note = L.T("Busca parcial: o limite de leitura foi atingido.");
                 ShowResults(found, phrase, concepts && found.Count > 0 && found[0].Semantic);
             });
             if (done && note != null)
@@ -692,9 +691,9 @@ namespace HoloStudio
             rows.ItemsSource = new List<Item>(found);
             UpdateSortMarks();
             resultsBar.Visibility = Visibility.Visible;
-            resultsText.Text = (found.Count == 0 ? "Nenhum resultado" : Format.Count(found.Count, "resultado", "resultados"))
-                + " para “" + phrase + "” · " + (concepts ? "busca por conceitos" : "busca exata");
-            emptyText.Text = "Nenhuma entrada contém esse texto.";
+            resultsText.Text = L.F("{0} para “{1}”", found.Count == 0 ? L.T("Nenhum resultado") : Format.Count(found.Count, "resultado", "resultados"), phrase)
+                + " · " + (concepts ? L.T("busca por conceitos") : L.T("busca exata"));
+            emptyText.Text = L.T("Nenhuma entrada contém esse texto.");
             emptyText.Visibility = found.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             UpdateCrumbs();
             UpdateSelectionStatus();
@@ -749,7 +748,7 @@ namespace HoloStudio
                 return await LoadExternalText(item);
             pendingPreview = false;
             string text = null;
-            bool done = await Operate("Carregando a prévia…", async () => {
+            bool done = await Operate(L.T("Carregando a prévia…"), async () => {
                 text = await engine.Read(Paths.Reader("preview", Archive.File, item.Path,
                     item.Offset.ToString(CultureInfo.InvariantCulture), "16384"));
             }, true);
@@ -762,10 +761,10 @@ namespace HoloStudio
         private void ShowTextPreview(Item item, string text)
         {
             previewed = item;
-            previewTitle.Text = item.IsHit ? "PRÉVIA A PARTIR DO BYTE " + item.Offset.ToString("N0", Format.Culture) : "PRÉVIA · ATÉ 16 KB";
+            previewTitle.Text = item.IsHit ? L.F("PRÉVIA A PARTIR DO BYTE {0}", item.Offset.ToString("N0", Format.Culture)) : L.T("PRÉVIA · ATÉ 16 KB");
             if (LooksBinary(text)) {
-                previewTitle.Text = "PRÉVIA";
-                ShowNote("Sem prévia de texto: o conteúdo é binário (" + item.TypeName + "). Use Extrair para abri-lo no programa adequado.");
+                previewTitle.Text = L.T("PRÉVIA");
+                ShowNote(L.F("Sem prévia de texto: o conteúdo é binário ({0}). Use Extrair para abri-lo no programa adequado.", item.TypeName));
                 loadPreview.Visibility = Visibility.Collapsed;
                 return;
             }
@@ -776,7 +775,7 @@ namespace HoloStudio
             if (item.IsHit && !item.Semantic && hitsQuery != null && text.StartsWith(hitsQuery, StringComparison.Ordinal))
                 preview.Select(0, hitsQuery.Length);
             if (item.Size > 16384 && !item.IsHit)
-                SetStatus("Prévia dos primeiros 16 KB de " + Format.Bytes(item.Size) + ".", Tone.Neutral);
+                SetStatus(L.F("Prévia dos primeiros 16 KB de {0}.", Format.Bytes(item.Size)), Tone.Neutral);
         }
 
         internal string PreviewText { get { return preview.Text; } }
@@ -800,7 +799,7 @@ namespace HoloStudio
             } else if (selected.Count > 1) {
                 detailsIcon.Source = Shell.Icon("", true, true);
                 detailsName.Text = Format.Count(selected.Count, "item selecionado", "itens selecionados");
-                detailsKind.Text = "Seleção";
+                detailsKind.Text = L.T("Seleção");
                 ulong size = 0, stored = 0;
                 int files = 0, folders = 0;
                 foreach (Item item in selected) {
@@ -809,7 +808,7 @@ namespace HoloStudio
                     if (item.IsDirectory) { folders++; files += item.Files; folders += item.Folders; }
                     else files++;
                 }
-                AddFact("Conteúdo", Format.Count(folders, "pasta", "pastas") + ", " + Format.Count(files, "arquivo", "arquivos"));
+                AddFact("Conteúdo", L.F("{0}, {1}", Format.Count(folders, "pasta", "pastas"), Format.Count(files, "arquivo", "arquivos")));
                 AddFact("Tamanho", SizeFact(size));
                 AddFact("Comprimido", StoredFact(stored, size));
                 ShowReport(null, null);
@@ -827,26 +826,26 @@ namespace HoloStudio
             if (Archive.External) {
                 detailsKind.Text = Archive.Format;
                 AddFact("Contêiner", Format.Bytes(Archive.Bytes));
-                AddFact("Conteúdo", Format.Count(Archive.FolderCount, "pasta", "pastas") + ", "
-                    + Format.Count(Archive.FileCount, "arquivo", "arquivos"));
+                AddFact("Conteúdo", L.F("{0}, {1}", Format.Count(Archive.FolderCount, "pasta", "pastas"),
+                    Format.Count(Archive.FileCount, "arquivo", "arquivos")));
                 AddFact("Local", Path.GetDirectoryName(Archive.File));
                 ShowReport(reportTitle, report);
                 return;
             }
-            detailsKind.Text = "Arquivo HOLO · formato " + Archive.Format + (Archive.FolderSource ? " · pasta" : " · arquivo único");
+            detailsKind.Text = L.F(Archive.FolderSource ? "Arquivo HOLO · formato {0} · pasta" : "Arquivo HOLO · formato {0} · arquivo único", Archive.Format);
             AddFact("Contêiner", Format.Bytes(Archive.Bytes), false, Format.Exact(Archive.Bytes));
             AddFact("Original", Format.Bytes(Archive.Original));
             AddFact("Comprimido", StoredFact(Archive.Stored, Archive.Original));
             ulong overhead = Archive.Bytes > Archive.Stored ? Archive.Bytes - Archive.Stored : 0;
-            string level = Archive.Protection == "none" ? "Nenhuma" : Archive.Protection == "high" ? "Alta"
-                : Archive.Protection == "normal" ? "Normal" : Archive.Protection == "chameleon" ? "Camaleão" : "Personalizada";
+            string level = L.T(Archive.Protection == "none" ? "Nenhuma" : Archive.Protection == "high" ? "Alta"
+                : Archive.Protection == "normal" ? "Normal" : Archive.Protection == "chameleon" ? "Camaleão" : "Personalizada");
             AddFact("Proteção", level + " · " + Format.Bytes(overhead) + " (" + Format.Percent(overhead, Archive.Stored) + ")", false,
-                "Símbolos de reparo RaptorQ e metadados: tudo o que o contêiner guarda além dos dados comprimidos.");
-            AddFact("Conteúdo", Format.Count(Archive.FolderCount, "pasta", "pastas") + ", "
-                + Format.Count(Archive.FileCount, "arquivo", "arquivos"));
-            AddFact("Busca semântica", Archive.SemanticIndex ? "Índice incluído" : "Sem índice. Use Indexar para criar uma cópia.");
+                L.T("Símbolos de reparo RaptorQ e metadados: tudo o que o contêiner guarda além dos dados comprimidos."));
+            AddFact("Conteúdo", L.F("{0}, {1}", Format.Count(Archive.FolderCount, "pasta", "pastas"),
+                Format.Count(Archive.FileCount, "arquivo", "arquivos")));
+            AddFact("Busca semântica", Archive.SemanticIndex ? L.T("Índice incluído") : L.T("Sem índice. Use Indexar para criar uma cópia."));
             if (Archive.DictionaryStatus != null)
-                AddFact("Dicionário", Archive.DictionaryStatus == "available" ? "Disponível no cache" : Archive.DictionaryStatus);
+                AddFact("Dicionário", Archive.DictionaryStatus == "available" ? L.T("Disponível no cache") : L.Engine(Archive.DictionaryStatus));
             AddFact("Local", Path.GetDirectoryName(Archive.File));
             if (health != null)
                 ShowHealth();
@@ -857,8 +856,8 @@ namespace HoloStudio
         {
             detailsIcon.Source = Shell.Icon("", true, true);
             detailsName.Text = item.Name;
-            detailsKind.Text = item.IsHit ? "Resultado" : Shell.TypeName("", true);
-            AddFact("Conteúdo", Format.Count(item.Folders, "pasta", "pastas") + ", " + Format.Count(item.Files, "arquivo", "arquivos"));
+            detailsKind.Text = item.IsHit ? L.T("Resultado") : Shell.TypeName("", true);
+            AddFact("Conteúdo", L.F("{0}, {1}", Format.Count(item.Folders, "pasta", "pastas"), Format.Count(item.Files, "arquivo", "arquivos")));
             AddFact("Tamanho", SizeFact(item.Size));
             if (!Archive.External)
                 AddFact("Comprimido", StoredFact(item.Stored, item.Size));
@@ -874,9 +873,9 @@ namespace HoloStudio
             AddFact("Tamanho", SizeFact(item.Size));
             // The compatibility engine does not report what each entry of a ZIP, 7z or RAR takes in the container.
             if (!Archive.External)
-                AddFact("Comprimido", item.Stored == 0 && item.Size > 0 ? "0 bytes · conteúdo repetido" : StoredFact(item.Stored, item.Size));
+                AddFact("Comprimido", item.Stored == 0 && item.Size > 0 ? L.T("0 bytes · conteúdo repetido") : StoredFact(item.Stored, item.Size));
             if (item.IsHit) {
-                AddFact("Posição", "byte " + item.Offset.ToString("N0", Format.Culture));
+                AddFact("Posição", L.F("byte {0}", item.Offset.ToString("N0", Format.Culture)));
                 if (item.Semantic)
                     AddFact("Relevância", item.Score.ToString("0.000", Format.Culture));
             }
@@ -887,7 +886,7 @@ namespace HoloStudio
             previewArea.Visibility = Visibility.Visible;
             if (item != previewed) {
                 ShowText();
-                previewTitle.Text = "PRÉVIA";
+                previewTitle.Text = L.T("PRÉVIA");
                 preview.Text = "";
                 if (busy || !PreviewsItself || detailsPane.Visibility != Visibility.Visible)
                     loadPreview.Visibility = Visibility.Visible;
@@ -920,7 +919,8 @@ namespace HoloStudio
         {
             int row = facts.RowDefinitions.Count;
             facts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var name = new TextBlock { Text = label, Style = (Style)Theme.Resource("FactLabel") };
+            // Labels are catalog keys: AddFact("Tamanho", ...) shows the label in the chosen language.
+            var name = new TextBlock { Text = L.T(label), Style = (Style)Theme.Resource("FactLabel") };
             Grid.SetRow(name, row);
             var text = new TextBox { Text = value, Style = (Style)Theme.Resource("FactValue"), ToolTip = tip };
             AutomationPropertiesName(text, label);
@@ -943,14 +943,13 @@ namespace HoloStudio
         {
             string line = "G.Circle", mark = "G.Check", tone = "B.Success", soft = "B.SuccessSoft", text;
             if (health.State == "Intact") {
-                text = "Íntegro. Cabeçalho, grupos de proteção e arquivos conferem.";
+                text = L.T("Íntegro. Cabeçalho, grupos de proteção e arquivos conferem.");
             } else if (health.State == "Recovered") {
                 line = "G.Triangle"; mark = "G.Exclaim"; tone = "B.Warning"; soft = "B.WarningSoft";
-                text = "A proteção corrigiu danos neste arquivo. Use Reparar para gravar uma cópia íntegra.";
+                text = L.T("A proteção corrigiu danos neste arquivo. Use Reparar para gravar uma cópia íntegra.");
             } else {
                 line = "G.Circle"; mark = "G.Cross"; tone = "B.Danger"; soft = "B.DangerSoft";
-                text = "Faltam dados em " + Format.Count(health.MissingFiles, "arquivo", "arquivos")
-                    + ". Use Resgatar para exportar os arquivos completos.";
+                text = L.F("Faltam dados em {0}. Use Resgatar para exportar os arquivos completos.", Format.Count(health.MissingFiles, "arquivo", "arquivos"));
             }
             healthShape.Data = (Geometry)Theme.Resource(line);
             healthMark.Data = (Geometry)Theme.Resource(mark);
@@ -975,7 +974,7 @@ namespace HoloStudio
             ulong size = 0;
             foreach (Item item in items)
                 size += item.Size;
-            totals.Text = "Pasta: " + Format.Count(folders, "pasta", "pastas") + ", " + Format.Count(files, "arquivo", "arquivos")
+            totals.Text = L.F("Pasta: {0}, {1}", Format.Count(folders, "pasta", "pastas"), Format.Count(files, "arquivo", "arquivos"))
                 + " · " + Format.Bytes(size);
         }
 
@@ -989,7 +988,7 @@ namespace HoloStudio
             ulong size = 0;
             foreach (Item item in selected)
                 size += item.Size;
-            selectionText.Text = "Seleção: " + Format.Count(selected.Count, "item", "itens") + " · " + Format.Bytes(size);
+            selectionText.Text = L.F("Seleção: {0}", Format.Count(selected.Count, "item", "itens")) + " · " + Format.Bytes(size);
         }
 
         internal void SetStatus(string message, Tone tone)
@@ -1017,17 +1016,17 @@ namespace HoloStudio
                 await action();
                 return true;
             } catch (OperationCanceledException) {
-                SetStatus("Operação cancelada. Nenhum arquivo parcial foi mantido.", Tone.Warning);
+                SetStatus(L.T("Operação cancelada. Nenhum arquivo parcial foi mantido."), Tone.Warning);
             } catch (IOException error) {
-                Fail(quiet ? "Não foi possível carregar a prévia" : "Não foi possível concluir", Clean(error.Message), quiet);
+                Fail(quiet ? L.T("Não foi possível carregar a prévia") : L.T("Não foi possível concluir"), Clean(error.Message), quiet);
             } catch (UnauthorizedAccessException error) {
-                Fail("Acesso negado", error.Message, quiet);
+                Fail(L.T("Acesso negado"), error.Message, quiet);
             } catch (ArgumentException error) {
-                Fail("Caminho inválido", error.Message, quiet);
+                Fail(L.T("Caminho inválido"), error.Message, quiet);
             } catch (NotSupportedException error) {
-                Fail("Caminho inválido", error.Message, quiet);
+                Fail(L.T("Caminho inválido"), error.Message, quiet);
             } catch (System.ComponentModel.Win32Exception error) {
-                Fail("Motor HOLO indisponível", "Não foi possível iniciar o motor HOLO (holo.exe). " + error.Message, false);
+                Fail(L.T("Motor HOLO indisponível"), L.F("Não foi possível iniciar o motor HOLO (holo.exe). {0}", error.Message), false);
             } finally {
                 writes = false;
                 SetBusy(false);
@@ -1059,7 +1058,8 @@ namespace HoloStudio
             string text = (message ?? "").Trim();
             if (text.StartsWith("holo: ", StringComparison.Ordinal))
                 text = text.Substring(6);
-            return text.Length == 0 ? "O motor HOLO encerrou sem detalhes." : text;
+            // The engine writes English for the Studio; the Studio shows it in the chosen language.
+            return text.Length == 0 ? L.T("O motor HOLO encerrou sem detalhes.") : L.Engine(text);
         }
 
         private void SetBusy(bool value)
@@ -1134,11 +1134,11 @@ namespace HoloStudio
             args.Handled = true;
             if (files == null)
                 return;
-            dropText.Text = busy ? "Aguarde a operação atual terminar"
-                : path == null ? "Arraste um item por vez"
-                : IsArchive(path) ? "Solte para abrir " + Path.GetFileName(path)
-                : CanAddSnapshot && Directory.Exists(path) ? "Solte para adicionar um snapshot a " + Archive.Name
-                : "Solte para compactar " + Path.GetFileName(path.TrimEnd('\\'));
+            dropText.Text = busy ? L.T("Aguarde a operação atual terminar")
+                : path == null ? L.T("Arraste um item por vez")
+                : IsArchive(path) ? L.F("Solte para abrir {0}", Path.GetFileName(path))
+                : CanAddSnapshot && Directory.Exists(path) ? L.F("Solte para adicionar um snapshot a {0}", Archive.Name)
+                : L.F("Solte para compactar {0}", Path.GetFileName(path.TrimEnd('\\')));
             dropOverlay.Visibility = Visibility.Visible;
         }
 
@@ -1216,7 +1216,7 @@ namespace HoloStudio
             Check("ThemeDark", settings.ThemeChoice == ThemeMode.Dark);
             Glyph.SetLine(themeToggle, (Geometry)Theme.Resource(Theme.Dark ? "G.SunCore" : "G.Moon"));
             Glyph.SetAccent(themeToggle, Theme.Dark ? (Geometry)Theme.Resource("G.SunRays") : null);
-            themeToggle.ToolTip = Theme.Dark ? "Usar o tema claro" : "Usar o tema escuro";
+            themeToggle.ToolTip = Theme.Dark ? L.T("Usar o tema claro") : L.T("Usar o tema escuro");
         }
 
         private void Check(string name, bool value)

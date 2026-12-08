@@ -82,7 +82,7 @@ namespace HoloStudio
             IntPtr result = SHGetFileInfo(Probe(key), directory ? FileAttributeDirectory : FileAttributeNormal, ref info,
                 (uint)Marshal.SizeOf(typeof(ShellFileInfo)), ShgfiTypeName | ShgfiUseFileAttributes);
             type = result != IntPtr.Zero && !string.IsNullOrEmpty(info.TypeName) ? info.TypeName
-                : directory ? "Pasta de arquivos" : key == "<file>" ? "Arquivo" : "Arquivo " + key.Substring(1).ToUpperInvariant();
+                : directory ? L.T("Pasta de arquivos") : key == "<file>" ? L.T("Arquivo") : L.F("Arquivo {0}", key.Substring(1).ToUpperInvariant());
             types[key] = type;
             return type;
         }

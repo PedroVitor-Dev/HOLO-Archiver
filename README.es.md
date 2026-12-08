@@ -19,7 +19,7 @@
 
 </div>
 
-> Traducción automática pendiente de revisión por un hablante nativo. El sitio web y la línea de comandos hablan español; la documentación técnica está en portugués. [Idiomas](docs/i18n.md)
+> Traducción automática pendiente de revisión por un hablante nativo. El sitio web, la línea de comandos, HOLO Studio, el menú del Explorador y los menús de los juegos recompilados hablan español; la documentación técnica está en portugués. [Idiomas](docs/i18n.md)
 
 ## Qué hace
 

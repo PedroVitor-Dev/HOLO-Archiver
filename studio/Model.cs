@@ -36,8 +36,8 @@ namespace HoloStudio
                 if (IsParent || External)
                     return null;
                 if (!IsDirectory && Stored == 0 && Size > 0)
-                    return "Conteúdo idêntico a blocos já guardados por outra entrada.";
-                return Format.Exact(Stored) + " armazenados (" + Format.Percent(Stored, Size) + " do original)";
+                    return L.T("Conteúdo idêntico a blocos já guardados por outra entrada.");
+                return L.F("{0} armazenados ({1} do original)", Format.Exact(Stored), Format.Percent(Stored, Size));
             }
         }
         public string ModifiedText { get { return IsParent ? "" : "—"; } }
@@ -54,9 +54,9 @@ namespace HoloStudio
         {
             get {
                 if (IsParent)
-                    return "Subir para a pasta anterior";
+                    return L.T("Subir para a pasta anterior");
                 if (IsDirectory)
-                    return Path + "\n" + Format.Count(Folders, "pasta", "pastas") + ", " + Format.Count(Files, "arquivo", "arquivos");
+                    return Path + "\n" + L.F("{0}, {1}", Format.Count(Folders, "pasta", "pastas"), Format.Count(Files, "arquivo", "arquivos"));
                 return Path;
             }
         }
@@ -154,12 +154,12 @@ namespace HoloStudio
                     continue;
                 }
                 if (fields.Length != 5 || (fields[0] != "file" && fields[0] != "dir"))
-                    throw new IOException("Resposta de listagem inválida.");
+                    throw new IOException(L.T("Resposta de listagem inválida."));
                 bool directory = fields[0] == "dir";
                 ulong size = 0, stored = 0;
                 if (!directory && (!ulong.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out size)
                     || !ulong.TryParse(fields[2], NumberStyles.None, CultureInfo.InvariantCulture, out stored)))
-                    throw new IOException("Resposta de listagem inválida.");
+                    throw new IOException(L.T("Resposta de listagem inválida."));
                 // The compatibility engine lists "-" where a HOLO archive gives the entry's BLAKE3.
                 index.Add(fields[4], directory, size, stored, directory || fields[3] == "-" ? null : fields[3]);
             }
@@ -176,7 +176,7 @@ namespace HoloStudio
             string name = slash < 0 ? path : path.Substring(slash + 1);
             List<Item> siblings;
             if (!Children.TryGetValue(parent, out siblings))
-                throw new IOException("Resposta de listagem sem a pasta " + parent + ".");
+                throw new IOException(L.F("Resposta de listagem sem a pasta {0}.", parent));
             var item = new Item {
                 Name = name, Path = path, IsDirectory = directory, Size = size, Stored = stored, Hash = hash, External = External,
                 Icon = Shell.Icon(name, directory, false), TypeName = Shell.TypeName(name, directory)

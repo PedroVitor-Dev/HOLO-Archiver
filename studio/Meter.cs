@@ -124,7 +124,7 @@ namespace HoloStudio
             percent.Text = "100%";
             percent.SetResourceReference(TextBlock.ForegroundProperty, "B.Success");
             bar.SetResourceReference(Control.ForegroundProperty, "B.MeterDone");
-            var parts = new List<string> { "Concluído" };
+            var parts = new List<string> { L.T("Concluído") };
             if (last != null && last.TotalBytes > 0 && !ArchiveBytes)
                 parts.Add(Format.Bytes(last.TotalBytes));
             ulong files = last == null ? 0 : Math.Max(last.DoneFiles, last.TotalFiles);
@@ -165,11 +165,11 @@ namespace HoloStudio
         {
             var parts = new List<string>();
             if (progress.TotalBytes > 0)
-                parts.Add(Format.Bytes(progress.DoneBytes) + " de " + Format.Bytes(progress.TotalBytes)
-                    + (ArchiveBytes ? " lidos" : ""));
+                parts.Add(L.F(ArchiveBytes ? "{0} de {1} lidos" : "{0} de {1}", Format.Bytes(progress.DoneBytes),
+                    Format.Bytes(progress.TotalBytes)));
             if (progress.TotalFiles > 0)
-                parts.Add(progress.DoneFiles.ToString("N0", Format.Culture) + " de "
-                    + Count(progress.TotalFiles, "arquivo", "arquivos"));
+                parts.Add(L.F("{0} de {1}", progress.DoneFiles.ToString("N0", Format.Culture),
+                    Count(progress.TotalFiles, "arquivo", "arquivos")));
             else if (progress.DoneFiles > 0)
                 parts.Add(Count(progress.DoneFiles, "arquivo", "arquivos"));
             // Speed and time need a second of history to mean something.
@@ -178,27 +178,27 @@ namespace HoloStudio
                 if (progress.TotalBytes > progress.DoneBytes)
                     parts.Add(Remaining((progress.TotalBytes - progress.DoneBytes) / speed));
             }
-            return parts.Count == 0 ? "Preparando…" : string.Join(" · ", parts);
+            return parts.Count == 0 ? L.T("Preparando…") : string.Join(" · ", parts);
         }
 
         private static string Count(ulong count, string singular, string plural)
         {
-            return count.ToString("N0", Format.Culture) + " " + (count == 1 ? singular : plural);
+            return L.N((long)count, "{0} " + singular, "{0} " + plural);
         }
 
         internal static string Remaining(double seconds)
         {
             if (seconds < 1)
-                return "falta menos de 1 s";
+                return L.T("falta menos de 1 s");
             int whole = (int)Math.Ceiling(seconds);
             if (whole < 60)
-                return (whole == 1 ? "falta " : "faltam ") + whole.ToString(CultureInfo.InvariantCulture) + " s";
-            return "faltam " + Duration(whole);
+                return L.F(whole == 1 ? "falta {0}" : "faltam {0}", whole.ToString(CultureInfo.InvariantCulture) + " s");
+            return L.F("faltam {0}", Duration(whole));
         }
 
         private static string Elapsed(double seconds)
         {
-            return seconds < 1 ? "em menos de 1 s" : "em " + Duration((int)Math.Round(seconds));
+            return seconds < 1 ? L.T("em menos de 1 s") : L.F("em {0}", Duration((int)Math.Round(seconds)));
         }
 
         private static string Duration(int seconds)

@@ -122,7 +122,7 @@ O arquivo é gravado num temporário, sincronizado com o disco e só então reno
 - [Snapshots incrementais](docs/snapshots.md): como capturar, listar e restaurar versões de uma pasta no mesmo arquivo.
 - [Compatibilidade com arquivos externos](docs/compatibilidade.md): formatos, exportação, senhas e volumes.
 - [Histórico de mudanças](CHANGELOG.md): o que mudou em cada versão.
-- [Idiomas](docs/i18n.md): os oito idiomas do site e da CLI, como o idioma é escolhido e como revisar uma tradução.
+- [Idiomas](docs/i18n.md): os oito idiomas do site, da CLI, do HOLO Studio e dos menus dos jogos recompilados, como o idioma é escolhido e como revisar uma tradução.
 - [Índice da documentação](docs/README.md), com um resumo em cada idioma.
 
 **Para entender o formato**

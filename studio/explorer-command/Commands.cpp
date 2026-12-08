@@ -78,9 +78,20 @@ HRESULT StartStudio(const std::wstring& studio, std::wstring& command)
     return S_OK;
 }
 
+// HOLO Studio writes the labels in the language chosen in HOLO; the Portuguese source text is the fallback.
+std::wstring Label(const wchar_t* name, const wchar_t* fallback)
+{
+    wchar_t buffer[256] = {};
+    DWORD size = sizeof(buffer);
+    if (SHRegGetValueW(HKEY_CURRENT_USER, L"Software\\HOLO\\Explorer", name, SRRF_RT_REG_SZ, nullptr, buffer, &size)
+            == ERROR_SUCCESS && buffer[0])
+        return buffer;
+    return fallback;
+}
+
 std::wstring QuickTitle(IShellItemArray* items)
 {
-    const wchar_t* fallback = L"Adicionar para .holo";
+    const std::wstring fallback = Label(L"Quick", L"Adicionar para .holo");
     DWORD count = 0;
     ComPtr<IShellItem> first;
     if (!items || FAILED(items->GetCount(&count)) || !count || FAILED(items->GetItemAt(0, &first)))
@@ -103,14 +114,18 @@ std::wstring QuickTitle(IShellItemArray* items)
     } else {
         name.resize(slash);
         slash = name.find_last_of(L'\\');
-        name = slash == std::wstring::npos ? L"Arquivos" : name.substr(slash + 1);
+        name = slash == std::wstring::npos ? Label(L"Files", L"Arquivos") : name.substr(slash + 1);
     }
     if (name.empty())
         return fallback;
     // Escape the accelerator character so the displayed name matches the file.
     for (size_t index = 0; (index = name.find(L'&', index)) != std::wstring::npos; index += 2)
         name.insert(index, 1, L'&');
-    return L"Adicionar para \"" + name + L".holo\"";
+    std::wstring title = Label(L"QuickNamed", L"Adicionar para \"%s.holo\"");
+    size_t field = title.find(L"%s");
+    if (field == std::wstring::npos)
+        return fallback;
+    return title.replace(field, 2, name);
 }
 
 class Command final : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IExplorerCommand>, private Lifetime {
@@ -121,7 +136,7 @@ public:
     {
         try {
             return quick_ ? SHStrDupW(QuickTitle(items).c_str(), title)
-                          : SHStrDupW(L"Adicionar para o arquivo\u2026", title);
+                          : SHStrDupW(Label(L"Options", L"Adicionar para o arquivo\u2026").c_str(), title);
         } catch (...) { return E_OUTOFMEMORY; }
     }
 

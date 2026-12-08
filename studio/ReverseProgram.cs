@@ -12,11 +12,11 @@ namespace HoloStudio
             Find<Button>("ProgramPlan").Click += async (s, e) => await AnalyzeProgram("plan");
             Find<Button>("ProgramIr").Click += async (s, e) => await AnalyzeProgram("ir");
             Find<Button>("ProgramSaveC").Click += async (s, e) =>
-                await ExportProgram("source", "Salvar programa em C", "Código C|*.c", "programa.c");
+                await ExportProgram("source", L.T("Salvar programa em C"), L.Filter("Código C|*.c"), L.T("programa.c"));
             Find<Button>("ProgramSaveLlvm").Click += async (s, e) =>
-                await ExportProgram("llvm", "Salvar LLVM IR", "LLVM IR|*.ll", "programa.ll");
+                await ExportProgram("llvm", L.T("Salvar LLVM IR"), L.Filter("LLVM IR|*.ll"), L.T("programa.ll"));
             Find<Button>("ProgramBuild").Click += async (s, e) =>
-                await ExportProgram("build", "Salvar executável nativo", "Executável Windows|*.exe", "programa.exe");
+                await ExportProgram("build", L.T("Salvar executável nativo"), L.Filter("Executável Windows|*.exe"), L.T("programa.exe"));
         }
 
         private void BrowseCompiler(TextBox destination)
@@ -27,11 +27,11 @@ namespace HoloStudio
 
         private Task AnalyzeProgram(string verb)
         {
-            return Work("Descobrindo o fluxo do programa…", async () => {
+            return Work(L.T("Descobrindo o fluxo do programa…"), async () => {
                 var output = Find<TextBox>("ProgramContent");
                 output.Clear();
                 output.Text = await ReadProgram(verb, null);
-                status.Text = "Análise estática concluída.";
+                status.Text = L.T("Análise estática concluída.");
             });
         }
 
@@ -39,9 +39,9 @@ namespace HoloStudio
         {
             string location = Save(title, filter, name);
             if (location == null) return;
-            await Work(verb == "source" ? "Traduzindo o programa para C…" : "Compilando o programa…", async () => {
+            await Work(verb == "source" ? L.T("Traduzindo o programa para C…") : L.T("Compilando o programa…"), async () => {
                 await ReadProgram(verb, location);
-                status.Text = "Arquivo gerado em " + location;
+                status.Text = L.F("Arquivo gerado em {0}", location);
             });
         }
 

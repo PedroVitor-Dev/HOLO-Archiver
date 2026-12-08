@@ -37,6 +37,11 @@ namespace HoloStudio
             Theme.Load(application);
             bool automation = args.Length > 0 && (args[0] == "--smoke" || args[0] == "--smoke-workflow"
                 || args[0] == "--screenshot");
+            // Checks and documentation captures keep the Portuguese source text unless HOLO_LANG asks otherwise.
+            if (automation && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("HOLO_LANG")))
+                L.UseSource();
+            else if (!automation)
+                ExplorerLabels.Refresh(false);
             Settings settings = automation ? new Settings { Persist = false } : Settings.Load();
             Theme.Apply(settings.ThemeChoice);
             string capture = Environment.GetEnvironmentVariable("HOLO_STUDIO_CAPTURE");
@@ -99,8 +104,8 @@ namespace HoloStudio
             Window owner = Application.Current == null ? null : Application.Current.MainWindow;
             if (owner != null && owner.IsVisible) {
                 e.Handled = true;
-                Prompt.Show(owner, PromptKind.Error, "Erro inesperado no HOLO Studio",
-                    "A operação foi interrompida. Os detalhes foram gravados em " + Path.Combine(Paths.Data, "studio-errors.log") + ".",
+                Prompt.Show(owner, PromptKind.Error, L.T("Erro inesperado no HOLO Studio"),
+                    L.F("A operação foi interrompida. Os detalhes foram gravados em {0}.", Path.Combine(Paths.Data, "studio-errors.log")),
                     e.Exception.Message, "OK");
             }
         }

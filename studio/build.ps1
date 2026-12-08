@@ -37,6 +37,15 @@ try {
     $resources += @("/resource:$black,LogoBlack.png", "/resource:$white,LogoWhite.png")
     $resources += @(Get-ChildItem -LiteralPath (Join-Path $root 'assets\recompile') -Filter '*.png' -File | Sort-Object Name |
         ForEach-Object { '/resource:' + $_.FullName + ',RecompileCover/' + $_.Name })
+    # Texts of the Studio in each language, and the engine catalogs that translate holo.exe messages.
+    $languages = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'i18n') -Filter '*.json' -File | Sort-Object Name |
+        ForEach-Object { '/resource:' + $_.FullName + ',i18n/' + $_.Name })
+    $resources += $languages
+    $resources += @(Get-ChildItem -LiteralPath (Join-Path $root 'src\lang') -Filter '*.json' -File | Sort-Object Name |
+        ForEach-Object { '/resource:' + $_.FullName + ',engine/' + $_.Name })
+    # Texts of the recompiled game menus, which the Studio previews and the engine writes into each game.
+    $resources += @(Get-ChildItem -LiteralPath (Join-Path $root 'src\reverse\gba\menu-i18n') -Filter '*.json' -File |
+        Sort-Object Name | ForEach-Object { '/resource:' + $_.FullName + ',game/' + $_.Name })
     $sources = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' | Sort-Object Name | ForEach-Object FullName)
     $sources += $assembly
     $icon = Join-Path $output 'HoloStudio.ico'
@@ -71,10 +80,11 @@ try {
     if ($ExplorerDrop) {
         $payload += "/resource:$output\HoloExplorer.dll,payload/HoloExplorer.dll"
     }
-    & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /warnaserror "/out:$setup" "/win32icon:$icon" `
+    & $compiler /nologo /target:winexe /platform:x64 /codepage:65001 /warnaserror /define:HOLO_SETUP "/out:$setup" "/win32icon:$icon" `
         @references "/resource:$PSScriptRoot\Theme.xaml,Theme.xaml" "/resource:$setupSources\SetupWindow.xaml,SetupWindow.xaml" `
-        "/resource:$black,LogoBlack.png" "/resource:$white,LogoWhite.png" @payload `
-        (Join-Path $PSScriptRoot 'Theme.cs') (Join-Path $PSScriptRoot 'WindowCapture.cs') (Join-Path $setupSources 'Installer.cs') (Join-Path $setupSources 'Setup.cs') $assembly
+        "/resource:$black,LogoBlack.png" "/resource:$white,LogoWhite.png" @payload @languages `
+        (Join-Path $PSScriptRoot 'Theme.cs') (Join-Path $PSScriptRoot 'WindowCapture.cs') (Join-Path $PSScriptRoot 'Language.cs') `
+        (Join-Path $setupSources 'Installer.cs') (Join-Path $setupSources 'Setup.cs') $assembly
     if ($LASTEXITCODE -ne 0) { throw 'Studio installer build failed.' }
     Write-Output $exe
 }

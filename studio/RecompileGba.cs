@@ -61,7 +61,7 @@ namespace HoloStudio
             gbaPreview = new GbaMenuLook();
             gbaPreview.Root.Width = GbaMenuLook.PreviewWidth;
             gbaPreview.Root.Height = GbaMenuLook.PreviewHeight;
-            gbaPreview.Status.Text = "Selecione a ROM original para jogar.";
+            gbaPreview.Status.Text = L.T("Selecione a ROM original para jogar.");
             Find<ContentControl>("GbaPreview").Content = gbaPreview.Root;
             var palettes = Find<ListBox>("GbaPalette");
             palettes.ItemsSource = GbaPalette.All;
@@ -71,16 +71,16 @@ namespace HoloStudio
                 Find<TextBox>(name).TextChanged += (s, e) => GbaMenuChanged();
             Find<Button>("PickGbaBackend").Click += (s, e) => {
                 string file = nintendo64
-                    ? PickGbaTool("Runtime do Nintendo 64", "Runtime do HOLO|holo-n64-runtime.exe|Executável Windows|*.exe")
-                    : PickGbaTool("Motor de recompilação GBA", "Motor do HOLO|holo-gba-recomp.exe|Executável Windows|*.exe");
+                    ? PickGbaTool(L.T("Runtime do Nintendo 64"), L.Filter("Runtime do HOLO|holo-n64-runtime.exe|Executável Windows|*.exe"))
+                    : PickGbaTool(L.T("Motor de recompilação GBA"), L.Filter("Motor do HOLO|holo-gba-recomp.exe|Executável Windows|*.exe"));
                 if (file == null) return;
                 if (nintendo64) n64Runtime = file; else gbaBackend = file;
                 UpdateExport();
             };
             Find<Button>("PickGbaCompiler").Click += (s, e) => {
                 string file = nintendo64
-                    ? PickGbaTool("Núcleo Mupen64Plus-Next", "Mupen64Plus-Next|mupen64plus_next_libretro.dll|Biblioteca Windows|*.dll")
-                    : PickGbaTool("Compilador Clang local", "Clang|clang.exe;clang-*.exe|Executável Windows|*.exe");
+                    ? PickGbaTool(L.T("Núcleo Mupen64Plus-Next"), L.Filter("Mupen64Plus-Next|mupen64plus_next_libretro.dll|Biblioteca Windows|*.dll"))
+                    : PickGbaTool(L.T("Compilador Clang local"), L.Filter("Clang|clang.exe;clang-*.exe|Executável Windows|*.exe"));
                 if (file == null) return;
                 if (nintendo64) n64Core = file; else gbaCompiler = file;
                 UpdateExport();
@@ -100,9 +100,9 @@ namespace HoloStudio
             plan = null;
             savedPath = null;
             if (menuSource != source) {
-                Find<TextBox>("GbaTitle").Text = string.IsNullOrWhiteSpace(cartridge.Title) ? "Jogo de " + ConsoleName : cartridge.Title;
+                Find<TextBox>("GbaTitle").Text = string.IsNullOrWhiteSpace(cartridge.Title) ? L.F("Jogo de {0}", ConsoleName) : cartridge.Title;
                 Find<TextBox>("GbaSubtitle").Clear();
-                Find<TextBox>("GbaPlayLabel").Text = "Jogar";
+                Find<TextBox>("GbaPlayLabel").Text = L.T("Jogar");
                 Find<ListBox>("GbaPalette").SelectedIndex = 0;
                 SetGbaArtwork(null);
                 menuSource = source;
@@ -114,7 +114,7 @@ namespace HoloStudio
 
         private string CartridgeDescription()
         {
-            return string.Join(" · ", ConsoleName, string.IsNullOrEmpty(cartridge.Code) ? "Sem código de jogo" : cartridge.Code,
+            return string.Join(" · ", ConsoleName, string.IsNullOrEmpty(cartridge.Code) ? L.T("Sem código de jogo") : cartridge.Code,
                  "Rev. " + cartridge.Revision.ToString(CultureInfo.InvariantCulture), Format.Exact(cartridge.Size));
         }
 
@@ -124,34 +124,34 @@ namespace HoloStudio
             Find<UniformGrid>("AnalysisMetrics").Visibility = Visibility.Collapsed;
             Find<DockPanel>("RuntimePanel").Visibility = Visibility.Collapsed;
             Find<Border>("N64StaticPanel").Visibility = nintendo64 && CartridgeMatches ? Visibility.Visible : Visibility.Collapsed;
-            Find<TextBlock>("AnalysisState").Text = CartridgeMatches ? "Cartucho validado" : "Plataforma divergente";
+            Find<TextBlock>("AnalysisState").Text = CartridgeMatches ? L.T("Cartucho validado") : L.T("Plataforma divergente");
             Find<TextBlock>("AnalysisHint").Text = CartridgeMatches
-                ? (nintendo64 ? "O EXE roda offline com recompilação dinâmica MIPS e salva o progresso por cartucho."
-                    : "O HOLO traduz ARM e Thumb localmente e confere a execução antes de salvar o EXE. Você já pode montar o menu.")
-                : "O arquivo é de " + ConsoleName + ". Volte e selecione esse console ou use a detecção automática.";
-            ShowTechnical(nintendo64 ? "VR4300 · cartucho " + cartridge.ByteOrder + ".\n"
-                    + "O EXE usa Mupen64Plus-Next. A saída C estática do N64Recomp exige um ELF MIPS ou uma tabela de símbolos."
-                : "Checksum do cabeçalho conferido.\nCPU ARM7TDMI · BIOS por funções de alto nível.\n"
-                    + "O runtime pode interpretar trechos ainda não traduzidos.", false);
+                ? (nintendo64 ? L.T("O EXE roda offline com recompilação dinâmica MIPS e salva o progresso por cartucho.")
+                    : L.T("O HOLO traduz ARM e Thumb localmente e confere a execução antes de salvar o EXE. Você já pode montar o menu."))
+                : L.F("O arquivo é de {0}. Volte e selecione esse console ou use a detecção automática.", ConsoleName);
+            ShowTechnical(nintendo64 ? L.F("VR4300 · cartucho {0}.", cartridge.ByteOrder) + "\n"
+                    + L.T("O EXE usa Mupen64Plus-Next. A saída C estática do N64Recomp exige um ELF MIPS ou uma tabela de símbolos.")
+                : L.T("Checksum do cabeçalho conferido.") + "\n" + L.T("CPU ARM7TDMI · BIOS por funções de alto nível.") + "\n"
+                    + L.T("O runtime pode interpretar trechos ainda não traduzidos."), false);
         }
 
         private void UpdateGameExport()
         {
-            Find<TextBlock>("ExportTitle").Text = "Personalize o menu do jogo";
+            Find<TextBlock>("ExportTitle").Text = L.T("Personalize o menu do jogo");
             Find<TextBlock>("ExportSource").Text = CartridgeDescription();
             Find<Border>("CompilerPanel").Visibility = Visibility.Collapsed;
             string backend = GameBackend(), compiler = GameCompiler();
-            ToolLabel("GbaBackendPath", backend, nintendo64 ? "Runtime do N64 ainda não localizado" : "Motor GBA ainda não localizado");
-            ToolLabel("GbaCompilerPath", compiler, nintendo64 ? "Núcleo Mupen64Plus-Next ainda não localizado" : "Clang ainda não localizado");
-            Find<Button>("PickGbaBackend").Content = nintendo64 ? "Escolher runtime…" : "Escolher motor…";
-            Find<Button>("PickGbaCompiler").Content = nintendo64 ? "Escolher núcleo…" : "Escolher Clang…";
+            ToolLabel("GbaBackendPath", backend, nintendo64 ? L.T("Runtime do N64 ainda não localizado") : L.T("Motor GBA ainda não localizado"));
+            ToolLabel("GbaCompilerPath", compiler, nintendo64 ? L.T("Núcleo Mupen64Plus-Next ainda não localizado") : L.T("Clang ainda não localizado"));
+            Find<Button>("PickGbaBackend").Content = nintendo64 ? L.T("Escolher runtime…") : L.T("Escolher motor…");
+            Find<Button>("PickGbaCompiler").Content = nintendo64 ? L.T("Escolher núcleo…") : L.T("Escolher Clang…");
             Find<TextBlock>("GbaToolsHint").Text = nintendo64
-                ? "Prepare o runtime e o núcleo local com tools/setup-n64.ps1."
-                : "Prepare o motor com tools/setup-gba.ps1 e selecione um Clang para Windows x64.";
+                ? L.T("Prepare o runtime e o núcleo local com tools/setup-n64.ps1.")
+                : L.T("Prepare o motor com tools/setup-gba.ps1 e selecione um Clang para Windows x64.");
             bool needsTools = backend == null || compiler == null;
             Find<TextBlock>("GbaToolsHint").Visibility = needsTools ? Visibility.Visible : Visibility.Collapsed;
             var tools = Find<Expander>("GbaTools");
-            tools.Header = needsTools ? "Configurar ferramentas locais" : "Ferramentas locais prontas";
+            tools.Header = needsTools ? L.T("Configurar ferramentas locais") : L.T("Ferramentas locais prontas");
             if (needsTools) tools.IsExpanded = true;
         }
 
@@ -219,14 +219,14 @@ namespace HoloStudio
             var palette = Find<ListBox>("GbaPalette").SelectedItem as GbaPalette;
             if (palette == null) return;
             string title = Find<TextBox>("GbaTitle").Text.Trim(), play = Find<TextBox>("GbaPlayLabel").Text.Trim();
-            gbaPreview.Apply(title.Length == 0 ? "Seu jogo" : title, Find<TextBox>("GbaSubtitle").Text.Trim(),
-                play.Length == 0 ? "Jogar" : play, palette);
+            gbaPreview.Apply(title.Length == 0 ? L.T("Seu jogo") : title, Find<TextBox>("GbaSubtitle").Text.Trim(),
+                play.Length == 0 ? L.T("Jogar") : play, palette);
             if (page == Page.Export && cartridge != null) UpdateNext();
         }
 
         private void PickGbaArtwork()
         {
-            var picker = new OpenFileDialog { Title = "Imagem do jogo", Filter = "Imagem PNG ou JPEG|*.png;*.jpg;*.jpeg" };
+            var picker = new OpenFileDialog { Title = L.T("Imagem do jogo"), Filter = L.T("Imagem PNG ou JPEG") + "|*.png;*.jpg;*.jpeg" };
             if (picker.ShowDialog(window) == true) SetGbaArtwork(picker.FileName);
         }
 
@@ -235,24 +235,24 @@ namespace HoloStudio
             try {
                 if (path == null) gbaPreview.UseArtwork(null);
                 else using (var file = File.OpenRead(path)) {
-                    if (file.Length > 12 * 1024 * 1024) throw new IOException("Escolha uma imagem de até 12 MiB.");
+                    if (file.Length > 12 * 1024 * 1024) throw new IOException(L.T("Escolha uma imagem de até 12 MiB."));
                     gbaPreview.UseArtwork(GbaMenuLook.LoadArtwork(file));
                 }
                 gbaArtwork = path;
                 var name = Find<TextBlock>("GbaArtworkName");
-                name.Text = path == null ? "Quadro automático do jogo" : Path.GetFileName(path);
+                name.Text = path == null ? L.T("Quadro automático do jogo") : Path.GetFileName(path);
                 name.ToolTip = path;
                 Find<Button>("ClearGbaArtwork").Visibility = path == null ? Visibility.Collapsed : Visibility.Visible;
             } catch (Exception error) {
-                Status("Não foi possível abrir a imagem. " + Studio.Clean(error.Message), true);
+                Status(L.T("Não foi possível abrir a imagem.") + " " + Studio.Clean(error.Message), true);
             }
         }
 
         private async Task SaveGameOutput()
         {
             var dialog = new SaveFileDialog {
-                Title = "Salvar o jogo para Windows", Filter = "Executável Windows|*.exe", DefaultExt = ".exe",
-                FileName = Path.GetFileNameWithoutExtension(source.Name) + "-recompilado.exe",
+                Title = L.T("Salvar o jogo para Windows"), Filter = L.T("Executável Windows") + "|*.exe", DefaultExt = ".exe",
+                FileName = Path.GetFileNameWithoutExtension(source.Name) + L.T("-recompilado") + ".exe",
                 OverwritePrompt = false
             };
             if (dialog.ShowDialog(window) == true) await ExportGame(dialog.FileName);
@@ -262,16 +262,16 @@ namespace HoloStudio
         {
             if (!nintendo64 || !CartridgeMatches || busy) return;
             var metadata = new OpenFileDialog {
-                Title = "Escolher metadados da recompilação estática",
-                Filter = "ELF MIPS ou símbolos N64Recomp|*.elf;*.toml", CheckFileExists = true
+                Title = L.T("Escolher metadados da recompilação estática"),
+                Filter = L.T("ELF MIPS ou símbolos N64Recomp") + "|*.elf;*.toml", CheckFileExists = true
             };
             if (metadata.ShowDialog(window) != true) return;
             var output = new SaveFileDialog {
-                Title = "Escolher nome da pasta de fontes", Filter = "Pasta de fontes N64|*.n64src", DefaultExt = ".n64src",
-                FileName = Path.GetFileNameWithoutExtension(source.Name) + "-fontes.n64src", OverwritePrompt = false
+                Title = L.T("Escolher nome da pasta de fontes"), Filter = L.T("Pasta de fontes N64") + "|*.n64src", DefaultExt = ".n64src",
+                FileName = Path.GetFileNameWithoutExtension(source.Name) + L.T("-fontes") + ".n64src", OverwritePrompt = false
             };
             if (output.ShowDialog(window) != true) return;
-            await Work("Traduzindo o código com N64Recomp…", async () => {
+            await Work(L.T("Traduzindo o código com N64Recomp…"), async () => {
                 var result = await source.BuildN64Source(engine, output.FileName, metadata.FileName);
                 Status(Format.Count(result.Files, "arquivo de código gerado", "arquivos de código gerados") + " · " + output.FileName, false);
             });
@@ -285,11 +285,11 @@ namespace HoloStudio
             Find<Border>("ResultPanel").Visibility = Visibility.Collapsed;
             Find<TextBox>("ExportError").Visibility = Visibility.Collapsed;
             savedPath = null;
-            return Work("Preparando o jogo de " + ConsoleName + "…", async () => {
+            return Work(L.F("Preparando o jogo de {0}…", ConsoleName), async () => {
                 var bar = Find<ProgressBar>("BusyProgress");
                 bar.IsIndeterminate = false;
                 bar.Value = 0;
-                gbaPhase = "Preparando o jogo de " + ConsoleName;
+                gbaPhase = L.F("Preparando o jogo de {0}", ConsoleName);
                 gbaClock = Stopwatch.StartNew();
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
                 timer.Tick += (s, e) => RenderGbaProgress();
@@ -302,13 +302,13 @@ namespace HoloStudio
                 var path = Find<TextBlock>("ResultPath");
                 path.Text = destination;
                 path.ToolTip = destination;
-                Find<TextBlock>("GbaResult").Text = (nintendo64 ? "Recompilação dinâmica MIPS · "
-                    : result.Blocks.ToString("N0", Format.Culture) + " blocos nativos · ")
-                    + result.CheckedFrames.ToString("N0", Format.Culture) + " quadros conferidos";
+                Find<TextBlock>("GbaResult").Text = (nintendo64 ? L.T("Recompilação dinâmica MIPS")
+                    : L.F("{0} blocos nativos", result.Blocks.ToString("N0", Format.Culture)))
+                    + " · " + L.F("{0} quadros conferidos", result.CheckedFrames.ToString("N0", Format.Culture));
                 var panel = Find<Border>("ResultPanel");
                 panel.Visibility = Visibility.Visible;
                 panel.BringIntoView();
-                Status("Executável salvo. O menu pode ser aberto agora.", false);
+                Status(L.T("Executável salvo. O menu pode ser aberto agora."), false);
             });
         }
 
@@ -321,17 +321,17 @@ namespace HoloStudio
                 || percent < gbaProgress || percent > 100) return true;
             string phase;
             switch (parts[2]) {
-                case "prepare": phase = "Conferindo a ROM e as ferramentas locais"; break;
-                case "profile": phase = "Mapeando código da ROM e da memória do GBA"; break;
-                case "analyze": phase = "Analisando o fluxo ARM e Thumb"; break;
-                case "translate": phase = "Traduzindo para C" + (parts[3].Length == 0 ? "" : " · " + parts[3] + " unidades geradas"); break;
-                case "compile": phase = "Compilando código nativo" + (parts[3].Length == 0 ? "" : " · " + parts[3] + " unidades"); break;
-                case "link": phase = "Vinculando a tradução nativa"; break;
-                case "verify": phase = "Conferindo os quadros e a execução nativa"; break;
-                case "art": phase = "Preparando a capa e o ícone"; break;
-                case "menu": phase = "Gerando o menu personalizado"; break;
-                case "publish": phase = "Salvando o executável"; break;
-                case "ready": phase = "Recompilação concluída"; break;
+                case "prepare": phase = L.T("Conferindo a ROM e as ferramentas locais"); break;
+                case "profile": phase = L.T("Mapeando código da ROM e da memória do GBA"); break;
+                case "analyze": phase = L.T("Analisando o fluxo ARM e Thumb"); break;
+                case "translate": phase = L.T("Traduzindo para C") + (parts[3].Length == 0 ? "" : " · " + L.F("{0} unidades geradas", parts[3])); break;
+                case "compile": phase = L.T("Compilando código nativo") + (parts[3].Length == 0 ? "" : " · " + L.F("{0} unidades", parts[3])); break;
+                case "link": phase = L.T("Vinculando a tradução nativa"); break;
+                case "verify": phase = L.T("Conferindo os quadros e a execução nativa"); break;
+                case "art": phase = L.T("Preparando a capa e o ícone"); break;
+                case "menu": phase = L.T("Gerando o menu personalizado"); break;
+                case "publish": phase = L.T("Salvando o executável"); break;
+                case "ready": phase = L.T("Recompilação concluída"); break;
                 default: return true;
             }
             gbaProgress = percent;
@@ -354,7 +354,7 @@ namespace HoloStudio
                 var args = source.Entry == null ? Engine.Quote(source.Path) : "";
                 using (Process.Start(new ProcessStartInfo(savedPath, args))) { }
             } catch (Exception error) {
-                Status("O jogo não pôde ser aberto. " + Studio.Clean(error.Message), true);
+                Status(L.T("O jogo não pôde ser aberto.") + " " + Studio.Clean(error.Message), true);
             }
         }
     }

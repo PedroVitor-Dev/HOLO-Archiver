@@ -163,7 +163,7 @@ namespace HoloStudio
                 suggest();
                 Prompt.ShowEnd(sourceBox);
                 advice.Text = Compressed(sourceBox.Text.Trim().Trim('"'))
-                    ? "Este conteúdo já vem comprimido (vídeo, foto, áudio ou pacote). O .holo terá quase o tamanho original, mais a proteção escolhida."
+                    ? L.T("Este conteúdo já vem comprimido (vídeo, foto, áudio ou pacote). O .holo terá quase o tamanho original, mais a proteção escolhida.")
                     : normalAdvice;
             };
             var legacy = Prompt.Find<CheckBox>(dialog, "Legacy");
@@ -193,23 +193,23 @@ namespace HoloStudio
             };
             useDictionary.Checked += (sender, args) => refresh();
             useDictionary.Unchecked += (sender, args) => refresh();
-            useDictionary.ToolTip = hasDictionaries ? null : "Importe um dicionário em Ferramentas > Dicionários para usá-lo aqui.";
+            useDictionary.ToolTip = hasDictionaries ? null : L.T("Importe um dicionário em Ferramentas > Dicionários para usá-lo aqui.");
             refresh();
 
             Prompt.Find<Button>(dialog, "PickFile").Click += (sender, args) => {
-                var picker = new OpenFileDialog { CheckFileExists = true, Title = "Escolha o arquivo para compactar" };
+                var picker = new OpenFileDialog { CheckFileExists = true, Title = L.T("Escolha o arquivo para compactar") };
                 if (picker.ShowDialog(dialog) == true)
                     sourceBox.Text = picker.FileName;
             };
             Prompt.Find<Button>(dialog, "PickFolder").Click += (sender, args) => {
-                string folder = Shell.PickFolder(dialog, "Escolha a pasta para compactar", sourceBox.Text);
+                string folder = Shell.PickFolder(dialog, L.T("Escolha a pasta para compactar"), sourceBox.Text);
                 if (folder != null)
                     sourceBox.Text = folder;
             };
             Prompt.Find<Button>(dialog, "PickTarget").Click += (sender, args) => {
                 var picker = new SaveFileDialog {
-                    Filter = "Arquivos HOLO (*.holo)|*.holo", OverwritePrompt = false, AddExtension = true, DefaultExt = ".holo",
-                    FileName = Path.GetFileName(target.Text), Title = "Salvar arquivo HOLO como"
+                    Filter = L.T("Arquivos HOLO") + " (*.holo)|*.holo", OverwritePrompt = false, AddExtension = true, DefaultExt = ".holo",
+                    FileName = Path.GetFileName(target.Text), Title = L.T("Salvar arquivo HOLO como")
                 };
                 string folder = Path.GetDirectoryName(target.Text);
                 if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder))
@@ -220,7 +220,7 @@ namespace HoloStudio
                 }
             };
             Prompt.Find<Button>(dialog, "PickDictionary").Click += (sender, args) => {
-                var picker = new OpenFileDialog { Filter = "Dicionários HOLO (*.hdict)|*.hdict", Title = "Escolha um dicionário" };
+                var picker = new OpenFileDialog { Filter = L.T("Dicionários HOLO") + " (*.hdict)|*.hdict", Title = L.T("Escolha um dicionário") };
                 if (Directory.Exists(Paths.Dictionaries))
                     picker.InitialDirectory = Paths.Dictionaries;
                 if (picker.ShowDialog(dialog) == true) {
@@ -237,18 +237,18 @@ namespace HoloStudio
                     if (problem == null && selection != null) {
                         foreach (string item in selection) {
                             if (!Files.Exists(item)) {
-                                problem = "O item não existe mais: " + item;
+                                problem = L.F("O item não existe mais: {0}", item);
                                 break;
                             }
                             if (Directory.Exists(item) && output.StartsWith(item.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) {
-                                problem = "Salve o .holo fora das pastas selecionadas.";
+                                problem = L.T("Salve o .holo fora das pastas selecionadas.");
                                 break;
                             }
                         }
                     }
-                } catch (ArgumentException) { problem = "Um dos caminhos é inválido."; }
-                catch (NotSupportedException) { problem = "Um dos caminhos é inválido."; }
-                catch (PathTooLongException) { problem = "Um dos caminhos é longo demais."; }
+                } catch (ArgumentException) { problem = L.T("Um dos caminhos é inválido."); }
+                catch (NotSupportedException) { problem = L.T("Um dos caminhos é inválido."); }
+                catch (PathTooLongException) { problem = L.T("Um dos caminhos é longo demais."); }
                 if (problem != null) {
                     error.Text = problem;
                     error.Visibility = Visibility.Visible;
@@ -308,24 +308,24 @@ namespace HoloStudio
         private static string CheckPaths(string input, ref string output, string dictionary)
         {
             if (input.Length == 0 || !Files.Exists(input))
-                return "Escolha um arquivo ou uma pasta existente.";
+                return L.T("Escolha um arquivo ou uma pasta existente.");
             string full = Path.GetFullPath(input);
             if (string.Equals(Path.GetPathRoot(full), full, StringComparison.OrdinalIgnoreCase))
-                return "Escolha uma pasta dentro da unidade, não a raiz.";
+                return L.T("Escolha uma pasta dentro da unidade, não a raiz.");
             if (output.Length == 0)
-                return "Informe o arquivo .holo de destino.";
+                return L.T("Informe o arquivo .holo de destino.");
             if (!output.EndsWith(".holo", StringComparison.OrdinalIgnoreCase))
                 output += ".holo";
             output = Path.GetFullPath(output);
             if (Files.Exists(output))
-                return "Já existe um arquivo com esse nome. Escolha outro nome.";
+                return L.T("Já existe um arquivo com esse nome. Escolha outro nome.");
             string parent = Path.GetDirectoryName(output);
             if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent))
-                return "A pasta de destino não existe.";
+                return L.T("A pasta de destino não existe.");
             if (Directory.Exists(full) && output.StartsWith(full.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
-                return "Salve o .holo fora da pasta que será compactada.";
+                return L.T("Salve o .holo fora da pasta que será compactada.");
             if (dictionary != null && !File.Exists(dictionary))
-                return "Escolha um dicionário .hdict ou desmarque a opção.";
+                return L.T("Escolha um dicionário .hdict ou desmarque a opção.");
             return null;
         }
     }
@@ -349,15 +349,15 @@ namespace HoloStudio
             Prompt.Find<TextBlock>(dialog, "Subtitle").Text = Path.GetFileName(archive);
             target.Text = Path.Combine(Path.GetDirectoryName(archive), Files.FolderStem(archive));
             if (selected > 0) {
-                scopeSelection.Content = "Somente a _seleção: " + selectionLabel;
+                scopeSelection.Content = L.F("Somente a _seleção: {0}", selectionLabel);
                 scopeSelection.IsChecked = true;
             } else {
-                scopeSelection.Content = "Somente a _seleção (nenhum item selecionado)";
+                scopeSelection.Content = L.T("Somente a _seleção (nenhum item selecionado)");
                 scopeSelection.IsEnabled = false;
             }
             ExtractRequest request = null;
             Prompt.Find<Button>(dialog, "PickTarget").Click += (sender, args) => {
-                string folder = Shell.PickFolder(dialog, "Escolha a pasta de destino", target.Text);
+                string folder = Shell.PickFolder(dialog, L.T("Escolha a pasta de destino"), target.Text);
                 if (folder != null)
                     target.Text = folder;
             };
@@ -366,14 +366,14 @@ namespace HoloStudio
                 string problem = null;
                 try {
                     if (path.Length == 0 || !Path.IsPathRooted(path))
-                        problem = "Informe o caminho completo da pasta de destino.";
+                        problem = L.T("Informe o caminho completo da pasta de destino.");
                     else if (File.Exists(path))
-                        problem = "O destino é um arquivo. Escolha uma pasta.";
+                        problem = L.T("O destino é um arquivo. Escolha uma pasta.");
                     else
                         path = Path.GetFullPath(path);
-                } catch (ArgumentException) { problem = "O caminho de destino é inválido."; }
-                catch (NotSupportedException) { problem = "O caminho de destino é inválido."; }
-                catch (PathTooLongException) { problem = "O caminho de destino é longo demais."; }
+                } catch (ArgumentException) { problem = L.T("O caminho de destino é inválido."); }
+                catch (NotSupportedException) { problem = L.T("O caminho de destino é inválido."); }
+                catch (PathTooLongException) { problem = L.T("O caminho de destino é longo demais."); }
                 if (problem != null) {
                     error.Text = problem;
                     error.Visibility = Visibility.Visible;

@@ -72,7 +72,7 @@ namespace HoloStudio
             var values = new List<string> { destination, settings.Nintendo64 ? "--runtime" : "--backend", settings.Backend,
                 settings.Nintendo64 ? "--core" : "--compiler", settings.Compiler,
                 "--title", settings.Title, "--subtitle", settings.Subtitle, "--play-label", settings.PlayLabel,
-                "--palette", settings.Palette, "--progress", "--cancel-on-eof" };
+                "--palette", settings.Palette, "--language", L.Current.Tag, "--progress", "--cancel-on-eof" };
             if (settings.Artwork != null) values.AddRange(new[] { "--art", settings.Artwork });
             var args = CartridgeArguments(settings.Nintendo64, "build", values.ToArray());
             EngineReply reply = await engine.RunObserved(observe, args);
@@ -150,11 +150,11 @@ namespace HoloStudio
         internal string Validate(bool hasDefault)
         {
             if (Address.Length == 0 && !hasDefault)
-                return "Informe o endereço inicial do código que deseja recompilar.";
+                return L.T("Informe o endereço inicial do código que deseja recompilar.");
             if (Address.Length != 0 && !AlignedAddress(Address))
-                return "Informe um endereço inicial alinhado a 4 bytes, em decimal ou com prefixo 0x.";
+                return L.T("Informe um endereço inicial alinhado a 4 bytes, em decimal ou com prefixo 0x.");
             if (Targets.Length > 64 || Targets.Any(target => !AlignedAddress(target)))
-                return "Informe até 64 destinos indiretos alinhados a 4 bytes, separados por espaços.";
+                return L.T("Informe até 64 destinos indiretos alinhados a 4 bytes, separados por espaços.");
             return null;
         }
 
@@ -184,8 +184,8 @@ namespace HoloStudio
         internal static string Browse(Window owner)
         {
             var picker = new OpenFileDialog {
-                Title = "Escolha um compilador instalado",
-                Filter = "Clang ou MSVC|clang*.exe;cl.exe"
+                Title = L.T("Escolha um compilador instalado"),
+                Filter = L.T("Clang ou MSVC") + "|clang*.exe;cl.exe"
             };
             return picker.ShowDialog(owner) == true ? picker.FileName : null;
         }

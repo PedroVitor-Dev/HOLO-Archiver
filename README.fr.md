@@ -19,7 +19,7 @@
 
 </div>
 
-> Traduction automatique en attente de relecture par un locuteur natif. Le site web et la ligne de commande parlent français ; la documentation technique est en portugais. [Langues](docs/i18n.md)
+> Traduction automatique en attente de relecture par un locuteur natif. Le site web, la ligne de commande, HOLO Studio, le menu de l’Explorateur et les menus des jeux recompilés parlent français ; la documentation technique est en portugais. [Langues](docs/i18n.md)
 
 ## Ce qu'il fait
 

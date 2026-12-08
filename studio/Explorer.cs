@@ -128,7 +128,7 @@ namespace HoloStudio
             try {
                 string full = Path.GetFullPath(path);
                 if ((await engine.Read("studio-protocol")).Trim() != "3")
-                    throw new IOException("A versão do motor HOLO é incompatível com o Studio. Reinstale o HOLO Studio.");
+                    throw new IOException(L.T("A versão do motor HOLO é incompatível com o Studio. Reinstale o HOLO Studio."));
                 if (IsPack(mode)) await Compress(items ?? new List<string> { full });
                 else if (mode == Mount) await MountDrive(full);
                 else if (mode == ExtractFree) await ExtractFreeingSpace(full);
@@ -143,7 +143,7 @@ namespace HoloStudio
             working = false;
             // An extraction the user is watching ends on a full meter instead of vanishing mid-way.
             if (code == 0 && window.IsVisible && !IsPack(mode) && mode != Mount) {
-                primary.Content = "Concluído";
+                primary.Content = L.T("Concluído");
                 primary.IsEnabled = false;
                 await meter.Complete();
             }
@@ -151,8 +151,8 @@ namespace HoloStudio
                 bool archive = !IsPack(mode) && File.Exists(path) && string.Equals(Path.GetExtension(path), ".holo", StringComparison.OrdinalIgnoreCase)
                     && !Consume.Pending(path);
                 string text = failure is System.ComponentModel.Win32Exception
-                    ? "Não foi possível iniciar o motor HOLO (holo.exe). " + failure.Message : Studio.Clean(failure.Message);
-                int choice = await Ask("Não foi possível concluir", text, "Fechar", archive ? "Abrir no HOLO Studio" : null, true);
+                    ? L.F("Não foi possível iniciar o motor HOLO (holo.exe). {0}", failure.Message) : Studio.Clean(failure.Message);
+                int choice = await Ask(L.T("Não foi possível concluir"), text, L.T("Fechar"), archive ? L.T("Abrir no HOLO Studio") : null, true);
                 if (choice == 1)
                     Process.Start(Process.GetCurrentProcess().MainModule.FileName, "--open \"" + Path.GetFullPath(path) + "\"");
             }
@@ -192,9 +192,9 @@ namespace HoloStudio
         private static string Archive(string full)
         {
             if (!File.Exists(full))
-                throw new IOException("O arquivo não existe mais: " + full);
+                throw new IOException(L.F("O arquivo não existe mais: {0}", full));
             if (!string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase) && !ExternalArchive.Is(full))
-                throw new IOException("Selecione um arquivo compactado para extrair.");
+                throw new IOException(L.T("Selecione um arquivo compactado para extrair."));
             return full;
         }
 
@@ -202,7 +202,7 @@ namespace HoloStudio
         {
             string parent = Path.GetDirectoryName(full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             if (string.IsNullOrEmpty(parent))
-                throw new IOException("Selecione um arquivo ou uma pasta fora da raiz da unidade.");
+                throw new IOException(L.T("Selecione um arquivo ou uma pasta fora da raiz da unidade."));
             return parent;
         }
 
@@ -212,12 +212,12 @@ namespace HoloStudio
             foreach (string path in paths) {
                 string source = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                 if (!Files.Exists(source))
-                    throw new IOException("O item não existe mais: " + source);
+                    throw new IOException(L.F("O item não existe mais: {0}", source));
                 sources.Add(source);
             }
             string parent = ParentOf(sources[0]);
             string stem = sources.Count == 1 ? Files.ArchiveStem(sources[0]) : Path.GetFileName(parent);
-            string target = Files.Unique(parent, (string.IsNullOrEmpty(stem) ? "Arquivos" : stem) + ".holo", true);
+            string target = Files.Unique(parent, (string.IsNullOrEmpty(stem) ? L.T("Arquivos") : stem) + ".holo", true);
             var request = new CompressRequest { Source = sources[0], Sources = sources, Target = target };
             if (mode == PackWithOptions) {
                 if (quiet)
@@ -228,10 +228,10 @@ namespace HoloStudio
                     throw new OperationCanceledException();
                 showTimer.Start();
             }
-            window.Title = "Compactar com HOLO";
-            heading.Text = sources.Count == 1 ? "Compactando “" + Path.GetFileName(sources[0]) + "”"
-                : "Compactando " + sources.Count + " itens";
-            detail.Text = "Criando " + Path.GetFileName(request.Target);
+            window.Title = L.T("Compactar com HOLO");
+            heading.Text = sources.Count == 1 ? L.F("Compactando “{0}”", Path.GetFileName(sources[0]))
+                : L.F("Compactando {0} itens", sources.Count);
+            detail.Text = L.F("Criando {0}", Path.GetFileName(request.Target));
             await Files.WriteNew(engine, request.Target, request.Arguments, false);
         }
 
@@ -242,20 +242,19 @@ namespace HoloStudio
         private async Task MountDrive(string full)
         {
             if (!File.Exists(full))
-                throw new IOException("O arquivo não existe mais: " + full);
+                throw new IOException(L.F("O arquivo não existe mais: {0}", full));
             if (!string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Selecione um arquivo .holo para montar.");
+                throw new IOException(L.T("Selecione um arquivo .holo para montar."));
             string name = Path.GetFileName(full);
-            window.Title = "Montar com HOLO";
-            heading.Text = "Montando “" + name + "”";
-            detail.Text = "Como unidade somente leitura";
+            window.Title = L.T("Montar com HOLO");
+            heading.Text = L.F("Montando “{0}”", name);
+            detail.Text = L.T("Como unidade somente leitura");
             if (!MountSession.WinFspInstalled) {
                 if (quiet)
-                    throw new IOException("O WinFsp não está instalado.");
-                int choice = await Ask("Instale o WinFsp para montar arquivos",
-                    "O HOLO usa o WinFsp, gratuito e de código aberto, para mostrar um .holo como uma unidade do Windows. "
-                    + "A instalação é feita uma vez e pede permissão de administrador.",
-                    "Baixar o WinFsp", "Cancelar");
+                    throw new IOException(L.T("O WinFsp não está instalado."));
+                int choice = await Ask(L.T("Instale o WinFsp para montar arquivos"),
+                    L.T("O HOLO usa o WinFsp, gratuito e de código aberto, para mostrar um .holo como uma unidade do Windows. A instalação é feita uma vez e pede permissão de administrador."),
+                    L.T("Baixar o WinFsp"), L.T("Cancelar"));
                 if (choice == 0)
                     Shell.OpenDocument(MountSession.WinFspPage);
                 throw new OperationCanceledException();
@@ -264,7 +263,7 @@ namespace HoloStudio
             using (MountSession session = await MountSession.Start(holo, full)) {
                 if (quiet) {
                     if (!Directory.Exists(session.Root))
-                        throw new IOException("A unidade " + session.Drive + " não respondeu.");
+                        throw new IOException(L.F("A unidade {0} não respondeu.", session.Drive));
                     return;
                 }
                 session.Ended += () => window.Dispatcher.BeginInvoke(new Action(() => {
@@ -272,14 +271,14 @@ namespace HoloStudio
                         answer.TrySetResult(-2);
                 }));
                 Shell.OpenFolder(session.Root);
-                detail.Text = "Somente leitura. Ao terminar, desmonte para liberar a letra " + session.Drive + ".";
+                detail.Text = L.F("Somente leitura. Ao terminar, desmonte para liberar a letra {0}.", session.Drive);
                 while (true) {
-                    int choice = await Ask("“" + name + "” está montado como " + session.Drive,
-                        "Abra, assista e copie os arquivos direto da unidade, sem extrair. O .holo não é alterado.",
-                        "Abrir " + session.Drive, "Desmontar");
+                    int choice = await Ask(L.F("“{0}” está montado como {1}", name, session.Drive),
+                        L.T("Abra, assista e copie os arquivos direto da unidade, sem extrair. O .holo não é alterado."),
+                        L.F("Abrir {0}", session.Drive), L.T("Desmontar"));
                     answer = null;
                     if (choice == -2)
-                        throw new IOException("A unidade " + session.Drive + " foi desmontada porque o motor HOLO parou.");
+                        throw new IOException(L.F("A unidade {0} foi desmontada porque o motor HOLO parou.", session.Drive));
                     if (choice != 0)
                         break;
                     Shell.OpenFolder(session.Root);
@@ -292,13 +291,13 @@ namespace HoloStudio
             string archive = Archive(full);
             string parent = ParentOf(archive);
             string target = Files.Unique(parent, Files.FolderStem(archive), false);
-            window.Title = "Extrair com HOLO";
-            heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
-            detail.Text = "Para a pasta nova “" + Path.GetFileName(target) + "”";
+            window.Title = L.T("Extrair com HOLO");
+            heading.Text = L.F("Extraindo “{0}”", Path.GetFileName(archive));
+            detail.Text = L.F("Para a pasta nova “{0}”", Path.GetFileName(target));
             if (!ExternalArchive.Is(archive) && await ExtractIfShort(archive, target))
                 return;
             meter.ArchiveBytes = ExternalArchive.Is(archive);
-            meter.Reset("Preparando…");
+            meter.Reset(L.T("Preparando…"));
             if (ExternalArchive.Is(archive))
                 await ExternalArchive.ExtractNew(engine, archive, target, meter.Reporter);
             else
@@ -321,19 +320,15 @@ namespace HoloStudio
                 return false;
             string free = plan.Free.HasValue ? Consume.Size(plan.Free.Value) : "?";
             if (!plan.ConsumeFits)
-                throw new IOException("Falta espaço no disco: os arquivos extraídos ocupam " + Consume.Size(plan.Keep) + " e há " + free
-                    + " livres. Mesmo apagando o .holo durante a extração, seriam necessários "
-                    + Consume.Size(plan.Consume + plan.Reserve) + ", com a folga de " + Consume.Size(plan.Reserve)
-                    + " que o HOLO deixa para o sistema.");
+                throw new IOException(L.F("Falta espaço no disco: os arquivos extraídos ocupam {0} e há {1} livres. Mesmo apagando o .holo durante a extração, seriam necessários {2}, com a folga de {3} que o HOLO deixa para o sistema.",
+                    Consume.Size(plan.Keep), free, Consume.Size(plan.Consume + plan.Reserve), Consume.Size(plan.Reserve)));
             if (!confirmed) {
                 if (quiet)
-                    throw new IOException("Não há espaço para manter o .holo e os arquivos extraídos.");
-                int choice = await Ask("Não há espaço para manter o .holo",
-                    "Os arquivos extraídos ocupam " + Consume.Size(plan.Keep) + " e, com a folga de " + Consume.Size(plan.Reserve)
-                    + " que o HOLO deixa para o sistema, não cabem nos " + free + " livres. O HOLO pode extrair "
-                    + "apagando o “" + Path.GetFileName(archive) + "” aos poucos, na pasta nova “" + Path.GetFileName(target)
-                    + "”: assim bastam " + Consume.Size(plan.Consume) + ". Depois disso, o .holo deixa de existir.",
-                    "Extrair liberando espaço", "Cancelar");
+                    throw new IOException(L.T("Não há espaço para manter o .holo e os arquivos extraídos."));
+                int choice = await Ask(L.T("Não há espaço para manter o .holo"),
+                    L.F("Os arquivos extraídos ocupam {0} e, com a folga de {1} que o HOLO deixa para o sistema, não cabem nos {2} livres. O HOLO pode extrair apagando o “{3}” aos poucos, na pasta nova “{4}”: assim bastam {5}. Depois disso, o .holo deixa de existir.",
+                        Consume.Size(plan.Keep), Consume.Size(plan.Reserve), free, Path.GetFileName(archive), Path.GetFileName(target), Consume.Size(plan.Consume)),
+                    L.T("Extrair liberando espaço"), L.T("Cancelar"));
                 if (choice != 0)
                     throw new OperationCanceledException();
                 ShowProgress();
@@ -342,14 +337,14 @@ namespace HoloStudio
             return true;
         }
 
-        /// <summary>"Extrair liberando espaço": into a new folder named after the .holo, after a confirmation.</summary>
+        /// <summary>L.T("Extrair liberando espaço"): into a new folder named after the .holo, after a confirmation.</summary>
         private async Task ExtractFreeingSpace(string full)
         {
             string archive = Archive(full);
             if (ExternalArchive.Is(archive))
-                throw new IOException("A extração que libera espaço funciona com arquivos .holo.");
-            window.Title = "Extrair liberando espaço";
-            heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
+                throw new IOException(L.T("A extração que libera espaço funciona com arquivos .holo."));
+            window.Title = L.T("Extrair liberando espaço");
+            heading.Text = L.F("Extraindo “{0}”", Path.GetFileName(archive));
             if (Consume.Pending(archive)) {
                 await RunFreeingSpace(archive, null);
                 return;
@@ -357,18 +352,16 @@ namespace HoloStudio
             string target = Files.Unique(ParentOf(archive), Files.FolderStem(archive), false);
             SpacePlan plan = await SpacePlan.Read(engine, archive, target);
             if (plan != null && !plan.ConsumeFits)
-                throw new IOException("Falta espaço no disco: mesmo apagando o .holo durante a extração, são necessários "
-                    + Consume.Size(plan.Consume + plan.Reserve) + " livres, e há "
-                    + (plan.Free.HasValue ? Consume.Size(plan.Free.Value) : "?") + ".");
+                throw new IOException(L.F("Falta espaço no disco: mesmo apagando o .holo durante a extração, são necessários {0} livres, e há {1}.",
+                    Consume.Size(plan.Consume + plan.Reserve), plan.Free.HasValue ? Consume.Size(plan.Free.Value) : "?"));
             if (!confirmed) {
                 if (quiet)
-                    throw new IOException("Confirme com --yes a extração que apaga o .holo.");
-                int choice = await Ask("Extrair e apagar o .holo aos poucos?",
-                    "O “" + Path.GetFileName(archive) + "” será apagado à medida que os arquivos forem extraídos para a pasta nova “"
-                    + Path.GetFileName(target) + "”. " + (plan == null ? "" : "O disco precisa de " + Consume.Size(plan.Consume)
-                    + " livres em vez de " + Consume.Size(plan.Keep) + ". ")
-                    + "Se precisar do .holo depois, guarde uma cópia em outro lugar antes.",
-                    "Extrair e apagar", "Cancelar");
+                    throw new IOException(L.T("Confirme com --yes a extração que apaga o .holo."));
+                int choice = await Ask(L.T("Extrair e apagar o .holo aos poucos?"),
+                    L.F("O “{0}” será apagado à medida que os arquivos forem extraídos para a pasta nova “{1}”.", Path.GetFileName(archive), Path.GetFileName(target))
+                    + (plan == null ? "" : " " + L.F("O disco precisa de {0} livres em vez de {1}.", Consume.Size(plan.Consume), Consume.Size(plan.Keep)))
+                    + " " + L.T("Se precisar do .holo depois, guarde uma cópia em outro lugar antes."),
+                    L.T("Extrair e apagar"), L.T("Cancelar"));
                 if (choice != 0)
                     throw new OperationCanceledException();
                 ShowProgress();
@@ -379,11 +372,11 @@ namespace HoloStudio
         /// <summary>Runs or continues the extraction; a null target continues the pending one.</summary>
         private async Task RunFreeingSpace(string archive, string target)
         {
-            window.Title = "Extrair liberando espaço";
-            heading.Text = (target == null ? "Continuando a extração de “" : "Extraindo “") + Path.GetFileName(archive) + "”";
-            detail.Text = "O .holo diminui à medida que os arquivos ficam prontos.";
+            window.Title = L.T("Extrair liberando espaço");
+            heading.Text = L.F(target == null ? "Continuando a extração de “{0}”" : "Extraindo “{0}”", Path.GetFileName(archive));
+            detail.Text = L.T("O .holo diminui à medida que os arquivos ficam prontos.");
             meter.ArchiveBytes = false;
-            meter.Reset(target == null ? "Continuando…" : "Verificando o .holo…");
+            meter.Reset(target == null ? L.T("Continuando…") : L.T("Verificando o .holo…"));
             bool paused = false;
             try {
                 await Consume.Run(engine, archive, target, meter.Reporter);
@@ -393,9 +386,8 @@ namespace HoloStudio
             if (!paused)
                 return;
             if (!quiet && Consume.Pending(archive))
-                await Ask("Extração pausada",
-                    "Os arquivos já extraídos estão guardados, e a parte do .holo que falta continua no disco. Para terminar, "
-                    + "escolha de novo HOLO → Extrair liberando espaço: a extração continua de onde parou.", "OK", null);
+                await Ask(L.T("Extração pausada"),
+                    L.T("Os arquivos já extraídos estão guardados, e a parte do .holo que falta continua no disco. Para terminar, escolha de novo HOLO → Extrair liberando espaço: a extração continua de onde parou."), L.T("OK"), null);
             throw new OperationCanceledException();
         }
 
@@ -405,7 +397,7 @@ namespace HoloStudio
             answer = null;
             primary.ClearValue(FrameworkElement.StyleProperty);
             primary.IsDefault = false;
-            primary.Content = "Cancelar";
+            primary.Content = L.T("Cancelar");
             secondary.Visibility = Visibility.Collapsed;
             message.Visibility = Visibility.Collapsed;
             meterPanel.Visibility = Visibility.Visible;
@@ -418,10 +410,9 @@ namespace HoloStudio
                 return true;
             bool keep = keepBoth.HasValue ? keepBoth.Value
                 : quiet ? false
-                : await Ask("Já existe “" + name + "” nesta pasta",
-                    "O HOLO não substitui arquivos. O item extraído pode receber um nome numerado, como “"
-                    + Path.GetFileName(Files.Unique(parent, name, file)) + "”.",
-                    "Manter os dois", "Cancelar") == 0;
+                : await Ask(L.F("Já existe “{0}” nesta pasta", name),
+                    L.F("O HOLO não substitui arquivos. O item extraído pode receber um nome numerado, como “{0}”.", Path.GetFileName(Files.Unique(parent, name, file))),
+                    L.T("Manter os dois"), L.T("Cancelar")) == 0;
             if (!keep)
                 return false;
             ShowProgress();
@@ -438,7 +429,7 @@ namespace HoloStudio
             try {
                 string output = Path.Combine(staging, "output");
                 meter.ArchiveBytes = true;
-                meter.Reset("Preparando…");
+                meter.Reset(L.T("Preparando…"));
                 await ExternalArchive.Extract(engine, archive, output, meter.Reporter);
                 string[] top = Directory.GetFileSystemEntries(output);
                 bool single = top.Length == 1;
@@ -447,7 +438,7 @@ namespace HoloStudio
                 string name = single ? Path.GetFileName(produced) : Files.FolderStem(archive);
                 if (!await KeepBoth(parent, name, file))
                     throw new OperationCanceledException();
-                heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
+                heading.Text = L.F("Extraindo “{0}”", Path.GetFileName(archive));
                 string target = Files.Unique(parent, name, file);
                 if (file) File.Move(produced, target);
                 else Directory.Move(produced, target);
@@ -462,9 +453,9 @@ namespace HoloStudio
         {
             string archive = Archive(full);
             string parent = ParentOf(archive);
-            window.Title = "Extrair com HOLO";
-            heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
-            detail.Text = "Nesta pasta: " + parent;
+            window.Title = L.T("Extrair com HOLO");
+            heading.Text = L.F("Extraindo “{0}”", Path.GetFileName(archive));
+            detail.Text = L.F("Nesta pasta: {0}", parent);
             if (ExternalArchive.Is(archive)) {
                 await ExtractExternalHere(archive, parent);
                 return;
@@ -476,12 +467,12 @@ namespace HoloStudio
             string name = folder ? Files.FolderStem(archive) : index.Children[""][0].Name;
             if (!await KeepBoth(parent, name, !folder))
                 throw new OperationCanceledException();
-            heading.Text = "Extraindo “" + Path.GetFileName(archive) + "”";
+            heading.Text = L.F("Extraindo “{0}”", Path.GetFileName(archive));
             string staging = Files.CreateStaging(parent);
             try {
                 string output = Path.Combine(staging, "output");
                 meter.ArchiveBytes = false;
-                meter.Reset("Preparando…");
+                meter.Reset(L.T("Preparando…"));
                 await engine.Read(meter.Reporter, Paths.Reader("unpack-dir", archive, output));
                 string produced = folder ? output : Path.Combine(output, name);
                 string target = Files.Unique(parent, name, !folder);

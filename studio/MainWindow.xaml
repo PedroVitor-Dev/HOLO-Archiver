@@ -170,6 +170,7 @@
             <MenuItem Name="Scale125" Header="125%"/>
             <MenuItem Name="Scale150" Header="150%"/>
           </MenuItem>
+          <MenuItem Name="MenuLanguage" Header="_Idioma"/>
           <Separator/>
           <MenuItem Name="MenuShowTree" Header="Árvore de _pastas"/>
           <MenuItem Name="MenuShowDetails" Header="Painel de _detalhes"/>
@@ -434,7 +435,7 @@
                        TextWrapping="Wrap" Margin="0,4,0,0">
               <Run Text="Criado por PedroVitor-Dev e colaboradores · Software livre, AGPL-3.0 · "/><Hyperlink
                 Name="WelcomeGitHub" NavigateUri="https://github.com/PedroVitor-Dev/HOLO-Archiver"
-                Foreground="{DynamicResource B.Accent}" ToolTip="github.com/PedroVitor-Dev/HOLO-Archiver">Código no GitHub</Hyperlink>
+                Foreground="{DynamicResource B.Accent}" ToolTip="github.com/PedroVitor-Dev/HOLO-Archiver"><Run Text="Código no GitHub"/></Hyperlink>
             </TextBlock>
           </StackPanel>
         </ScrollViewer>

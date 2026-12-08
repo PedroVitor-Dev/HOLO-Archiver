@@ -106,7 +106,7 @@ namespace HoloStudio
                 await Fetch(release.Checksum, MaxText, null, null, cancel).ConfigureAwait(false));
             string expected = text.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
             if (expected == null || expected.Length != 64)
-                throw new IOException("A versão publicada não traz um SHA-256 válido para o instalador.");
+                throw new IOException(L.T("A versão publicada não traz um SHA-256 válido para o instalador."));
             string path = Path.Combine(Path.GetTempPath(), "HOLO-Studio-Setup-" + release.Version + "-"
                 + Guid.NewGuid().ToString("N").Substring(0, 8) + ".exe");
             try {
@@ -118,11 +118,11 @@ namespace HoloStudio
                     }, cancel, hash).ConfigureAwait(false);
                     string actual = BitConverter.ToString(hash.Hash).Replace("-", "").ToLowerInvariant();
                     if (actual != expected.ToLowerInvariant())
-                        throw new IOException("O instalador baixado não confere com o SHA-256 publicado. Nada foi instalado.");
+                        throw new IOException(L.T("O instalador baixado não confere com o SHA-256 publicado. Nada foi instalado."));
                 }
                 string product = FileVersionInfo.GetVersionInfo(path).ProductVersion ?? "";
                 if (product != release.Version.ToString())
-                    throw new IOException("O instalador baixado é de outra versão (" + product + "). Nada foi instalado.");
+                    throw new IOException(L.F("O instalador baixado é de outra versão ({0}). Nada foi instalado.", product));
                 return path;
             } catch {
                 try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
@@ -154,7 +154,7 @@ namespace HoloStudio
         {
             for (int hop = 0; hop < 6; hop++) {
                 if (!Allowed(uri))
-                    throw new IOException("O HOLO recusou um endereço inseguro ou fora do GitHub: " + uri.GetLeftPart(UriPartial.Authority));
+                    throw new IOException(L.F("O HOLO recusou um endereço inseguro ou fora do GitHub: {0}", uri.GetLeftPart(UriPartial.Authority)));
                 using (var limitTime = CancellationTokenSource.CreateLinkedTokenSource(cancel)) {
                     limitTime.CancelAfter(output == null ? TimeSpan.FromSeconds(20) : TimeSpan.FromMinutes(30));
                     var request = new HttpRequestMessage(HttpMethod.Get, uri);
@@ -169,10 +169,10 @@ namespace HoloStudio
                             continue;
                         }
                         if (!response.IsSuccessStatusCode)
-                            throw new IOException("O GitHub respondeu " + code + " ao procurar a atualização.");
+                            throw new IOException(L.F("O GitHub respondeu {0} ao procurar a atualização.", code));
                         long total = response.Content.Headers.ContentLength ?? -1;
                         if (total > limit)
-                            throw new IOException("O arquivo da atualização é maior que o esperado.");
+                            throw new IOException(L.T("O arquivo da atualização é maior que o esperado."));
                         using (Stream input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false)) {
                             var memory = output == null ? new MemoryStream() : null;
                             Stream target = output ?? memory;
@@ -182,7 +182,7 @@ namespace HoloStudio
                             while ((read = await input.ReadAsync(buffer, 0, buffer.Length, limitTime.Token).ConfigureAwait(false)) > 0) {
                                 count += read;
                                 if (count > limit)
-                                    throw new IOException("O arquivo da atualização é maior que o esperado.");
+                                    throw new IOException(L.T("O arquivo da atualização é maior que o esperado."));
                                 await target.WriteAsync(buffer, 0, read, limitTime.Token).ConfigureAwait(false);
                                 if (hash != null)
                                     hash.TransformBlock(buffer, 0, read, null, 0);
@@ -192,13 +192,13 @@ namespace HoloStudio
                             if (hash != null)
                                 hash.TransformFinalBlock(new byte[0], 0, 0);
                             if (total >= 0 && count != total)
-                                throw new IOException("O download da atualização terminou incompleto.");
+                                throw new IOException(L.T("O download da atualização terminou incompleto."));
                             return memory == null ? null : memory.ToArray();
                         }
                     }
                 }
             }
-            throw new IOException("O GitHub redirecionou o download vezes demais.");
+            throw new IOException(L.T("O GitHub redirecionou o download vezes demais."));
         }
 
         [DataContract]

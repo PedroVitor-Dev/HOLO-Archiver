@@ -99,8 +99,8 @@ namespace HoloStudio
         {
             var profile = coverIdentity == null ? SelectedProfile ?? CoverHint(coverSource) : CoverProfile(coverIdentity.Platform);
             ImageSource image = gameArtwork ?? (profile == null ? null : profile.Cover);
-            string caption = gameArtwork != null ? "Capa do jogo · " + GameCoverLibrary.Provider(coverIdentity.Platform)
-                : coverIdentity != null && coverOnline && coverRequest != null ? "Buscando capa do jogo…" : "Capa do console";
+            string caption = gameArtwork != null ? L.F("Capa do jogo · {0}", GameCoverLibrary.Provider(coverIdentity.Platform))
+                : coverIdentity != null && coverOnline && coverRequest != null ? L.T("Buscando capa do jogo…") : L.T("Capa do console");
             SetCover("OriginGameCover", "OriginCoverCaption", coverSource == null ? null : image, caption);
             SetCover("AnalysisGameCover", "AnalysisCoverCaption", image, caption);
         }
