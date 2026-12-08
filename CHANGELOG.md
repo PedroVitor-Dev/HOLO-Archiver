@@ -4,6 +4,7 @@ A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêine
 
 ## Em desenvolvimento
 
+- Explorador: todos os comandos do HOLO ficam em uma única entrada, o submenu **HOLO**. Em `.holo` e em arquivos RAR, ZIP, 7Z e TAR.GZ, ele reúne Abrir no HOLO Studio, Extrair aqui, Extrair para nova pasta e os comandos de cada tipo; em arquivos e pastas, os de compactar. A atualização remove os comandos soltos, como **Extrair aqui com HOLO**. [Usar pelo Explorador](docs/studio.md#usar-pelo-explorador-de-arquivos)
 - **Prévia dentro de ZIP, 7z e RAR.** O Studio mostra fotos, vídeo, áudio e texto de itens de arquivos compactados de outros formatos. Antes, um JPG dentro de um ZIP ficava sem prévia, e os detalhes mostravam "0 bytes · conteúdo repetido" e um BLAKE3 com "-". [Guia do Studio](docs/studio.md#abrir-testar-e-extrair-zip-7z-targz-e-rar)
 
 - **Barra de progresso na extração.** O Studio e os comandos do Explorador acompanham a extração até o fim, com porcentagem, tamanho restaurado, arquivos, velocidade e tempo restante. A barra rola listras, passa um brilho, respeita a opção de reduzir animações do Windows e fica em 100% por um instante antes de fechar. A CLI informa o mesmo progresso com `HOLO_PROGRESS`. [Guia do Studio](docs/studio.md#usar-pelo-explorador-de-arquivos) · [Manual da CLI](docs/cli.md#acompanhar-o-progresso)

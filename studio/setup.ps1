@@ -22,25 +22,30 @@ $files = @('HoloStudio.exe', 'holo.exe', 'setup.ps1', 'LICENSE', 'studio.md', 'c
 $releaseFiles = @('CHANGELOG.md', 'components.md')
 $gameFiles = @('holo-gba-recomp.exe', 'holo-n64-runtime.exe', 'mupen64plus_next_libretro.dll', 'N64Recomp.exe', 'REVERSE-LICENSES.txt')
 
-# Classic Explorer menu commands. They accept a selection and never replace existing files.
-$verbs = [ordered]@{
-    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui', '--explorer-extract-here')
-    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo' = @('Extrair para nova pasta', '--explorer-extract-to')
-    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloSnapshot' = @('Adicionar snapshot…', '--snapshot-add')
-    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount' = @('Montar como unidade', '--explorer-mount')
-    'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
-    'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
-    'Software\Classes\SystemFileAssociations\.zip\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
-    'Software\Classes\SystemFileAssociations\.zip\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
-    'Software\Classes\SystemFileAssociations\.7z\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
-    'Software\Classes\SystemFileAssociations\.7z\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
-    'Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
-    'Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
+# Classic Explorer menu: every action lives in one "HOLO" submenu. Each file type registers its own
+# submenu under the same key name, and Explorer shows only the most specific one, so a .rar gets its
+# extraction commands instead of a second HOLO entry. The commands never replace existing files.
+$typeKey = 'Software\Classes\SystemFileAssociations\'
+$open = @('Open', 'Abrir no HOLO Studio', '')
+$extractHere = @('ExtractHere', 'Extrair aqui', '--explorer-extract-here')
+$extractTo = @('ExtractTo', 'Extrair para nova pasta', '--explorer-extract-to')
+$addOptions = @('Options', 'Adicionar para o arquivo…', '--explorer-pack-options')
+$addQuick = @('Quick', 'Adicionar para .holo', '--explorer-pack')
+$menus = [ordered]@{
+    'Software\Classes\*\shell\PedroVitor.Holo' = @($addOptions, $addQuick)
+    'Software\Classes\Directory\shell\PedroVitor.Holo' = @($addOptions, $addQuick)
+    ($typeKey + '.holo\shell\PedroVitor.Holo') = @($open, $extractHere, $extractTo,
+        @('Mount', 'Montar como unidade', '--explorer-mount'), @('Snapshot', 'Adicionar snapshot…', '--snapshot-add'))
 }
-$packMenus = @('Software\Classes\*\shell\PedroVitor.Holo', 'Software\Classes\Directory\shell\PedroVitor.Holo')
+foreach ($type in @('.rar', '.zip', '.7z', '.gz')) {
+    $menus[$typeKey + $type + '\shell\PedroVitor.Holo'] = @($open, $extractHere, $extractTo, $addOptions, $addQuick)
+}
 $legacyVerbs = @('Software\Classes\*\shell\PedroVitor.HoloPack', 'Software\Classes\Directory\shell\PedroVitor.HoloPack',
-    'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract')
-
+    ($typeKey + '.holo\shell\PedroVitor.HoloExtract'), ($typeKey + '.holo\shell\PedroVitor.HoloSnapshot'),
+    ($typeKey + '.holo\shell\PedroVitor.HoloMount'))
+foreach ($type in @('.holo', '.rar', '.zip', '.7z', '.gz')) {
+    $legacyVerbs += @(($typeKey + $type + '\shell\PedroVitor.HoloExtractHere'), ($typeKey + $type + '\shell\PedroVitor.HoloExtractTo'))
+}
 function Remove-Verbs([string[]]$Paths) {
     foreach ($path in $Paths) { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($path, $false) }
 }
@@ -64,42 +69,34 @@ function Remove-EmptyKeys {
 function Add-ExplorerMenu {
     Remove-Verbs $legacyVerbs
     $registry = [Microsoft.Win32.Registry]::CurrentUser
-    foreach ($path in $packMenus) {
+    foreach ($path in $menus.Keys) {
         $menu = $registry.CreateSubKey($path)
         try {
             $menu.SetValue('MUIVerb', 'HOLO')
             $menu.SetValue('Icon', ('"' + $exe + '",0'))
+            $menu.SetValue('MultiSelectModel', 'Player')
             $menu.SetValue('SubCommands', '')
-            foreach ($verb in @(
-                @('01Options', 'Adicionar para o arquivo…', '--explorer-pack-options')
-                @('02Quick', 'Adicionar para .holo', '--explorer-pack')
-            )) {
-                $key = $menu.CreateSubKey('shell\' + $verb[0])
+            # A plain .gz is not an archive; it keeps the generic menu for all files.
+            if ($path.Contains('\.gz\shell\')) { $menu.SetValue('AppliesTo', 'System.FileName:~"*.tar.gz"') }
+            else { $menu.DeleteValue('AppliesTo', $false) }
+            $menu.DeleteSubKeyTree('shell', $false)
+            $items = @($menus[$path])
+            for ($i = 0; $i -lt $items.Count; $i++) {
+                $item = $items[$i]
+                $key = $menu.CreateSubKey('shell\' + ($i + 1).ToString('00') + $item[0])
                 try {
-                    $key.SetValue('', $verb[1])
+                    $key.SetValue('', $item[1])
                     $key.SetValue('Icon', ('"' + $exe + '",0'))
-                    $key.SetValue('MultiSelectModel', 'Player')
+                    $key.SetValue('MultiSelectModel', $(if ($item[2] -in @('', '--snapshot-add')) { 'Single' } else { 'Player' }))
                     $command = $key.CreateSubKey('command')
-                    try { $command.SetValue('', ('"' + $exe + '" ' + $verb[2] + ' "%1"')) }
+                    $mode = if ($item[2]) { $item[2] + ' ' } else { '' }
+                    try { $command.SetValue('', ('"' + $exe + '" ' + $mode + '"%1"')) }
                     finally { $command.Dispose() }
                 } finally { $key.Dispose() }
             }
         } finally { $menu.Dispose() }
     }
-    foreach ($path in $verbs.Keys) {
-        $key = $registry.CreateSubKey($path)
-        try {
-            $key.SetValue('', $verbs[$path][0])
-            $key.SetValue('Icon', ('"' + $exe + '",0'))
-            $key.SetValue('MultiSelectModel', $(if ($verbs[$path][1] -eq '--snapshot-add') { 'Single' } else { 'Player' }))
-            if ($path.Contains('\.gz\shell\')) { $key.SetValue('AppliesTo', 'System.FileName:~"*.tar.gz"') }
-            $command = $key.CreateSubKey('command')
-            try { $command.SetValue('', ('"' + $exe + '" ' + $verbs[$path][1] + ' "%1"')) }
-            finally { $command.Dispose() }
-        } finally { $key.Dispose() }
-    }
 }
-
 function Set-ExplorerDrop([string]$Library) {
     $registry = [Microsoft.Win32.Registry]::CurrentUser
     if (!$Library) {
@@ -155,7 +152,7 @@ if ($Uninstall) {
         Set-ExplorerDrop
         Remove-OldDropLibraries
         Remove-Association
-        Remove-Verbs (@($verbs.Keys) + $packMenus + $legacyVerbs)
+        Remove-Verbs (@($menus.Keys) + $legacyVerbs)
         Remove-EmptyKeys
         if (Test-Path -LiteralPath $registered) { Remove-Item -LiteralPath $registered -Recurse }
         $menu = [Environment]::GetFolderPath('Programs')

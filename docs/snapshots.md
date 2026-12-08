@@ -8,7 +8,7 @@ Um snapshot registra a árvore de uma pasta em um .holo existente. O arquivo con
 2. Arraste a pasta atualizada para a janela com esse arquivo aberto e escolha **Adicionar Snapshot**. O menu **Ferramentas → Adicionar snapshot** também aceita a pasta pela caixa de seleção.
 3. Em **Ferramentas → Histórico de snapshots**, escolha uma versão e use **Restaurar para nova pasta**. O HOLO nomeia a pasta de saída com o número do snapshot.
 
-No Explorer x64, solte uma única pasta diretamente no ícone do .holo e confirme **Adicionar Snapshot** no Studio. O gesto fica disponível quando o HOLO é o aplicativo associado a .holo e a instalação inclui os comandos do Explorer. O menu de contexto também oferece **Adicionar snapshot…**, em **Mostrar mais opções** no Windows 11.
+No Explorer x64, solte uma única pasta diretamente no ícone do .holo e confirme **Adicionar Snapshot** no Studio. O gesto fica disponível quando o HOLO é o aplicativo associado a .holo e a instalação inclui os comandos do Explorer. O menu de contexto também oferece **HOLO → Adicionar snapshot…**, em **Mostrar mais opções** no Windows 11.
 
 A pasta representa a árvore completa da nova versão. Um item removido da origem deixa de aparecer na versão atual, mas continua nas capturas que o contêm. A primeira operação registra a **Versão inicial** e a nova captura, com o número 2. A data da versão inicial aparece como desconhecida. As capturas seguintes exibem o horário local da gravação.
 

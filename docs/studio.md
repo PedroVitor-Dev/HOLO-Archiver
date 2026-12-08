@@ -104,22 +104,26 @@ O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de
 
 ## Usar pelo Explorador de Arquivos
 
+Todos os comandos ficam em uma única entrada, o submenu **HOLO**. O conteúdo muda conforme o item clicado: arquivos comuns e pastas mostram só os comandos de compactar; `.holo` e arquivos RAR, ZIP, 7Z e TAR.GZ mostram também abrir e extrair.
+
 | Comando | Aparece em | Resultado |
 | --- | --- | --- |
-| **HOLO → Adicionar para o arquivo…** | Arquivos e pastas, um ou vários | Abre a janela de compactação com a seleção pronta. É possível escolher o destino, o perfil, a proteção e o dicionário. |
-| **HOLO → Adicionar para .holo** | Arquivos e pastas, um ou vários | Um item vira `relatorio.holo` ao lado dele, sem a extensão original no nome. Vários itens selecionados viram um único arquivo com o nome da pasta, como `Fotos.holo` dentro de `Fotos`. Se o nome já existir, cria `relatorio (2).holo`. |
-| **Extrair aqui** | Arquivos `.holo` | Um `.holo` feito de uma pasta volta como uma pasta com o nome do arquivo. Um `.holo` de um único arquivo coloca esse arquivo ao lado dele. |
-| **Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
-| **Montar como unidade** | Arquivos `.holo` | Mostra o arquivo como uma unidade somente leitura, como `H:`, enquanto a janela do HOLO estiver aberta. Requer o WinFsp. [Montar como unidade](#montar-como-unidade) |
-| **Extrair aqui com HOLO** | RAR, ZIP, 7Z e TAR.GZ | Um arquivo com um único item coloca esse item ao lado dele. Com vários itens, cria uma pasta com o nome do arquivo. |
-| **Extrair com HOLO para nova pasta** | RAR, ZIP, 7Z e TAR.GZ | Cria uma pasta nova com o nome do arquivo. Uma raiz com esse mesmo nome é promovida para evitar níveis repetidos. |
+| **HOLO → Abrir no HOLO Studio** | Arquivos `.holo`, RAR, ZIP, 7Z e TAR.GZ | Abre o arquivo no Studio para navegar, ver a prévia e extrair só uma parte. |
+| **HOLO → Adicionar para o arquivo…** | Arquivos e pastas, um ou vários, incluindo RAR, ZIP, 7Z e TAR.GZ | Abre a janela de compactação com a seleção pronta. É possível escolher o destino, o perfil, a proteção e o dicionário. |
+| **HOLO → Adicionar para .holo** | Arquivos e pastas, um ou vários, incluindo RAR, ZIP, 7Z e TAR.GZ | Um item vira `relatorio.holo` ao lado dele, sem a extensão original no nome. Vários itens selecionados viram um único arquivo com o nome da pasta, como `Fotos.holo` dentro de `Fotos`. Se o nome já existir, cria `relatorio (2).holo`. |
+| **HOLO → Extrair aqui** | Arquivos `.holo` | Um `.holo` feito de uma pasta volta como uma pasta com o nome do arquivo. Um `.holo` de um único arquivo coloca esse arquivo ao lado dele. |
+| **HOLO → Extrair aqui** | RAR, ZIP, 7Z e TAR.GZ | Um arquivo com um único item coloca esse item ao lado dele. Com vários itens, cria uma pasta com o nome do arquivo. |
+| **HOLO → Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
+| **HOLO → Extrair para nova pasta** | RAR, ZIP, 7Z e TAR.GZ | Cria uma pasta nova com o nome do arquivo. Uma raiz com esse mesmo nome é promovida para evitar níveis repetidos. |
+| **HOLO → Montar como unidade** | Arquivos `.holo` | Mostra o arquivo como uma unidade somente leitura, como `H:`, enquanto a janela do HOLO estiver aberta. Requer o WinFsp. [Montar como unidade](#montar-como-unidade) |
+| **HOLO → Adicionar snapshot…** | Um arquivo `.holo` | Acrescenta ao `.holo` uma nova versão de uma pasta. [Snapshots incrementais](snapshots.md) |
 
 - Os comandos nunca substituem arquivos. Quando **Extrair aqui** encontra um nome já usado, uma janela do HOLO pergunta se deve manter os dois, com um nome numerado, ou cancelar.
 - Uma janela pequena de progresso só aparece quando a operação demora. Na extração, ela mostra a porcentagem, o tamanho já restaurado, os arquivos, a velocidade e o tempo restante, e fica em 100% por um instante antes de fechar. Nos arquivos RAR, ZIP, 7Z e TAR.GZ, o tamanho é o lido do arquivo compactado. **Cancelar** interrompe o trabalho sem deixar saída parcial.
 - A barra rola listras, passa um brilho e acende a ponta enquanto avança. Com a opção do Windows de mostrar animações desligada, ela fica parada. No alto contraste, vira um preenchimento simples.
 
 ![Janela do HOLO extraindo pelo Explorador, com 62% concluídos, tamanho, arquivos, velocidade e tempo restante](images/explorer-progresso.png) Um erro mostra a mensagem e oferece abrir o arquivo no Studio para verificar ou reparar.
-- Os comandos usam o ícone do HOLO e aparecem também com vários itens selecionados. Extrair vários `.holo` de uma vez extrai cada um. O menu clássico do Windows tem rótulos fixos, então o comando não mostra o nome da pasta de destino.
+- Os comandos usam o ícone do HOLO e, exceto **Abrir no HOLO Studio** e **Adicionar snapshot…**, aparecem também com vários itens selecionados. Extrair vários arquivos de uma vez extrai cada um. Ao atualizar, o instalador remove os comandos soltos das versões anteriores, como **Extrair aqui com HOLO**. O menu clássico do Windows tem rótulos fixos, então o comando não mostra o nome da pasta de destino.
 
 ### Prova de leitura de 50 GiB
 
