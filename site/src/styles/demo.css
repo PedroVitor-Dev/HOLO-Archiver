@@ -109,9 +109,40 @@
 
 .hero-ctas {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
   margin-top: 36px;
+}
+
+/* Botão principal da primeira dobra: baixa o instalador direto, sem passar pela seção Download. */
+.btn-hero {
+  gap: 12px;
+  min-height: 60px;
+  padding: 16px 34px;
+  font-size: 1.1875rem;
+  font-weight: 680;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25), 0 10px 40px -8px rgb(255 255 255 / 0.35);
+}
+
+.btn-hero svg {
+  flex: none;
+}
+
+.hero-installer {
+  margin: 0;
+  color: var(--smoke);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 520px) {
+  .hero-ctas {
+    align-items: stretch;
+  }
+
+  .hero-installer {
+    text-align: center;
+  }
 }
 
 .hero-meta {

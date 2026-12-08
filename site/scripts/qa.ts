@@ -335,9 +335,16 @@ async function run() {
       href: document.querySelector<HTMLAnchorElement>('[data-primary-link]')?.href ?? null,
       sha: document.querySelector('[data-fact="sha"]')?.textContent?.trim() ?? '',
       sumHref: document.querySelector<HTMLAnchorElement>('[data-fact="sha-link"]')?.href ?? null,
-      hero: document.querySelector('.hero-ctas a')?.getAttribute('href'),
+      hero: document.querySelector<HTMLAnchorElement>('.hero-ctas a')?.href ?? null,
+      header: document.querySelector<HTMLAnchorElement>('.header-get')?.href ?? null,
+      demoButton: !!document.querySelector('.hero-ctas a[href="#demo"]'),
     }));
-    check(shown.hero === '#download', `${size.label}: Baixar HOLO leva à seção de download`);
+    // O botão do herói e o do topo baixam o instalador direto (ou abrem as releases, se não houver).
+    const direct = (href: string | null) =>
+      !!href && (/\/releases\/download\/[^/]+\/HOLO-Studio-Setup\.exe$/.test(href) || /\/releases\/?$/.test(href));
+    check(direct(shown.hero), `${size.label}: Baixar HOLO baixa o instalador direto`);
+    check(shown.header === shown.hero, `${size.label}: o Baixar do topo usa o mesmo link do instalador`);
+    check(!shown.demoButton, `${size.label}: a primeira dobra não tem mais o botão Testar a demo`);
     if (shown.href) {
       // Os links apontam para o GitHub; a conferência sai do Node, como faria um visitante.
       const file = await fetch(shown.href, { headers: { Range: 'bytes=0-0' }, redirect: 'follow' });
@@ -362,8 +369,8 @@ async function run() {
           .filter((a) => a.offsetParent)
           .map((a) => a.getAttribute('href')),
       }));
-      check(menu.expanded === 'true' && menu.links.length === 6 && menu.links.includes('#jogos'),
-        `${size.label}: o menu abre com os seis links, incluindo Jogos`);
+      check(menu.expanded === 'true' && menu.links.includes('#demo') && menu.links.includes('#jogos') && menu.links.includes('#download'),
+        `${size.label}: o menu abre com Demo, Jogos e Download`);
       await page.keyboard.press('Escape');
       const closed = await page.$eval('.nav-toggle', (element) => element.getAttribute('aria-expanded'));
       check(closed === 'false', `${size.label}: Esc fecha o menu`);

@@ -30,13 +30,15 @@
     "games": "गेम",
     "roadmap": "रोडमैप",
     "download": "डाउनलोड",
+    "getShort": "डाउनलोड",
+    "get": "Windows के लिए HOLO इंस्टॉलर डाउनलोड करें",
     "star": "GitHub पर स्टार"
   },
   "hero": {
     "title": "कंप्रेस करना तो बस शुरुआत थी।",
     "sub": "{holo} बनाएँ और निकालने से पहले ZIP, 7z, RAR और TAR.GZ खोलें।",
     "download": "HOLO डाउनलोड करें",
-    "tryDemo": "डेमो आज़माएँ",
+    "installer": "{platform} के लिए इंस्टॉलर · संस्करण {version} · {size}",
     "meta": "{license} के तहत ओपन सोर्स। इंटरनेट के बिना काम करता है।"
   },
   "demo": {

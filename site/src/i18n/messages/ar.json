@@ -30,13 +30,15 @@
     "games": "الألعاب",
     "roadmap": "خارطة الطريق",
     "download": "التنزيل",
+    "getShort": "تنزيل",
+    "get": "تنزيل مثبّت HOLO لنظام Windows",
     "star": "نجمة على GitHub"
   },
   "hero": {
     "title": "الضغط كان مجرد البداية.",
     "sub": "أنشئ ملفات {holo} وافتح ZIP و7z وRAR وTAR.GZ قبل الاستخراج.",
     "download": "نزّل HOLO",
-    "tryDemo": "جرّب العرض",
+    "installer": "مثبّت لنظام {platform} · الإصدار {version} · {size}",
     "meta": "مفتوح المصدر بموجب {license}. يعمل دون إنترنت."
   },
   "demo": {

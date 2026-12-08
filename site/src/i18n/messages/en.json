@@ -30,13 +30,15 @@
     "games": "Games",
     "roadmap": "Roadmap",
     "download": "Download",
+    "getShort": "Download",
+    "get": "Download the HOLO installer for Windows",
     "star": "Star on GitHub"
   },
   "hero": {
     "title": "Compressing was just the beginning.",
     "sub": "Create {holo} files and open ZIP, 7z, RAR and TAR.GZ before extracting.",
     "download": "Download HOLO",
-    "tryDemo": "Try the demo",
+    "installer": "Installer for {platform} · version {version} · {size}",
     "meta": "Open source under the {license}. Works offline."
   },
   "demo": {

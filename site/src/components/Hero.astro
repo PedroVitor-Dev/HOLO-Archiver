@@ -3,6 +3,9 @@ import FileIcon from './FileIcon.astro';
 import { archiveSize, demoFiles, ratio } from '../data/demo.ts';
 import type { DemoFileId } from '../data/demo.ts';
 import { license } from '../data/site.ts';
+import { platformLabels } from '../data/download.ts';
+import { installer } from '../lib/installer.ts';
+import { formatBytes } from '../lib/releases.ts';
 import { fill, formatMB, plural } from '../i18n/format.ts';
 import { messages } from '../i18n/index.ts';
 import { localeInfo } from '../i18n/locales.ts';
@@ -59,8 +62,23 @@ const particles = Array.from({ length: 46 }, () => {
     </p>
     <p class="hero-sub">{subBefore}<span class="mono">.holo</span>{subAfter}</p>
     <div class="hero-ctas">
-      <a class="btn btn-primary" href="#download">{m.hero.download}</a>
-      <a class="btn" href="#demo" data-demo-start>{m.hero.tryDemo}</a>
+      <a class="btn btn-primary btn-hero" href={installer.href} data-installer-link>
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+          <path d="M10 2.5v10m0 0-4-4m4 4 4-4M3.5 15.5h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        {m.hero.download}
+      </a>
+      {
+        installer.direct && installer.version && installer.size !== null && (
+          <p class="hero-installer">
+            {fill(m.hero.installer, {
+              platform: platformLabels.windows,
+              version: installer.version,
+              size: formatBytes(installer.size, locale),
+            })}
+          </p>
+        )
+      }
     </div>
     <p class="hero-meta">
       {fill(m.hero.meta, { license: license.short })}

@@ -30,13 +30,15 @@
     "games": "Juegos",
     "roadmap": "Hoja de ruta",
     "download": "Descargar",
+    "getShort": "Descargar",
+    "get": "Descargar el instalador de HOLO para Windows",
     "star": "Estrella en GitHub"
   },
   "hero": {
     "title": "Comprimir era solo el comienzo.",
     "sub": "Crea {holo} y abre ZIP, 7z, RAR y TAR.GZ antes de extraer.",
     "download": "Descargar HOLO",
-    "tryDemo": "Probar la demo",
+    "installer": "Instalador para {platform} · versión {version} · {size}",
     "meta": "Código abierto bajo la {license}. Funciona sin internet."
   },
   "demo": {

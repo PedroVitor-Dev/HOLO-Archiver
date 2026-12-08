@@ -30,13 +30,15 @@
     "games": "游戏",
     "roadmap": "路线图",
     "download": "下载",
+    "getShort": "下载",
+    "get": "下载适用于 Windows 的 HOLO 安装程序",
     "star": "在 GitHub 上加星"
   },
   "hero": {
     "title": "压缩只是开始。",
     "sub": "创建 {holo}，并在解压前打开 ZIP、7z、RAR 和 TAR.GZ。",
     "download": "下载 HOLO",
-    "tryDemo": "试用演示",
+    "installer": "{platform} 安装程序 · 版本 {version} · {size}",
     "meta": "基于 {license} 开源。无需联网即可使用。"
   },
   "demo": {
