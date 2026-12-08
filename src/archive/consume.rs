@@ -478,6 +478,15 @@ fn open_checked(archive_path: &Path, dictionaries: Option<&Path>) -> io::Result<
     Ok(archive)
 }
 
+/// The destination of an interrupted extraction of `archive_path`, when its journal is there.
+pub fn pending_destination(archive_path: &Path) -> io::Result<Option<PathBuf>> {
+    let journal = journal_path(archive_path);
+    if !journal.exists() {
+        return Ok(None);
+    }
+    Ok(Some(Plan::decode(&fs::read(&journal)?)?.header.destination))
+}
+
 /// What extracting `archive_path` into the new folder `destination` needs, without changing anything.
 pub fn space(
     archive_path: &Path,

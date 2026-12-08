@@ -28,7 +28,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo index ARQUIVO.holo SAÍDA.holo` | Escreve uma cópia com índice semântico interno protegido. |
 | `holo unpack ARQUIVO.holo SAÍDA` | Restaura o conteúdo completo. Cria uma pasta para um contêiner de pasta ou um arquivo para um contêiner de arquivo único. |
 | `holo unpack-dir ARQUIVO.holo NOVA_PASTA` | Extrai para uma pasta nova e preserva o nome original mesmo em arquivos de entrada única. |
-| `holo unpack-consume ARQUIVO.holo NOVA_PASTA [--discard-snapshots]` | Extrai como `unpack-dir` e apaga o `.holo` aos poucos, à medida que o conteúdo chega ao disco. Precisa de espaço livre só para os arquivos extraídos. Interrompido, continua com o mesmo comando. [Extrair liberando espaço](#extrair-liberando-espaço) |
+| `holo unpack-consume ARQUIVO.holo [NOVA_PASTA] [--discard-snapshots]` | Extrai como `unpack-dir` e apaga o `.holo` aos poucos, à medida que o conteúdo chega ao disco. Precisa de espaço livre só para os arquivos extraídos. Interrompido, continua com o mesmo comando ou só com o `.holo`, e imprime a pasta registrada. [Extrair liberando espaço](#extrair-liberando-espaço) |
 | `holo space ARQUIVO.holo NOVA_PASTA` | Informa, sem alterar nada, o espaço livre que cada tipo de extração precisa. [Extrair liberando espaço](#extrair-liberando-espaço) |
 | `holo extract ARQUIVO.holo ENTRADA SAÍDA` | Extrai um arquivo pelo caminho exato mostrado por `list`, com `/` entre componentes. |
 | `holo verify ARQUIVO.holo` | Verifica cabeçalho, grupos e arquivos. Imprime as contagens de símbolos e o estado final. |
