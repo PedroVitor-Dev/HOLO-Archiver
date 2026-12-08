@@ -115,6 +115,8 @@ fn run() -> io::Result<()> {
                     | "salvage"
                     | "unpack"
                     | "unpack-dir"
+                    | "unpack-consume"
+                    | "space"
                     | "extract"
                     | "mount"
                     | "replace-entry"
@@ -377,6 +379,34 @@ fn run() -> io::Result<()> {
             }
             Ok(())
         }
+        [command, input, output, flags @ ..]
+            if command == "unpack-consume"
+                && flags.iter().all(|flag| flag == "--discard-snapshots") =>
+        {
+            holo_archiver::archive::unpack_consuming(
+                Path::new(input),
+                Path::new(output),
+                &holo_archiver::archive::ConsumeOptions {
+                    dictionaries: directory,
+                    discard_snapshots: !flags.is_empty(),
+                },
+            )
+        }
+        [command, input, output] if command == "space" => {
+            let space =
+                holo_archiver::archive::space(Path::new(input), Path::new(output), directory)?;
+            let free = space.free.map_or("-".to_string(), |free| free.to_string());
+            let yes_no = |value: bool| if value { "yes" } else { "no" };
+            println!("output\t{}", space.output);
+            println!("archive\t{}", space.archive);
+            println!("keep\t{}", space.keep);
+            println!("consume\t{}", space.consume);
+            println!("reserve\t{}", holo_archiver::archive::CONSUME_RESERVE);
+            println!("free\t{free}");
+            println!("holes\t{}", yes_no(space.holes));
+            println!("same-volume\t{}", yes_no(space.same_volume));
+            Ok(())
+        }
         [command, input, output] if command == "unpack-dir" => {
             Archive::open_with_dictionary_dir(open_input(input)?, directory)?
                 .extract_directory(Path::new(output))
@@ -607,5 +637,5 @@ fn print_exact_search(archive: &mut Archive<File>, query: &str) -> io::Result<()
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.8 | 0.7 | 0.5] [--protection normal | high | none | chameleon]\n  holo pack-items OUTPUT.holo ITEM ITEM... [pack options]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo mount INPUT.holo [DRIVE_OR_DIRECTORY] [--write]\n  holo snapshot add ARCHIVE.holo FOLDER\n  holo snapshot list ARCHIVE.holo\n  holo snapshot restore ARCHIVE.holo ID NEW_DIRECTORY\n  holo snapshot verify ARCHIVE.holo ID\n  holo replace-entry ARCHIVE.holo ENTRY REPLACEMENT_FILE\n  holo patch-entry ARCHIVE.holo ENTRY OFFSET PATCH_FILE\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.8 | 0.7 | 0.5] [--protection normal | high | none | chameleon]\n  holo pack-items OUTPUT.holo ITEM ITEM... [pack options]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo unpack-consume INPUT.holo NEW_DIRECTORY [--discard-snapshots]\n  holo space INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo mount INPUT.holo [DRIVE_OR_DIRECTORY] [--write]\n  holo snapshot add ARCHIVE.holo FOLDER\n  holo snapshot list ARCHIVE.holo\n  holo snapshot restore ARCHIVE.holo ID NEW_DIRECTORY\n  holo snapshot verify ARCHIVE.holo ID\n  holo replace-entry ARCHIVE.holo ENTRY REPLACEMENT_FILE\n  holo patch-entry ARCHIVE.holo ENTRY OFFSET PATCH_FILE\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
 }

@@ -1,4 +1,5 @@
 mod codec;
+mod consume;
 mod delta;
 mod edit;
 mod manifest;
@@ -27,6 +28,9 @@ use crate::progress;
 use crate::{MAX_INPUT, protected_len};
 
 pub use codec::{Dictionary, Domain, RoutingStats};
+pub use consume::{
+    ConsumeOptions, RESERVE as CONSUME_RESERVE, Space, journal_path, space, unpack_consuming,
+};
 #[cfg(any(
     windows,
     target_os = "linux",

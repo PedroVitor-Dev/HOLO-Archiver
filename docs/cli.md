@@ -28,6 +28,8 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo index ARQUIVO.holo SAÍDA.holo` | Escreve uma cópia com índice semântico interno protegido. |
 | `holo unpack ARQUIVO.holo SAÍDA` | Restaura o conteúdo completo. Cria uma pasta para um contêiner de pasta ou um arquivo para um contêiner de arquivo único. |
 | `holo unpack-dir ARQUIVO.holo NOVA_PASTA` | Extrai para uma pasta nova e preserva o nome original mesmo em arquivos de entrada única. |
+| `holo unpack-consume ARQUIVO.holo NOVA_PASTA [--discard-snapshots]` | Extrai como `unpack-dir` e apaga o `.holo` aos poucos, à medida que o conteúdo chega ao disco. Precisa de espaço livre só para os arquivos extraídos. Interrompido, continua com o mesmo comando. [Extrair liberando espaço](#extrair-liberando-espaço) |
+| `holo space ARQUIVO.holo NOVA_PASTA` | Informa, sem alterar nada, o espaço livre que cada tipo de extração precisa. [Extrair liberando espaço](#extrair-liberando-espaço) |
 | `holo extract ARQUIVO.holo ENTRADA SAÍDA` | Extrai um arquivo pelo caminho exato mostrado por `list`, com `/` entre componentes. |
 | `holo verify ARQUIVO.holo` | Verifica cabeçalho, grupos e arquivos. Imprime as contagens de símbolos e o estado final. |
 | `holo heal ARQUIVO.holo SAÍDA.holo` | Reconstrói um contêiner em outro caminho e verifica todos os arquivos antes de publicar a cópia. |
@@ -108,6 +110,43 @@ file	4096	1210	<BLAKE3 em hexadecimal>	projetos/notas.txt
 A primeira linha descreve o contêiner com pares `chave=valor`: versão do formato, origem `folder` ou `file`, presença do índice semântico e tamanho em bytes. Uma linha `dictionary` aparece em seguida quando o arquivo depende de um `.hdict`. Nas entradas, o terceiro campo conta os bytes armazenados antes da proteção. Blocos repetidos contam uma vez, na primeira entrada que os usa, então a soma da coluna é o total comprimido do arquivo. O formato não guarda datas de modificação.
 
 A prévia lê os chunks necessários e confere o hash de cada chunk decodificado. Imprime o texto em UTF-8, substitui sequências UTF-8 inválidas e escapa caracteres de controle, preservando tabulações e quebras de linha, inclusive CRLF. Use `verify` para conferir o hash do arquivo completo.
+
+## Extrair liberando espaço
+
+Extrair um `.holo` de 70 GB que vira 75 GB normalmente exige 75 GB livres, porque o arquivo compactado continua no disco até o fim. O `unpack-consume` corta o `.holo` pelo fim à medida que o conteúdo dessa parte já está gravado. O pico de uso fica perto do tamanho dos arquivos extraídos, não da soma dos dois.
+
+```powershell
+holo space Backup.holo Backup
+holo unpack-consume Backup.holo Backup
+```
+
+O `space` imprime, separados por tabulação:
+
+| Campo | Significado |
+| --- | --- |
+| `output` | Tamanho dos arquivos extraídos. |
+| `archive` | Tamanho do `.holo`. |
+| `keep` | Espaço livre de que a extração normal precisa. |
+| `consume` | Espaço livre de que o `unpack-consume` precisa no pico, com margem para metadados. |
+| `reserve` | Espaço que o `unpack-consume` deixa livre além do pico, para o sistema não ficar sem nenhum. |
+| `free` | Espaço livre agora, ou `-` quando o sistema não informa. |
+| `holes` | `yes` quando o volume grava arquivos esparsos, como NTFS, ReFS, APFS, ext4, XFS e btrfs. |
+| `same-volume` | `yes` quando o `.holo` e a pasta nova ficam no mesmo volume. Em volumes diferentes, cortar o `.holo` não libera espaço no destino. |
+
+Como o processo protege os dados:
+
+- **Verificação antes de qualquer corte.** O `.holo` inteiro é verificado antes. Se houver dano, mesmo reparável, nada é alterado: o primeiro corte remove a proteção e os metadados do fim do arquivo. Nesse caso, extraia normalmente ou grave uma cópia reparada com `heal`.
+- **Diário para continuar.** Antes do primeiro corte, o HOLO grava ao lado do `.holo` um diário `ARQUIVO.holo.unpacking` com a posição, o codec e o início do BLAKE3 de cada bloco. Se a extração parar por erro, falta de energia ou Ctrl+C, rode o mesmo comando: ela continua de onde parou.
+- **Corte só depois de gravar.** O HOLO grava e sincroniza com o disco os arquivos feitos a partir de uma parte antes de cortar essa parte. Cada bloco é conferido pelo hash antes de ser gravado. Um bloco alterado depois do início interrompe a extração sem cortar mais nada.
+- **Publicação no fim.** Os arquivos vão para uma pasta oculta ao lado do destino e só aparecem com o nome final quando tudo termina. Depois disso, o `.holo` e o diário são apagados.
+
+Limites:
+
+- Funciona com os formatos 0.7 e 0.8. Arquivos mais antigos devem ser extraídos normalmente.
+- Um `.holo` com snapshots perde o histórico. O comando recusa esse caso, a menos que receba `--discard-snapshots`.
+- Em FAT32 e exFAT, que não gravam arquivos esparsos, cada arquivo extraído ocupa o tamanho inteiro desde a primeira gravação. Assim, o pico inclui o maior arquivo em andamento.
+- A verificação inicial lê o `.holo` inteiro, então a extração leva mais tempo que a normal. Num teste com 1 GB em SSD NVMe, foram 7 s, contra 2 s da extração normal, com pico de 100 MB a mais no disco em vez de cerca de 1 GB.
+- Como o `.holo` deixa de existir, guarde uma cópia em outro lugar se precisar dele depois.
 
 ## Buscar texto
 
