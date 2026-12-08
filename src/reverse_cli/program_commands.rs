@@ -18,7 +18,7 @@ Addresses accept decimal or hexadecimal with 0x.";
 
 pub(super) fn run(args: &[OsString]) -> io::Result<()> {
     if args.is_empty() || matches!(args, [flag] if flag == "--help" || flag == "-h") {
-        println!("{USAGE}");
+        crate::lang::say!("{USAGE}");
         return Ok(());
     }
     let [command, input, rest @ ..] = args else {

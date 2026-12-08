@@ -13,7 +13,7 @@ Both commands return JSON. Build runs on Windows x64 with local tools only.";
 
 pub(super) fn run(args: &[OsString]) -> io::Result<()> {
     if args.is_empty() || matches!(args, [flag] if flag == "--help" || flag == "-h") {
-        println!("{USAGE}");
+        crate::lang::say!("{USAGE}");
         return Ok(());
     }
     let [verb, input, tail @ ..] = args else {

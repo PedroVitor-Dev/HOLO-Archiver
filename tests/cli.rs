@@ -479,3 +479,54 @@ fn cli_reports_extraction_progress_only_when_asked() -> io::Result<()> {
     assert_eq!(entry.last(), Some(&[total, total, 1, 1]));
     Ok(())
 }
+
+#[test]
+fn cli_speaks_the_chosen_language_and_keeps_pipes_in_english() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    fs::write(temp.path().join("plain.txt"), b"not an archive")?;
+    // The saved choice goes to a temporary profile, never to the real one.
+    let run = |language: Option<&str>, args: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_holo"));
+        command
+            .args(args)
+            .current_dir(temp.path())
+            .env("LOCALAPPDATA", temp.path())
+            .env("HOME", temp.path())
+            .env("XDG_CONFIG_HOME", temp.path().join("config"))
+            .env_remove("HOLO_LANG");
+        if let Some(language) = language {
+            command.env("HOLO_LANG", language);
+        }
+        command.output().unwrap()
+    };
+    let text = |bytes: Vec<u8>| String::from_utf8(bytes).unwrap();
+
+    let english = run(None, &["list", "plain.txt"]);
+    assert!(!english.status.success());
+    assert_eq!(
+        text(english.stderr),
+        "holo: archive is missing its footer\n"
+    );
+    let spanish = run(Some("es-MX"), &["list", "plain.txt"]);
+    assert_eq!(
+        text(spanish.stderr),
+        "holo: no es un archivo HOLO o le falta el final\n"
+    );
+    let arabic = run(Some("ar"), &["language"]);
+    assert!(text(arabic.stdout).starts_with("اللغة: العربية (ar)\n"));
+
+    let saved = run(None, &["language", "set", "fr-CA"]);
+    assert!(saved.status.success(), "{}", text(saved.stderr));
+    let list = text(run(None, &["language", "list"]).stdout);
+    assert!(
+        list.contains("fr\tFrançais\tpending-review\tactive\n"),
+        "{list}"
+    );
+    assert!(list.contains("pt-BR\tPortuguês\treviewed\t-\n"), "{list}");
+    let unsupported = run(None, &["language", "set", "zh-TW"]);
+    assert!(!unsupported.status.success());
+    assert!(run(None, &["language", "auto"]).status.success());
+    let list = text(run(Some("bn"), &["language", "list"]).stdout);
+    assert!(list.contains("bn\tবাংলা\tpending-review\tactive\n"), "{list}");
+    Ok(())
+}

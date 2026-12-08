@@ -1,4 +1,5 @@
 mod compat;
+mod lang;
 mod reverse_cli;
 
 use std::env;
@@ -16,6 +17,7 @@ use holo_archiver::archive::{
 };
 use holo_archiver::progress::{self, Progress};
 use holo_archiver::{MAX_ARCHIVE, profile, unpack};
+use lang::{notice, say};
 
 fn main() -> ExitCode {
     let profiling = env::var_os("HOLO_PROFILE").is_some_and(|value| !value.is_empty());
@@ -38,7 +40,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("holo: {error}");
+            eprintln!("holo: {}", lang::tr(lang::Stream::Err, &error.to_string()));
             ExitCode::FAILURE
         }
     }
@@ -130,8 +132,15 @@ fn run() -> io::Result<()> {
     match args.as_slice() {
         [command, rest @ ..] if command == "compat" => compat::run(rest),
         [command, rest @ ..] if command == "reverse" => reverse_cli::run(rest),
+        [command, rest @ ..] if command == "language" => lang::run(rest),
         [flag] if flag == "--help" || flag == "-h" => {
-            println!("{}\n{}\n{}", usage(), compat::USAGE, reverse_cli::USAGE);
+            say!(
+                "{}\n{}\n{}\n{}",
+                usage(),
+                compat::USAGE,
+                reverse_cli::USAGE,
+                lang::USAGE
+            );
             Ok(())
         }
         [flag] if flag == "--version" || flag == "-V" => {
@@ -324,7 +333,7 @@ fn run() -> io::Result<()> {
         [command, input, output] if command == "index" => {
             let mut archive = Archive::open_with_dictionary_dir(open_input(input)?, directory)?;
             let count = archive.write_semantic_index(Path::new(output))?;
-            println!("Indexed {count} passages.");
+            say!("Indexed {count} passages.");
             Ok(())
         }
         [command, input, query, flag] if command == "search" && flag == "--semantic" => {
@@ -343,7 +352,7 @@ fn run() -> io::Result<()> {
                 }
                 return Ok(());
             }
-            eprintln!("holo: no semantic results; using exact search");
+            notice!("no semantic results; using exact search");
             print_exact_search(&mut archive, query)
         }
         [command, input, query] if command == "search" => {
@@ -356,13 +365,13 @@ fn run() -> io::Result<()> {
         [command, input, output] if command == "heal" => {
             Archive::open_with_dictionary_dir(open_input(input)?, directory)?
                 .heal(Path::new(output))?;
-            println!("Healed archive passed full verification.");
+            say!("Healed archive passed full verification.");
             Ok(())
         }
         [command, input, output] if command == "salvage" => {
             let report = Archive::open_with_dictionary_dir(open_input(input)?, directory)?
                 .salvage(Path::new(output))?;
-            println!(
+            say!(
                 "Exported {} verified files; {} missing.",
                 report.exported,
                 report.missing.len()
@@ -532,9 +541,12 @@ fn run_pack(inputs: &[&Path], output: &Path, mut options: &[std::ffi::OsString])
         [input] => pack_path_with_options(input, output, options)?,
         _ => pack_items_with_options(inputs, output, options)?,
     };
-    println!(
+    say!(
         "Original: {} B | Unique: {} B | Stored before protection: {} B | Archive: {} B",
-        stats.original_bytes, stats.unique_bytes, stats.stored_bytes, stats.archive_bytes
+        stats.original_bytes,
+        stats.unique_bytes,
+        stats.stored_bytes,
+        stats.archive_bytes
     );
     let counts = stats.routing;
     println!(
@@ -554,7 +566,7 @@ fn run_pack(inputs: &[&Path], output: &Path, mut options: &[std::ffi::OsString])
     if counts.dictionary > 0
         && let Some(dict) = dictionary
     {
-        println!(
+        say!(
             "Required dictionary: {} ({} B package)",
             dict.digest().to_hex(),
             dict.package_size()
@@ -565,12 +577,12 @@ fn run_pack(inputs: &[&Path], output: &Path, mut options: &[std::ffi::OsString])
 
 fn print_dictionary(dict: &Dictionary) {
     println!("BLAKE3: {}", dict.digest().to_hex());
-    println!("Architecture: zstd-dict-v1");
-    println!("Domain: {}", dict.domain().name());
-    println!("License: {}", dict.license());
-    println!("Origin: {}", dict.origin());
-    println!("Payload: {} B", dict.bytes().len());
-    println!("Package: {} B", dict.package_size());
+    say!("Architecture: zstd-dict-v1");
+    say!("Domain: {}", dict.domain().name());
+    say!("License: {}", dict.license());
+    say!("Origin: {}", dict.origin());
+    say!("Payload: {} B", dict.bytes().len());
+    say!("Package: {} B", dict.package_size());
 }
 
 fn print_dependency(archive: &mut Archive<File>) {
@@ -601,11 +613,11 @@ fn print_exact_search(archive: &mut Archive<File>, query: &str) -> io::Result<()
         writeln!(stdout, "{}\t{}", hit.offset, hit.path)?;
     }
     if report.truncated {
-        eprintln!("holo: partial search after {} bytes", report.scanned_bytes);
+        notice!("partial search after {} bytes", report.scanned_bytes);
     }
     Ok(())
 }
 
 fn usage() -> &'static str {
-    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.8 | 0.7 | 0.5] [--protection normal | high | none | chameleon]\n  holo pack-items OUTPUT.holo ITEM ITEM... [pack options]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo mount INPUT.holo [DRIVE_OR_DIRECTORY] [--write]\n  holo snapshot add ARCHIVE.holo FOLDER\n  holo snapshot list ARCHIVE.holo\n  holo snapshot restore ARCHIVE.holo ID NEW_DIRECTORY\n  holo snapshot verify ARCHIVE.holo ID\n  holo replace-entry ARCHIVE.holo ENTRY REPLACEMENT_FILE\n  holo patch-entry ARCHIVE.holo ENTRY OFFSET PATCH_FILE\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo --version\nArchive readers accept --dict-dir CACHE."
+    "Usage:\n  holo pack INPUT OUTPUT.holo [--dict PACKAGE.hdict] [--structured | --no-structured] [--format 0.8 | 0.7 | 0.5] [--protection normal | high | none | chameleon]\n  holo pack-items OUTPUT.holo ITEM ITEM... [pack options]\n  holo list INPUT.holo [--long]\n  holo preview INPUT.holo ENTRY OFFSET LENGTH\n  holo index INPUT.holo OUTPUT.holo\n  holo search INPUT.holo QUERY [--semantic]\n  holo unpack INPUT.holo OUTPUT\n  holo unpack-dir INPUT.holo NEW_DIRECTORY\n  holo extract INPUT.holo ENTRY OUTPUT\n  holo verify INPUT.holo\n  holo heal INPUT.holo OUTPUT.holo\n  holo salvage INPUT.holo OUTPUT_DIR\n  holo mount INPUT.holo [DRIVE_OR_DIRECTORY] [--write]\n  holo snapshot add ARCHIVE.holo FOLDER\n  holo snapshot list ARCHIVE.holo\n  holo snapshot restore ARCHIVE.holo ID NEW_DIRECTORY\n  holo snapshot verify ARCHIVE.holo ID\n  holo replace-entry ARCHIVE.holo ENTRY REPLACEMENT_FILE\n  holo patch-entry ARCHIVE.holo ENTRY OFFSET PATCH_FILE\n  holo dict create RAW PACKAGE.hdict DOMAIN LICENSE ORIGIN\n  holo dict inspect PACKAGE.hdict\n  holo dict import PACKAGE.hdict CACHE\n  holo language [list | set LANGUAGE | auto]\n  holo --version\nArchive readers accept --dict-dir CACHE."
 }

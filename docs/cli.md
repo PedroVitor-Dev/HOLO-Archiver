@@ -20,6 +20,7 @@ No Windows, o executável fica em `target/release/holo.exe`. Neste manual, `holo
 | `holo compat export zip\|7z ORIGEM NOVO_ARQUIVO` | Exporta um arquivo ou pasta com o 7-Zip. |
 | `holo compat export-split zip\|7z ORIGEM NOVA_PASTA NOME TAMANHO` | Exporta em volumes e publica a pasta após verificar todas as partes. |
 | `holo --version` | Mostra a versão do executável, como `holo 1.3.0`. |
+| `holo language [list \| set IDIOMA \| auto]` | Mostra, lista, salva ou volta a seguir o idioma do sistema nas mensagens. [Idioma das mensagens](#idioma-das-mensagens) |
 | `holo pack ENTRADA SAÍDA.holo [--dict PACOTE.hdict] [--structured | --no-structured] [--protection normal | high | none | chameleon] [--format 0.8 | 0.7 | 0.5]` | Empacota um arquivo ou o conteúdo de uma pasta no formato 0.7, com a proteção normal por padrão. Use 0.8 para criar um contêiner com gerações. O perfil chameleon seleciona 0.8 e aplica [proteção por tipo de arquivo](chameleon.md). A saída de uma pasta deve ficar fora da árvore de origem. |
 | `holo pack-items SAÍDA.holo ITEM ITEM... [opções do pack]` | Empacota vários arquivos e pastas como entradas de primeiro nível de um arquivo de pasta. Os nomes dos itens devem ser diferentes. |
 | `holo list ARQUIVO.holo [--long]` | Lista diretórios e arquivos pelo manifesto. Mostra tipo, tamanho em bytes e caminho, separados por tabulação. Com `--long`, acrescenta o resumo do contêiner, os bytes comprimidos e o BLAKE3 de cada arquivo. |
@@ -272,6 +273,26 @@ Remove-Item Env:HOLO_PROGRESS
 ```
 
 Nos arquivos `.holo`, os bytes são o conteúdo restaurado, e cada arquivo só conta depois de gravado e sincronizado com o disco. Nos formatos externos, os bytes são os lidos do arquivo compactado, e o total de arquivos fica zero, porque o leitor só conhece as entradas ao chegar nelas. Quando a extração termina, a última linha tem os bytes concluídos iguais ao total. Sem a variável, a CLI não escreve essas linhas. O HOLO Studio usa esse progresso na barra de extração.
+
+## Idioma das mensagens
+
+A CLI fala os oito idiomas do HOLO: inglês, chinês simplificado, hindi, espanhol, árabe, francês, bengali e português. A escolha segue esta ordem:
+
+1. A variável `HOLO_LANG`, que vale só para a execução.
+2. O idioma salvo com `holo language set`, o mesmo arquivo usado pelo HOLO Studio e pelo menu do Explorador.
+3. Os idiomas do sistema: no Windows, os idiomas de exibição do usuário; no Linux e no macOS, `LC_ALL`, `LC_MESSAGES`, `LANG` e `LANGUAGE`.
+4. O português, quando nenhum desses idiomas é suportado.
+
+```powershell
+holo language
+holo language set es
+holo language auto
+$env:HOLO_LANG = 'fr'; holo --help; Remove-Item Env:HOLO_LANG
+```
+
+O texto de origem é o inglês. As mensagens só são traduzidas quando a saída vai para um terminal ou quando `HOLO_LANG` está definida, então pipes, logs, scripts e o HOLO Studio continuam lendo o inglês. Linhas com campos separados por tabulação, como as de `list`, `verify`, `progress` e `language list`, nunca mudam. Mensagens técnicas sem tradução, como as do Reverse Engine, aparecem em inglês. Erros do sistema operacional, como arquivo não encontrado, vêm no idioma do próprio sistema.
+
+`holo language list` imprime, por linha, a etiqueta, o nome do idioma, `reviewed` ou `pending-review` e `active` no idioma em uso. As traduções ficam em `src/lang/*.json`, com as regras em [Idiomas](i18n.md).
 
 ## Medir fases
 

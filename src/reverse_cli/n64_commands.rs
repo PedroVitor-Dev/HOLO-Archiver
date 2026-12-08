@@ -15,7 +15,7 @@ Each command supports archive entries and returns JSON. Build uses a local Windo
 
 pub(super) fn run(args: &[OsString]) -> io::Result<()> {
     if args.is_empty() || matches!(args, [flag] if flag == "--help" || flag == "-h") {
-        println!("{USAGE}");
+        crate::lang::say!("{USAGE}");
         return Ok(());
     }
     let [verb, input, tail @ ..] = args else {

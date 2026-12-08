@@ -49,11 +49,11 @@ pub fn run(mut args: &[OsString]) -> io::Result<()> {
     }
     match args {
         [] => {
-            println!("{USAGE}");
+            crate::lang::say!("{USAGE}");
             Ok(())
         }
         [help] if help == "--help" => {
-            println!("{USAGE}");
+            crate::lang::say!("{USAGE}");
             Ok(())
         }
         [operation, format, source, output] if operation == "export" && password.is_none() => {
