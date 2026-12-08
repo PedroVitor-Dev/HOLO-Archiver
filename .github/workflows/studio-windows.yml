@@ -16,6 +16,9 @@ jobs:
       - name: Build offline package
         shell: pwsh
         run: ./studio/package.ps1
+      - name: Extract while freeing space, killed halfway and resumed
+        shell: pwsh
+        run: ./studio/consume-smoke.ps1 -Holo ./target/release/holo.exe -Work (Join-Path $env:RUNNER_TEMP 'holo-consume') -SizeMiB 256
       - name: Mount archives through WinFsp
         shell: pwsh
         run: |
@@ -44,35 +47,40 @@ jobs:
           if ((Get-Item (Join-Path $package 'HoloStudio.exe')).VersionInfo.ProductVersion -cne $version) {
             throw 'Studio version does not match Cargo.toml.'
           }
-          # An Explorer command left by an older Studio must disappear on upgrade.
-          $legacy = 'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract'
-          $old = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($legacy)
-          $old.SetValue('', 'Extrair com HOLO')
-          $old.Dispose()
+          # Explorer commands left by older Studios beside the HOLO submenu must disappear on upgrade.
+          $legacy = @('Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract',
+                      'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere',
+                      'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo')
+          foreach ($path in $legacy) {
+            $old = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($path)
+            $old.SetValue('', 'Extrair com HOLO')
+            $old.Dispose()
+          }
           $exe = & (Join-Path $package 'setup.ps1') -Associate -ExplorerMenu
           $class = 'HKCU:\Software\Classes\PedroVitor.HoloStudio\shell\open\command'
           $extension = 'HKCU:\Software\Classes\.holo\OpenWithProgids'
           $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HoloStudio'
           $expected = '"' + $exe + '" "%1"'
-          $verbs = [ordered]@{
-            'Software\Classes\*\shell\PedroVitor.Holo\shell\01Options' = @('Adicionar para o arquivo…', '--explorer-pack-options')
-            'Software\Classes\*\shell\PedroVitor.Holo\shell\02Quick' = @('Adicionar para .holo', '--explorer-pack')
-            'Software\Classes\Directory\shell\PedroVitor.Holo\shell\01Options' = @('Adicionar para o arquivo…', '--explorer-pack-options')
-            'Software\Classes\Directory\shell\PedroVitor.Holo\shell\02Quick' = @('Adicionar para .holo', '--explorer-pack')
-            'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui', '--explorer-extract-here')
-            'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo' = @('Extrair para nova pasta', '--explorer-extract-to')
-            'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloSnapshot' = @('Adicionar snapshot…', '--snapshot-add')
-            'Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount' = @('Montar como unidade', '--explorer-mount')
-            'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
-            'Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
-            'Software\Classes\SystemFileAssociations\.zip\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
-            'Software\Classes\SystemFileAssociations\.zip\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
-            'Software\Classes\SystemFileAssociations\.7z\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
-            'Software\Classes\SystemFileAssociations\.7z\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
-            'Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractHere' = @('Extrair aqui com HOLO', '--explorer-extract-here')
-            'Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractTo' = @('Extrair com HOLO para nova pasta', '--explorer-extract-to')
+          # Every action lives in one HOLO submenu per file type; no HOLO command sits beside it.
+          $types = 'Software\Classes\SystemFileAssociations\'
+          $add = @(@('Options', 'Adicionar para o arquivo…', '--explorer-pack-options'), @('Quick', 'Adicionar para .holo', '--explorer-pack'))
+          $open = @(@('Open', 'Abrir no HOLO Studio', ''), @('ExtractHere', 'Extrair aqui', '--explorer-extract-here'),
+                    @('ExtractTo', 'Extrair para nova pasta', '--explorer-extract-to'))
+          $menus = [ordered]@{
+            'Software\Classes\*\shell\PedroVitor.Holo' = $add
+            'Software\Classes\Directory\shell\PedroVitor.Holo' = $add
+            ($types + '.holo\shell\PedroVitor.Holo') = $open + @(@('ExtractFree', 'Extrair liberando espaço…', '--explorer-extract-free'),
+              @('Mount', 'Montar como unidade', '--explorer-mount'),
+              @('Snapshot', 'Adicionar snapshot…', '--snapshot-add'))
           }
-          try {
+          foreach ($type in @('.rar', '.zip', '.7z', '.gz')) { $menus[$types + $type + '\shell\PedroVitor.Holo'] = $open + $add }
+          $verbs = [ordered]@{}
+          foreach ($menu in $menus.Keys) {
+            $items = @($menus[$menu])
+            for ($i = 0; $i -lt $items.Count; $i++) {
+              $verbs[$menu + '\shell\' + ($i + 1).ToString('00') + $items[$i][0]] = @($items[$i][1], $items[$i][2])
+            }
+          }          try {
             if ((Get-Item -LiteralPath $class).GetValue('') -ne $expected) { throw 'Invalid open command.' }
             if ('PedroVitor.HoloStudio' -notin (Get-Item -LiteralPath $extension).Property) {
               throw 'File association was not registered.'
@@ -89,21 +97,36 @@ jobs:
             Set-Content -LiteralPath $marker -Value 'preserve this' -NoNewline
             & (Join-Path $package 'setup.ps1') -Associate -ExplorerMenu | Out-Null
             if ((Get-Content -LiteralPath $marker -Raw) -cne 'preserve this') { throw 'Reinstall lost user data.' }
-            if ([Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($legacy)) { throw 'The legacy Explorer command remained.' }
+            foreach ($path in $legacy) {
+              if ([Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($path)) { throw "The legacy Explorer command remained: $path" }
+            }
+            foreach ($menu in $menus.Keys) {
+              $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($menu)
+              if (!$key) { throw "Missing HOLO submenu: $menu" }
+              try {
+                if ($key.GetValue('MUIVerb') -cne 'HOLO' -or $key.GetValue('SubCommands') -ne '') { throw "Invalid HOLO submenu: $menu" }
+                $filter = if ($menu.Contains('\.gz\shell\')) { 'System.FileName:~"*.tar.gz"' } else { $null }
+                if ($key.GetValue('AppliesTo') -cne $filter) { throw "Unexpected filename filter: $menu" }
+                if (@($key.OpenSubKey('shell').GetSubKeyNames()).Count -ne @($menus[$menu]).Count) { throw "Unexpected items in $menu" }
+              } finally { $key.Dispose() }
+              $parent = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey((Split-Path -Parent $menu))
+              try {
+                $extra = @($parent.GetSubKeyNames() | Where-Object { $_ -like 'PedroVitor.*' -and $_ -ne 'PedroVitor.Holo' })
+                if ($extra) { throw "HOLO commands outside the submenu: $($extra -join ', ')" }
+              } finally { $parent.Dispose() }
+            }
             foreach ($verb in $verbs.Keys) {
               $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($verb)
               if (!$key) { throw "Missing Explorer command: $verb" }
               try {
                 if ($key.GetValue('') -cne $verbs[$verb][0]) { throw "Unexpected Explorer label: $verb" }
                 if ($key.GetValue('Icon') -ne ('"' + $exe + '",0')) { throw 'Explorer icon missing.' }
-                if ($verb.Contains('\.gz\shell\') -and $key.GetValue('AppliesTo') -cne 'System.FileName:~"*.tar.gz"') {
-                  throw "TAR.GZ command lacks its filename filter: $verb"
-                }
-                $selectionMode = if ($verbs[$verb][1] -eq '--snapshot-add') { 'Single' } else { 'Player' }
+                $selectionMode = if ($verbs[$verb][1] -in @('', '--snapshot-add')) { 'Single' } else { 'Player' }
                 if ($key.GetValue('MultiSelectModel') -cne $selectionMode) { throw "Invalid Explorer selection mode: $verb" }
+                $mode = if ($verbs[$verb][1]) { $verbs[$verb][1] + ' ' } else { '' }
                 $commandKey = $key.OpenSubKey('command')
                 try {
-                  if ($commandKey.GetValue('') -ne ('"' + $exe + '" ' + $verbs[$verb][1] + ' "%1"')) {
+                  if ($commandKey.GetValue('') -ne ('"' + $exe + '" ' + $mode + '"%1"')) {
                     throw "Invalid Explorer command: $verb"
                   }
                 } finally { $commandKey.Dispose() }
@@ -132,7 +155,7 @@ jobs:
           if ((Test-Path -LiteralPath $extension) -and 'PedroVitor.HoloStudio' -in (Get-Item -LiteralPath $extension).Property) {
             throw 'Uninstall left the file extension registered.'
           }
-          foreach ($verb in @($verbs.Keys) + $legacy) {
+          foreach ($verb in @($menus.Keys) + $legacy) {
             $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($verb)
             if ($key) { $key.Dispose(); throw "Uninstall left an Explorer command: $verb" }
           }
@@ -160,7 +183,7 @@ jobs:
             if (!(Test-Path -LiteralPath (Join-Path $root $name))) { throw "Installer missed $name." }
           }
           foreach ($key in @('HKCU:\Software\Classes\PedroVitor.HoloStudio',
-                             'HKCU:\Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere',
+                             'HKCU:\Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.Holo\shell\02ExtractHere',
                              'HKCU:\Software\Classes\Directory\shell\PedroVitor.Holo')) {
             if (!(Test-Path -LiteralPath $key)) { throw "Installer did not register $key." }
           }

@@ -149,6 +149,17 @@ namespace HoloStudio
                     throw Failure(studio, "desmontar");
             }
 
+            // A copy is extracted while it is deleted, then the original opens again for the next steps.
+            string consumable = Path.Combine(root, "consumivel.holo");
+            File.Copy(archivePath, consumable);
+            string freed = Path.Combine(root, "Liberado");
+            if (!await studio.OpenArchive(consumable) || !await studio.ExtractFreeingSpace(freed, true)
+                || File.ReadAllText(Path.Combine(freed, "Equipe", "notas.txt")) != text || File.Exists(consumable)
+                || Consume.Pending(consumable) || studio.Archive != null)
+                throw Failure(studio, "extrair liberando espaço");
+            if (!await studio.OpenArchive(archivePath))
+                throw Failure(studio, "reabrir depois de liberar espaço");
+
             string indexed = Path.Combine(root, "indexado.holo");
             if (!await studio.MakeCopy("index", indexed) || !await studio.OpenArchive(indexed))
                 throw Failure(studio, "indexar");
@@ -360,6 +371,8 @@ namespace HoloStudio
                         await studio.OpenExtractDialog();
                     else if (dialog == "PromptDialog" && options.TryGetValue("--conflict", out source))
                         await studio.ExtractTo(Path.GetFullPath(source), null, false, null);
+                    else if (dialog == "PromptDialog" && options.ContainsKey("--update"))
+                        await studio.OfferUpdateSample();
                     else if (dialog == "PromptDialog")
                         await studio.OpenAbout();
                     string menu;

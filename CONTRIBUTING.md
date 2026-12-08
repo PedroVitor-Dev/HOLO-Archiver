@@ -125,7 +125,7 @@ O `npm run qa` usa o Edge ou o Chrome instalado para percorrer a demonstração,
 - **Código e comentários em inglês.** Documentação, mensagens do Studio e textos da CLI voltados ao usuário ficam em português do Brasil.
 - **Textos diretos e verificáveis.** Não prometa no produto nem na documentação vantagens que as medições não confirmam.
 - **Nunca substitua dados do usuário.** Saídas novas passam por uma pasta temporária e só são publicadas quando completas e verificadas.
-- **Sem rede.** O HOLO não faz conexões. Uma funcionalidade online exige discussão e uma decisão registrada antes.
+- **Sem rede por padrão.** O motor não faz conexões. O Studio só consulta o GitHub para procurar atualizações e busca capas de jogos, as duas opcionais e sem enviar arquivos do usuário. Outra funcionalidade online exige discussão e uma decisão registrada antes. [ADR-010](docs/decisions.md#adr-010--atualizações-pelo-github)
 - **Dependências novas** precisam de licença compatível com a AGPL-3.0 e de registro em [componentes e licenças](docs/components.md).
 
 ## Mudanças no formato

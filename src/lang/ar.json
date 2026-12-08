@@ -75,6 +75,20 @@
     "7-Zip executable not found: {}": "لم يُعثر على ملف 7-Zip التنفيذي: {0}",
     "entry not found: {}": "لم يُعثر على العنصر: {0}",
     "invalid archive path: {}": "مسار غير صالح في الأرشيف: {0}",
-    "libarchive is unavailable": "libarchive غير متاحة"
+    "libarchive is unavailable": "libarchive غير متاحة",
+    "no interrupted extraction of this archive; give a new folder to extract into": "لا يوجد استخراج متوقف لهذا الأرشيف؛ حدّد مجلدًا جديدًا للاستخراج",
+    "an interrupted extraction of this archive goes to {}; run it again with that destination": "هناك استخراج متوقف لهذا الأرشيف وجهته {0}؛ شغّله مجددًا بالوجهة نفسها",
+    "chunk {} does not match its digest; the archive changed after the extraction started, and nothing more was removed": "الكتلة {0} لا تطابق بصمتها؛ تغيّر الأرشيف بعد بدء الاستخراج، ولم يُحذف شيء آخر",
+    "extracting while freeing space needs a format 0.7 or 0.8 archive; extract this one normally": "يتطلب الاستخراج مع تحرير المساحة أرشيفًا بالتنسيق 0.7 أو 0.8؛ استخرج هذا بالطريقة العادية",
+    "not enough free space to continue: the rest of the extraction needs {} bytes free, the volume has {}": "لا توجد مساحة كافية للمتابعة: يحتاج باقي الاستخراج إلى {0} بايت فارغة، والمتاح في وحدة التخزين {1}",
+    "not enough free space: extracting while freeing space needs {} bytes free, the volume has {}": "لا توجد مساحة كافية: يحتاج الاستخراج مع تحرير المساحة إلى {0} بايت فارغة، والمتاح في وحدة التخزين {1}",
+    "the archive does not match its extraction journal": "الأرشيف لا يطابق سجل الاستخراج الخاص به",
+    "the archive grew after its extraction started": "كبر الأرشيف بعد بدء الاستخراج",
+    "the archive is damaged; extract it normally, which repairs it, or write a repaired copy with heal first": "الأرشيف تالف؛ استخرجه بالطريقة العادية التي تُصلحه، أو اكتب أولًا نسخة مُصلَحة عبر heal",
+    "the archive of this interrupted extraction is gone; the extracted part is in the staging folder": "اختفى أرشيف هذا الاستخراج المتوقف؛ الجزء المستخرج موجود في المجلد المؤقت",
+    "the destination folder does not exist": "مجلد الوجهة غير موجود",
+    "the extraction journal comes from another HOLO version": "سجل الاستخراج من إصدار آخر من HOLO",
+    "the extraction journal is damaged": "سجل الاستخراج تالف",
+    "the staging folder of this interrupted extraction is gone": "اختفى المجلد المؤقت لهذا الاستخراج المتوقف"
   }
 }

@@ -1,6 +1,6 @@
 # HOLO Studio
 
-O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e pastas, navega pelo conteúdo de um `.holo` como se fosse uma pasta, mostra prévias de texto, busca no conteúdo e extrai o arquivo inteiro ou só a seleção. **Verificar**, **Reparar** e **Resgatar** cuidam de arquivos danificados. Tudo funciona sem conexão.
+O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e pastas, navega pelo conteúdo de um `.holo` como se fosse uma pasta, mostra prévias de texto, busca no conteúdo e extrai o arquivo inteiro ou só a seleção. **Verificar**, **Reparar** e **Resgatar** cuidam de arquivos danificados. Tudo funciona sem conexão; a internet só é usada para procurar atualizações e capas de jogos, e as duas podem ser desligadas.
 
 ![HOLO Studio no tema claro, com a pasta documentos aberta e a prévia de um relatório](images/studio-claro.png)
 
@@ -39,6 +39,16 @@ O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e 
 - **Extrair para.** O diálogo sugere uma pasta com o nome do arquivo, ao lado do `.holo`, e extrai tudo ou só a seleção. Se a pasta já existir, os itens entram nela. Um nome já usado nunca é substituído: o Studio oferece manter os dois, com um nome numerado, ou cancelar. Cada arquivo é conferido pelo BLAKE3 antes de ser gravado. Se a operação falhar ou for cancelada, nada parcial fica no destino. Quando a extração demora, um cartão sobre a lista acompanha o trabalho até o fim, com a porcentagem, o tamanho já restaurado, os arquivos, a velocidade e o tempo restante, e mantém o 100% na tela por um instante antes de sumir. Esc ou **Cancelar** interrompem a extração.
 - **Ver.** Mostra a prévia do arquivo selecionado no painel de detalhes: texto, fotos ou vídeo e áudio, que tocam no painel. Outros binários mostram um aviso. Um resultado de busca abre a prévia na posição encontrada. Na busca exata, o trecho aparece destacado.
 - **Menu de contexto da lista.** Abre a pasta, extrai a seleção e copia caminhos ou o BLAKE3.
+
+## Extrair liberando espaço
+
+Quem tem 100 GB livres não consegue extrair, do jeito comum, um `.holo` de 70 GB que vira 75 GB: o arquivo compactado e os extraídos teriam de existir juntos. **Extrair liberando espaço**, em **Comandos** no Studio ou em **HOLO** no menu do Explorador, apaga o `.holo` aos poucos, pelo fim, à medida que os arquivos daquela parte já estão gravados. O disco precisa de espaço só para os arquivos extraídos e uma pequena folga.
+
+- **Sugestão automática.** Ao extrair um `.holo` inteiro para uma pasta nova, o HOLO confere o espaço antes. Se manter o `.holo` não couber e a extração que libera espaço couber, ele oferece essa opção. Se nenhuma couber, ele avisa antes de alterar qualquer coisa. O HOLO sempre deixa 256 MB livres para o sistema.
+- **Confirmação.** Como o `.holo` deixa de existir, o HOLO sempre pergunta antes e mostra quanto espaço cada tipo de extração precisa. Se você precisar do `.holo` depois, guarde uma cópia em outro lugar antes.
+- **Segurança.** O `.holo` é verificado inteiro antes do primeiro corte; se tiver dano, nada é alterado. Cada parte só é apagada depois que os arquivos feitos a partir dela estão gravados no disco. Os arquivos aparecem na pasta final só quando tudo termina.
+- **Interrupções.** Se a extração for cancelada, o computador desligar ou o espaço acabar, os arquivos já extraídos ficam guardados. Escolha **Extrair liberando espaço** de novo, ou abra o `.holo`: o HOLO continua de onde parou.
+- **Limites.** Vale para `.holo` nos formatos 0.7 e 0.8, sem snapshots. Leva mais tempo que a extração comum, porque verifica o arquivo inteiro antes. [Detalhes na CLI](cli.md#extrair-liberando-espaço)
 
 ## Montar como unidade
 
@@ -88,6 +98,19 @@ Abra o .holo do projeto e solte a pasta atualizada sobre a janela. Escolha **Adi
 
 ![Selo de verificação de um arquivo danificado e recuperável](images/studio-verificacao.png)
 
+## Atualizações
+
+O Studio procura uma versão nova na [página de versões do projeto no GitHub](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases) ao abrir, no máximo uma vez por dia. Quando há uma, ele pergunta uma única vez e mostra as novidades. Depois disso, o botão **Atualizar para…** fica na barra de status até você atualizar.
+
+- **Atualizar agora** baixa o `HOLO-Studio-Setup.exe` da versão e confere o arquivo pelo SHA-256 publicado junto com ele e pela versão gravada no executável. Se algo não bater, nada é instalado. O Studio então fecha, e o instalador conclui a atualização, mantendo os arquivos, as preferências e as opções do Explorador. No fim, ele oferece abrir o Studio de novo.
+- **Ajuda > Procurar atualizações…** faz a consulta na hora. **Ajuda > Procurar atualizações ao abrir** liga e desliga a consulta automática.
+- A consulta envia ao GitHub apenas o pedido da última versão, com o nome e a versão do Studio. O Studio só aceita endereços HTTPS do GitHub e dos servidores de arquivos dele.
+- Uma cópia que não foi instalada pelo instalador, como a do ZIP offline ou um build local, não se atualiza sozinha: o Studio abre a página da versão para o download.
+
+**Ajuda > Sobre o HOLO Studio** mostra a versão, os créditos, a licença e o link do projeto no GitHub. A tela inicial também traz os créditos e o link **Código no GitHub**.
+
+![Aviso de uma versão nova do HOLO Studio, com as novidades e os botões Atualizar agora, Ver novidades e Depois](images/studio-atualizacao.png)
+
 ## Instalar
 
 Baixe o `HOLO-Studio-Setup.exe` da página da versão e abra o arquivo. O assistente mostra a pasta de instalação, a licença e duas opções, marcadas por padrão: abrir arquivos `.holo` com o Studio e adicionar os comandos do Explorador descritos abaixo. A instalação é por usuário, não pede permissão de administrador, inclui o motor Rust e aparece na lista de aplicativos do Windows com a versão instalada. Para atualizar, abra o instalador de uma versão nova. Requer Windows x64 com .NET Framework 4.8, que acompanha o Windows 10 e o 11.
@@ -104,22 +127,27 @@ O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de
 
 ## Usar pelo Explorador de Arquivos
 
+Todos os comandos ficam em uma única entrada, o submenu **HOLO**. O conteúdo muda conforme o item clicado: arquivos comuns e pastas mostram só os comandos de compactar; `.holo` e arquivos RAR, ZIP, 7Z e TAR.GZ mostram também abrir e extrair.
+
 | Comando | Aparece em | Resultado |
 | --- | --- | --- |
-| **HOLO → Adicionar para o arquivo…** | Arquivos e pastas, um ou vários | Abre a janela de compactação com a seleção pronta. É possível escolher o destino, o perfil, a proteção e o dicionário. |
-| **HOLO → Adicionar para .holo** | Arquivos e pastas, um ou vários | Um item vira `relatorio.holo` ao lado dele, sem a extensão original no nome. Vários itens selecionados viram um único arquivo com o nome da pasta, como `Fotos.holo` dentro de `Fotos`. Se o nome já existir, cria `relatorio (2).holo`. |
-| **Extrair aqui** | Arquivos `.holo` | Um `.holo` feito de uma pasta volta como uma pasta com o nome do arquivo. Um `.holo` de um único arquivo coloca esse arquivo ao lado dele. |
-| **Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
-| **Montar como unidade** | Arquivos `.holo` | Mostra o arquivo como uma unidade somente leitura, como `H:`, enquanto a janela do HOLO estiver aberta. Requer o WinFsp. [Montar como unidade](#montar-como-unidade) |
-| **Extrair aqui com HOLO** | RAR, ZIP, 7Z e TAR.GZ | Um arquivo com um único item coloca esse item ao lado dele. Com vários itens, cria uma pasta com o nome do arquivo. |
-| **Extrair com HOLO para nova pasta** | RAR, ZIP, 7Z e TAR.GZ | Cria uma pasta nova com o nome do arquivo. Uma raiz com esse mesmo nome é promovida para evitar níveis repetidos. |
+| **HOLO → Abrir no HOLO Studio** | Arquivos `.holo`, RAR, ZIP, 7Z e TAR.GZ | Abre o arquivo no Studio para navegar, ver a prévia e extrair só uma parte. |
+| **HOLO → Adicionar para o arquivo…** | Arquivos e pastas, um ou vários, incluindo RAR, ZIP, 7Z e TAR.GZ | Abre a janela de compactação com a seleção pronta. É possível escolher o destino, o perfil, a proteção e o dicionário. |
+| **HOLO → Adicionar para .holo** | Arquivos e pastas, um ou vários, incluindo RAR, ZIP, 7Z e TAR.GZ | Um item vira `relatorio.holo` ao lado dele, sem a extensão original no nome. Vários itens selecionados viram um único arquivo com o nome da pasta, como `Fotos.holo` dentro de `Fotos`. Se o nome já existir, cria `relatorio (2).holo`. |
+| **HOLO → Extrair aqui** | Arquivos `.holo` | Um `.holo` feito de uma pasta volta como uma pasta com o nome do arquivo. Um `.holo` de um único arquivo coloca esse arquivo ao lado dele. |
+| **HOLO → Extrair aqui** | RAR, ZIP, 7Z e TAR.GZ | Um arquivo com um único item coloca esse item ao lado dele. Com vários itens, cria uma pasta com o nome do arquivo. |
+| **HOLO → Extrair para nova pasta** | Arquivos `.holo` | Sempre cria uma pasta nova com o nome do arquivo, como `Projeto` ou `Projeto (2)`. |
+| **HOLO → Extrair liberando espaço…** | Arquivos `.holo` | Extrai para uma pasta nova e apaga o `.holo` aos poucos, para caber em discos sem espaço para os dois. Pede confirmação. [Extrair liberando espaço](#extrair-liberando-espaço) |
+| **HOLO → Extrair para nova pasta** | RAR, ZIP, 7Z e TAR.GZ | Cria uma pasta nova com o nome do arquivo. Uma raiz com esse mesmo nome é promovida para evitar níveis repetidos. |
+| **HOLO → Montar como unidade** | Arquivos `.holo` | Mostra o arquivo como uma unidade somente leitura, como `H:`, enquanto a janela do HOLO estiver aberta. Requer o WinFsp. [Montar como unidade](#montar-como-unidade) |
+| **HOLO → Adicionar snapshot…** | Um arquivo `.holo` | Acrescenta ao `.holo` uma nova versão de uma pasta. [Snapshots incrementais](snapshots.md) |
 
 - Os comandos nunca substituem arquivos. Quando **Extrair aqui** encontra um nome já usado, uma janela do HOLO pergunta se deve manter os dois, com um nome numerado, ou cancelar.
 - Uma janela pequena de progresso só aparece quando a operação demora. Na extração, ela mostra a porcentagem, o tamanho já restaurado, os arquivos, a velocidade e o tempo restante, e fica em 100% por um instante antes de fechar. Nos arquivos RAR, ZIP, 7Z e TAR.GZ, o tamanho é o lido do arquivo compactado. **Cancelar** interrompe o trabalho sem deixar saída parcial.
 - A barra rola listras, passa um brilho e acende a ponta enquanto avança. Com a opção do Windows de mostrar animações desligada, ela fica parada. No alto contraste, vira um preenchimento simples.
 
 ![Janela do HOLO extraindo pelo Explorador, com 62% concluídos, tamanho, arquivos, velocidade e tempo restante](images/explorer-progresso.png) Um erro mostra a mensagem e oferece abrir o arquivo no Studio para verificar ou reparar.
-- Os comandos usam o ícone do HOLO e aparecem também com vários itens selecionados. Extrair vários `.holo` de uma vez extrai cada um. O menu clássico do Windows tem rótulos fixos, então o comando não mostra o nome da pasta de destino.
+- Os comandos usam o ícone do HOLO e, exceto **Abrir no HOLO Studio** e **Adicionar snapshot…**, aparecem também com vários itens selecionados. Extrair vários arquivos de uma vez extrai cada um. Ao atualizar, o instalador remove os comandos soltos das versões anteriores, como **Extrair aqui com HOLO**. O menu clássico do Windows tem rótulos fixos, então o comando não mostra o nome da pasta de destino.
 
 ### Prova de leitura de 50 GiB
 

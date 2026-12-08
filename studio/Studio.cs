@@ -127,6 +127,7 @@ namespace HoloStudio
 
             WireTools();
             WireMenu();
+            WireUpdates();
             WireList();
             WireInput();
             WireMedia();
@@ -225,7 +226,10 @@ namespace HoloStudio
                 if (showingResults && query.Text.Trim().Length > 0)
                     await Search();
             };
-            cancel.Click += (sender, args) => engine.Cancel();
+            cancel.Click += (sender, args) => {
+                engine.Cancel();
+                CancelDownload();
+            };
             Window.PreviewKeyDown += async (sender, args) => await OnKey(args);
             Window.DragEnter += (sender, args) => OnDrag(args);
             Window.DragOver += (sender, args) => OnDrag(args);
@@ -254,8 +258,10 @@ namespace HoloStudio
                 if (busy) {
                     args.Cancel = true;
                     closeRequested = true;
-                    if (!writes)
+                    if (!writes) {
                         engine.Cancel();
+                        CancelDownload();
+                    }
                     SetStatus("Aguardando a operação terminar para fechar a janela.", Tone.Busy);
                     return;
                 }
@@ -273,6 +279,7 @@ namespace HoloStudio
             if (key == Key.Escape && busy && !writes) {
                 args.Handled = true;
                 engine.Cancel();
+                CancelDownload();
             } else if (key == Key.Escape && showingResults && !typing) {
                 args.Handled = true;
                 Navigate(folder, null);
@@ -321,6 +328,15 @@ namespace HoloStudio
         internal async Task<bool> OpenArchive(string path)
         {
             string full = Path.GetFullPath(path);
+            // A .holo cut by an extraction that frees space no longer opens; it can only be finished.
+            if (Consume.Pending(full)) {
+                if (Unattended || Prompt.Show(Window, PromptKind.Info, "Extração em andamento",
+                    "A extração de “" + Path.GetFileName(full) + "” liberando espaço foi interrompida. Parte do .holo já foi apagada, "
+                    + "e os arquivos extraídos até agora estão guardados. Continue para terminar.",
+                    null, "Continuar a extração", "Agora não") == 0)
+                    await RunFreeingSpace(full, null);
+                return false;
+            }
             bool opened = await Operate("Abrindo " + Path.GetFileName(full) + "…", async () => {
                 await CheckProtocol();
                 bool external = !string.Equals(Path.GetExtension(full), ".holo", StringComparison.OrdinalIgnoreCase);
@@ -1067,6 +1083,7 @@ namespace HoloStudio
             Item single = SingleSelection();
             Enable("Compress", idle);
             Enable("Extract", idle && open);
+            Enable("ExtractFree", idle && open && !Archive.External);
             Enable("Verify", idle && open);
             Enable("Heal", idle && native && Archive.SnapshotCount == 0);
             Enable("SnapshotAdd", idle && CanAddSnapshot);

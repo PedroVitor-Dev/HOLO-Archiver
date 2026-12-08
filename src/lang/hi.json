@@ -75,6 +75,20 @@
     "7-Zip executable not found: {}": "7-Zip का प्रोग्राम नहीं मिला: {0}",
     "entry not found: {}": "प्रविष्टि नहीं मिली: {0}",
     "invalid archive path: {}": "आर्काइव में अमान्य पथ: {0}",
-    "libarchive is unavailable": "libarchive उपलब्ध नहीं है"
+    "libarchive is unavailable": "libarchive उपलब्ध नहीं है",
+    "no interrupted extraction of this archive; give a new folder to extract into": "इस आर्काइव का कोई अधूरा निष्कर्षण नहीं है; निकालने के लिए नया फ़ोल्डर दें",
+    "an interrupted extraction of this archive goes to {}; run it again with that destination": "इस आर्काइव का एक अधूरा निष्कर्षण {0} में जा रहा है; उसी गंतव्य के साथ फिर चलाएँ",
+    "chunk {} does not match its digest; the archive changed after the extraction started, and nothing more was removed": "खंड {0} अपने डाइजेस्ट से मेल नहीं खाता; निष्कर्षण शुरू होने के बाद आर्काइव बदल गया, और आगे कुछ नहीं हटाया गया",
+    "extracting while freeing space needs a format 0.7 or 0.8 archive; extract this one normally": "जगह खाली करते हुए निकालने के लिए फ़ॉर्मेट 0.7 या 0.8 का आर्काइव चाहिए; इसे सामान्य तरीके से निकालें",
+    "not enough free space to continue: the rest of the extraction needs {} bytes free, the volume has {}": "जारी रखने के लिए खाली जगह कम है: बाकी निष्कर्षण के लिए {0} बाइट खाली चाहिए, वॉल्यूम में {1} हैं",
+    "not enough free space: extracting while freeing space needs {} bytes free, the volume has {}": "खाली जगह कम है: जगह खाली करते हुए निकालने के लिए {0} बाइट खाली चाहिए, वॉल्यूम में {1} हैं",
+    "the archive does not match its extraction journal": "आर्काइव अपने निष्कर्षण लॉग से मेल नहीं खाता",
+    "the archive grew after its extraction started": "निष्कर्षण शुरू होने के बाद आर्काइव बड़ा हो गया",
+    "the archive is damaged; extract it normally, which repairs it, or write a repaired copy with heal first": "आर्काइव क्षतिग्रस्त है; इसे सामान्य तरीके से निकालें, जिससे मरम्मत होती है, या पहले heal से मरम्मत की हुई प्रति लिखें",
+    "the archive of this interrupted extraction is gone; the extracted part is in the staging folder": "इस अधूरे निष्कर्षण का आर्काइव नहीं रहा; निकाला गया हिस्सा अस्थायी फ़ोल्डर में है",
+    "the destination folder does not exist": "गंतव्य फ़ोल्डर मौजूद नहीं है",
+    "the extraction journal comes from another HOLO version": "निष्कर्षण लॉग HOLO के किसी दूसरे संस्करण का है",
+    "the extraction journal is damaged": "निष्कर्षण लॉग क्षतिग्रस्त है",
+    "the staging folder of this interrupted extraction is gone": "इस अधूरे निष्कर्षण का अस्थायी फ़ोल्डर नहीं रहा"
   }
 }

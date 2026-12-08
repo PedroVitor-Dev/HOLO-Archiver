@@ -137,6 +137,7 @@
         <MenuItem Header="_Comandos">
           <MenuItem Name="MenuCompress" Header="_Compactar arquivos ou pasta…" InputGestureText="Ctrl+N"/>
           <MenuItem Name="MenuExtract" Header="_Extrair para…" InputGestureText="Ctrl+E"/>
+          <MenuItem Name="MenuExtractFree" Header="Extrair _liberando espaço…"/>
           <Separator/>
           <MenuItem Name="MenuVerify" Header="_Verificar integridade" InputGestureText="Ctrl+T"/>
           <MenuItem Name="MenuHeal" Header="_Reparar em uma cópia…" InputGestureText="Ctrl+R"/>
@@ -177,6 +178,11 @@
         </MenuItem>
         <MenuItem Header="Aj_uda">
           <MenuItem Name="MenuDocs" Header="_Manual do HOLO Studio"/>
+          <MenuItem Name="MenuGitHub" Header="Projeto no _GitHub"/>
+          <Separator/>
+          <MenuItem Name="MenuUpdates" Header="Procurar a_tualizações…"/>
+          <MenuItem Name="MenuAutoUpdates" Header="Procurar atualizações ao _abrir"/>
+          <Separator/>
           <MenuItem Name="MenuAbout" Header="_Sobre o HOLO Studio"/>
         </MenuItem>
       </Menu>
@@ -424,6 +430,12 @@
             </StackPanel>
             <TextBlock Name="WelcomeVersion" Style="{StaticResource Muted}" FontSize="11" HorizontalAlignment="Center"
                        Margin="0,28,0,0"/>
+            <TextBlock Style="{StaticResource Muted}" FontSize="11" HorizontalAlignment="Center" TextAlignment="Center"
+                       TextWrapping="Wrap" Margin="0,4,0,0">
+              <Run Text="Criado por PedroVitor-Dev e colaboradores · Software livre, AGPL-3.0 · "/><Hyperlink
+                Name="WelcomeGitHub" NavigateUri="https://github.com/PedroVitor-Dev/HOLO-Archiver"
+                Foreground="{DynamicResource B.Accent}" ToolTip="github.com/PedroVitor-Dev/HOLO-Archiver">Código no GitHub</Hyperlink>
+            </TextBlock>
           </StackPanel>
         </ScrollViewer>
       </Border>
@@ -480,6 +492,8 @@
           <Button Name="Cancel" Style="{StaticResource Link}" Content="Cancelar" Margin="8,0,0,0" Padding="6,1"
                   ToolTip="Cancelar a operação (Esc)"/>
         </StackPanel>
+        <Button Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource Link}" Visibility="Collapsed"
+                Margin="18,0,0,0" Padding="6,1" AutomationProperties.Name="Atualização disponível"/>
         <TextBlock Name="Totals" DockPanel.Dock="Right" Style="{StaticResource Muted}" Margin="18,0,0,0" VerticalAlignment="Center"/>
         <TextBlock Name="Selection" DockPanel.Dock="Right" Style="{StaticResource Muted}" Margin="18,0,0,0" VerticalAlignment="Center"/>
         <DockPanel>

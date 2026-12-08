@@ -75,6 +75,20 @@
     "7-Zip executable not found: {}": "找不到 7-Zip 可执行文件：{0}",
     "entry not found: {}": "找不到条目：{0}",
     "invalid archive path: {}": "归档中的路径无效：{0}",
-    "libarchive is unavailable": "libarchive 不可用"
+    "libarchive is unavailable": "libarchive 不可用",
+    "no interrupted extraction of this archive; give a new folder to extract into": "此归档没有中断的解压；请指定一个新文件夹用于解压",
+    "an interrupted extraction of this archive goes to {}; run it again with that destination": "此归档有一次中断的解压，目标为 {0}；请使用该目标重新运行",
+    "chunk {} does not match its digest; the archive changed after the extraction started, and nothing more was removed": "数据块 {0} 与其摘要不符；解压开始后归档发生了变化，未再删除任何内容",
+    "extracting while freeing space needs a format 0.7 or 0.8 archive; extract this one normally": "边解压边释放空间需要 0.7 或 0.8 格式的归档；请正常解压此归档",
+    "not enough free space to continue: the rest of the extraction needs {} bytes free, the volume has {}": "可用空间不足，无法继续：剩余解压需要 {0} 字节可用空间，卷上只有 {1}",
+    "not enough free space: extracting while freeing space needs {} bytes free, the volume has {}": "可用空间不足：边解压边释放空间需要 {0} 字节可用空间，卷上只有 {1}",
+    "the archive does not match its extraction journal": "归档与其解压日志不一致",
+    "the archive grew after its extraction started": "解压开始后归档变大了",
+    "the archive is damaged; extract it normally, which repairs it, or write a repaired copy with heal first": "归档已损坏；请正常解压（会自动修复），或先用 heal 写出修复后的副本",
+    "the archive of this interrupted extraction is gone; the extracted part is in the staging folder": "此中断解压对应的归档已不存在；已解压的部分在临时文件夹中",
+    "the destination folder does not exist": "目标文件夹不存在",
+    "the extraction journal comes from another HOLO version": "解压日志来自另一个 HOLO 版本",
+    "the extraction journal is damaged": "解压日志已损坏",
+    "the staging folder of this interrupted extraction is gone": "此中断解压的临时文件夹已不存在"
   }
 }

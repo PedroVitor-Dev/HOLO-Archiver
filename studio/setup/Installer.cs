@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -25,25 +26,62 @@ namespace HoloStudio
             "compatibilidade.md", "format-v0.8.md", "snapshots.md", "chameleon.md", "REVERSE_ENGINE.md", "CHANGELOG.md", "components.md" };
         private static readonly string[] GamePayload = { "holo-gba-recomp.exe", "holo-n64-runtime.exe",
             "mupen64plus_next_libretro.dll", "N64Recomp.exe", "REVERSE-LICENSES.txt" };
-        private static readonly string[][] Verbs = {
-            new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractHere", "Extrair aqui", "--explorer-extract-here" },
-            new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtractTo", "Extrair para nova pasta", "--explorer-extract-to" },
-            new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloSnapshot", "Adicionar snapshot…", "--snapshot-add" },
-            new[] { @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloMount", "Montar como unidade", "--explorer-mount" },
-            new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
-            new[] { @"Software\Classes\SystemFileAssociations\.rar\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" },
-            new[] { @"Software\Classes\SystemFileAssociations\.zip\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
-            new[] { @"Software\Classes\SystemFileAssociations\.zip\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" },
-            new[] { @"Software\Classes\SystemFileAssociations\.7z\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
-            new[] { @"Software\Classes\SystemFileAssociations\.7z\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" },
-            new[] { @"Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractHere", "Extrair aqui com HOLO", "--explorer-extract-here" },
-            new[] { @"Software\Classes\SystemFileAssociations\.gz\shell\PedroVitor.HoloExtractTo", "Extrair com HOLO para nova pasta", "--explorer-extract-to" },
-        };
-        private static readonly string[] PackMenus = { @"Software\Classes\*\shell\PedroVitor.Holo", @"Software\Classes\Directory\shell\PedroVitor.Holo" };
+        // Every action lives in a single "HOLO" submenu. Each file type registers its own submenu under the
+        // same key name, and Explorer shows only the most specific one: a .rar gets the extraction commands
+        // instead of a second HOLO entry beside the generic one for all files.
+        private const string MenuKey = @"\shell\PedroVitor.Holo";
+        private const string TypeKey = @"Software\Classes\SystemFileAssociations\";
+        private static readonly string[] Open = { "Open", "Abrir no HOLO Studio", "" };
+        private static readonly string[] ExtractHere = { "ExtractHere", "Extrair aqui", "--explorer-extract-here" };
+        private static readonly string[] ExtractTo = { "ExtractTo", "Extrair para nova pasta", "--explorer-extract-to" };
+        private static readonly string[] AddOptions = { "Options", "Adicionar para o arquivo…", "--explorer-pack-options" };
+        private static readonly string[] AddQuick = { "Quick", "Adicionar para .holo", "--explorer-pack" };
+        private static readonly string[] ExternalTypes = { ".rar", ".zip", ".7z", ".gz" };
         private static readonly string[] Legacy = {
             @"Software\Classes\*\shell\PedroVitor.HoloPack", @"Software\Classes\Directory\shell\PedroVitor.HoloPack",
-            @"Software\Classes\SystemFileAssociations\.holo\shell\PedroVitor.HoloExtract"
+            TypeKey + @".holo\shell\PedroVitor.HoloExtract", TypeKey + @".holo\shell\PedroVitor.HoloExtractHere",
+            TypeKey + @".holo\shell\PedroVitor.HoloExtractTo", TypeKey + @".holo\shell\PedroVitor.HoloSnapshot",
+            TypeKey + @".holo\shell\PedroVitor.HoloMount",
+            TypeKey + @".rar\shell\PedroVitor.HoloExtractHere", TypeKey + @".rar\shell\PedroVitor.HoloExtractTo",
+            TypeKey + @".zip\shell\PedroVitor.HoloExtractHere", TypeKey + @".zip\shell\PedroVitor.HoloExtractTo",
+            TypeKey + @".7z\shell\PedroVitor.HoloExtractHere", TypeKey + @".7z\shell\PedroVitor.HoloExtractTo",
+            TypeKey + @".gz\shell\PedroVitor.HoloExtractHere", TypeKey + @".gz\shell\PedroVitor.HoloExtractTo"
         };
+
+        private sealed class Menu
+        {
+            internal string Path;
+            internal string AppliesTo;
+            internal string[][] Items;
+        }
+
+        private static Menu[] Menus
+        {
+            get {
+                var menus = new List<Menu> {
+                    new Menu { Path = @"Software\Classes\*" + MenuKey, Items = new[] { AddOptions, AddQuick } },
+                    new Menu { Path = @"Software\Classes\Directory" + MenuKey, Items = new[] { AddOptions, AddQuick } },
+                    new Menu { Path = TypeKey + ".holo" + MenuKey, Items = new[] {
+                        Open, ExtractHere, ExtractTo,
+                        new[] { "ExtractFree", "Extrair liberando espaço…", "--explorer-extract-free" },
+                        new[] { "Mount", "Montar como unidade", "--explorer-mount" },
+                        new[] { "Snapshot", "Adicionar snapshot…", "--snapshot-add" } } }
+                };
+                foreach (string extension in ExternalTypes)
+                    menus.Add(new Menu {
+                        Path = TypeKey + extension + MenuKey,
+                        // A plain .gz is not an archive; it keeps the generic menu for all files.
+                        AppliesTo = extension == ".gz" ? "System.FileName:~\"*.tar.gz\"" : null,
+                        Items = new[] { Open, ExtractHere, ExtractTo, AddOptions, AddQuick }
+                    });
+                return menus.ToArray();
+            }
+        }
+
+        private static string[] MenuPaths
+        {
+            get { return Menus.Select(menu => menu.Path).ToArray(); }
+        }
         private static readonly string[] EmptyCandidates = {
             @"Software\Classes\SystemFileAssociations\.holo\shell", @"Software\Classes\SystemFileAssociations\.holo",
             @"Software\Classes\SystemFileAssociations\.rar\shell", @"Software\Classes\SystemFileAssociations\.rar",
@@ -106,10 +144,7 @@ namespace HoloStudio
             CreateShortcut();
             Register(installedSelf);
             if (explorerMenu) AddVerbs();
-            else {
-                RemoveKeys(Verbs);
-                RemoveKeys(PackMenus);
-            }
+            else RemoveKeys(MenuPaths);
             RemoveKeys(Legacy);
             if (associate) Associate(); else RemoveAssociation();
             string library = associate && explorerMenu ? CopyDropLibrary(assembly) : null;
@@ -154,8 +189,7 @@ namespace HoloStudio
             if (!Installed)
                 throw new IOException("O HOLO Studio não está instalado para este usuário.");
             report("Removendo os comandos e a associação…");
-            RemoveKeys(Verbs);
-            RemoveKeys(PackMenus);
+            RemoveKeys(MenuPaths);
             RemoveKeys(Legacy);
             ConfigureDrop(null);
             RemoveAssociation();
@@ -218,31 +252,32 @@ namespace HoloStudio
 
         private static void AddVerbs()
         {
-            foreach (string path in PackMenus)
-                using (RegistryKey menu = Registry.CurrentUser.CreateSubKey(path)) {
-                    menu.SetValue("MUIVerb", "HOLO");
-                    menu.SetValue("Icon", "\"" + Exe + "\",0");
-                    menu.SetValue("SubCommands", "");
-                    using (RegistryKey shell = menu.CreateSubKey("shell")) {
-                        AddVerb(shell, "01Options", "Adicionar para o arquivo…", "--explorer-pack-options");
-                        AddVerb(shell, "02Quick", "Adicionar para .holo", "--explorer-pack");
-                    }
+            foreach (Menu menu in Menus)
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(menu.Path)) {
+                    key.SetValue("MUIVerb", "HOLO");
+                    key.SetValue("Icon", "\"" + Exe + "\",0");
+                    key.SetValue("MultiSelectModel", "Player");
+                    key.SetValue("SubCommands", "");
+                    if (menu.AppliesTo != null) key.SetValue("AppliesTo", menu.AppliesTo);
+                    else key.DeleteValue("AppliesTo", false);
+                    // Earlier versions kept other entries here; the submenu shows exactly these items.
+                    key.DeleteSubKeyTree("shell", false);
+                    using (RegistryKey shell = key.CreateSubKey("shell"))
+                        for (int i = 0; i < menu.Items.Length; i++)
+                            AddVerb(shell, (i + 1).ToString("00") + menu.Items[i][0], menu.Items[i][1], menu.Items[i][2]);
                 }
-            foreach (string[] verb in Verbs)
-                AddVerb(Registry.CurrentUser, verb[0], verb[1], verb[2]);
         }
 
-        private static void AddVerb(RegistryKey parent, string path, string label, string mode)
+        private static void AddVerb(RegistryKey parent, string name, string label, string mode)
         {
-            using (RegistryKey key = parent.CreateSubKey(path)) {
-                    key.SetValue("", label);
-                    key.SetValue("Icon", "\"" + Exe + "\",0");
-                    key.SetValue("MultiSelectModel", mode == "--snapshot-add" ? "Single" : "Player");
-                    if (path.Contains(@"\.gz\shell\"))
-                        key.SetValue("AppliesTo", "System.FileName:~\"*.tar.gz\"");
-                    using (RegistryKey command = key.CreateSubKey("command"))
-                        command.SetValue("", "\"" + Exe + "\" " + mode + " \"%1\"");
-                }
+            using (RegistryKey key = parent.CreateSubKey(name)) {
+                key.SetValue("", label);
+                key.SetValue("Icon", "\"" + Exe + "\",0");
+                // Opening or adding a snapshot acts on one archive; the other commands take the selection.
+                key.SetValue("MultiSelectModel", mode == "" || mode == "--snapshot-add" ? "Single" : "Player");
+                using (RegistryKey command = key.CreateSubKey("command"))
+                    command.SetValue("", "\"" + Exe + "\" " + (mode == "" ? "" : mode + " ") + "\"%1\"");
+            }
         }
 
         private static string CopyDropLibrary(Assembly assembly)
@@ -314,12 +349,6 @@ namespace HoloStudio
                 if (key != null)
                     key.DeleteValue(ProgId, false);
             Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\" + ProgId, false);
-        }
-
-        private static void RemoveKeys(string[][] verbs)
-        {
-            foreach (string[] verb in verbs)
-                Registry.CurrentUser.DeleteSubKeyTree(verb[0], false);
         }
 
         private static void RemoveKeys(string[] paths)

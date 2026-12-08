@@ -1154,6 +1154,17 @@ impl Layout {
         self.regions.groups.len()
     }
 
+    /// Where the stored payload of a chunk starts in the file.
+    pub fn chunk_start(&self, id: usize) -> u64 {
+        let (group, offset) = self.location[id];
+        (self.regions.groups[group].source.start + offset) as u64
+    }
+
+    /// Bytes at the start of the file that hold no chunk: the header.
+    pub fn header_len() -> u64 {
+        HEADER_LEN as u64
+    }
+
     pub fn group_of(&self, chunk: usize) -> usize {
         self.location[chunk].0
     }

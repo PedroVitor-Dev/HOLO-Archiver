@@ -75,6 +75,20 @@
     "7-Zip executable not found: {}": "exécutable de 7-Zip introuvable : {0}",
     "entry not found: {}": "entrée introuvable : {0}",
     "invalid archive path: {}": "chemin invalide dans l'archive : {0}",
-    "libarchive is unavailable": "libarchive n'est pas disponible"
+    "libarchive is unavailable": "libarchive n'est pas disponible",
+    "no interrupted extraction of this archive; give a new folder to extract into": "aucune extraction interrompue de cette archive ; indiquez un nouveau dossier d'extraction",
+    "an interrupted extraction of this archive goes to {}; run it again with that destination": "une extraction interrompue de cette archive va vers {0} ; relancez-la avec cette destination",
+    "chunk {} does not match its digest; the archive changed after the extraction started, and nothing more was removed": "le bloc {0} ne correspond pas à son empreinte ; l'archive a changé après le début de l'extraction, et rien d'autre n'a été supprimé",
+    "extracting while freeing space needs a format 0.7 or 0.8 archive; extract this one normally": "extraire en libérant de l'espace exige une archive au format 0.7 ou 0.8 ; extrayez celle-ci normalement",
+    "not enough free space to continue: the rest of the extraction needs {} bytes free, the volume has {}": "pas assez d'espace libre pour continuer : la suite de l'extraction demande {0} octets libres, le volume en a {1}",
+    "not enough free space: extracting while freeing space needs {} bytes free, the volume has {}": "pas assez d'espace libre : extraire en libérant de l'espace demande {0} octets libres, le volume en a {1}",
+    "the archive does not match its extraction journal": "l'archive ne correspond pas au journal de l'extraction",
+    "the archive grew after its extraction started": "l'archive a grossi après le début de l'extraction",
+    "the archive is damaged; extract it normally, which repairs it, or write a repaired copy with heal first": "l'archive est endommagée ; extrayez-la normalement, ce qui la répare, ou écrivez d'abord une copie réparée avec heal",
+    "the archive of this interrupted extraction is gone; the extracted part is in the staging folder": "l'archive de cette extraction interrompue a disparu ; la partie extraite est dans le dossier temporaire",
+    "the destination folder does not exist": "le dossier de destination n'existe pas",
+    "the extraction journal comes from another HOLO version": "le journal de l'extraction provient d'une autre version de HOLO",
+    "the extraction journal is damaged": "le journal de l'extraction est endommagé",
+    "the staging folder of this interrupted extraction is gone": "le dossier temporaire de cette extraction interrompue a disparu"
   }
 }

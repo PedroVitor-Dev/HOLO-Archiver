@@ -75,6 +75,20 @@
     "7-Zip executable not found: {}": "7-Zip প্রোগ্রাম পাওয়া যায়নি: {0}",
     "entry not found: {}": "এন্ট্রি পাওয়া যায়নি: {0}",
     "invalid archive path: {}": "আর্কাইভে অবৈধ পথ: {0}",
-    "libarchive is unavailable": "libarchive পাওয়া যাচ্ছে না"
+    "libarchive is unavailable": "libarchive পাওয়া যাচ্ছে না",
+    "no interrupted extraction of this archive; give a new folder to extract into": "এই আর্কাইভের কোনো অসমাপ্ত নিষ্কাশন নেই; বের করার জন্য নতুন ফোল্ডার দিন",
+    "an interrupted extraction of this archive goes to {}; run it again with that destination": "এই আর্কাইভের একটি অসমাপ্ত নিষ্কাশন {0}-এ যাচ্ছে; ওই গন্তব্য দিয়ে আবার চালান",
+    "chunk {} does not match its digest; the archive changed after the extraction started, and nothing more was removed": "খণ্ড {0} এর ডাইজেস্টের সঙ্গে মেলে না; নিষ্কাশন শুরুর পর আর্কাইভ বদলেছে, আর কিছু মোছা হয়নি",
+    "extracting while freeing space needs a format 0.7 or 0.8 archive; extract this one normally": "জায়গা খালি করে বের করতে ফরম্যাট 0.7 বা 0.8-এর আর্কাইভ লাগে; এটি সাধারণভাবে বের করুন",
+    "not enough free space to continue: the rest of the extraction needs {} bytes free, the volume has {}": "চালিয়ে যাওয়ার মতো খালি জায়গা নেই: বাকি নিষ্কাশনে {0} বাইট খালি লাগবে, ভলিউমে আছে {1}",
+    "not enough free space: extracting while freeing space needs {} bytes free, the volume has {}": "যথেষ্ট খালি জায়গা নেই: জায়গা খালি করে বের করতে {0} বাইট খালি লাগবে, ভলিউমে আছে {1}",
+    "the archive does not match its extraction journal": "আর্কাইভ তার নিষ্কাশন লগের সঙ্গে মেলে না",
+    "the archive grew after its extraction started": "নিষ্কাশন শুরুর পর আর্কাইভ বড় হয়ে গেছে",
+    "the archive is damaged; extract it normally, which repairs it, or write a repaired copy with heal first": "আর্কাইভটি ক্ষতিগ্রস্ত; সাধারণভাবে বের করুন, তাতে মেরামত হয়, অথবা আগে heal দিয়ে মেরামত করা কপি লিখুন",
+    "the archive of this interrupted extraction is gone; the extracted part is in the staging folder": "এই অসমাপ্ত নিষ্কাশনের আর্কাইভ আর নেই; বের করা অংশ অস্থায়ী ফোল্ডারে আছে",
+    "the destination folder does not exist": "গন্তব্য ফোল্ডারটি নেই",
+    "the extraction journal comes from another HOLO version": "নিষ্কাশন লগটি HOLO-র অন্য সংস্করণের",
+    "the extraction journal is damaged": "নিষ্কাশন লগটি ক্ষতিগ্রস্ত",
+    "the staging folder of this interrupted extraction is gone": "এই অসমাপ্ত নিষ্কাশনের অস্থায়ী ফোল্ডার আর নেই"
   }
 }

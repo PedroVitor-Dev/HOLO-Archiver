@@ -7,7 +7,7 @@
 
 # HOLO Archiver
 
-**An open archiver that compresses, opens like a folder and repairs itself from damage. Fully offline.**
+**An open archiver that compresses, opens like a folder and repairs itself from damage. Works without internet.**
 
 [![Release](https://img.shields.io/github/v/release/PedroVitor-Dev/HOLO-Archiver?color=2f6feb)](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest)
 [![License AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
