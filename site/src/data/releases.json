@@ -2,71 +2,71 @@
   "schema": 1,
   "repo": "PedroVitor-Dev/HOLO-Archiver",
   "source": "github-api",
-  "checkedAt": "2026-12-07T01:15:34.495Z",
+  "checkedAt": "2026-12-08T22:09:11.603Z",
   "state": "available",
   "reason": "ok",
   "stable": {
-    "tag": "v1.2.0",
-    "version": "1.2.0",
-    "name": "HOLO Archiver 1.2.0",
+    "tag": "v1.3.0",
+    "version": "1.3.0",
+    "name": "HOLO Archiver 1.3.0",
     "test": false,
-    "publishedAt": "2026-12-03T13:56:42Z",
-    "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/tag/v1.2.0",
+    "publishedAt": "2026-12-07T02:05:11Z",
+    "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/tag/v1.3.0",
     "assets": [
       {
         "name": "HOLO-Studio-Setup.exe",
-        "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.2.0/HOLO-Studio-Setup.exe",
-        "size": 3974144,
+        "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.3.0/HOLO-Studio-Setup.exe",
+        "size": 32189440,
         "ruleId": "studio-setup",
         "platform": "windows",
         "arch": "x64",
         "kind": "installer",
-        "sha256": "39f521768e37e2bfc2d5b61ecf8560418ab6436d8789464e757c3fef59843e7e",
-        "checksumUrl": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.2.0/HOLO-Studio-Setup.exe.sha256"
+        "sha256": "9c2c5e22183b55a31613a560a0c3e85e1168524aba13835b3e3f2ea1f60a3bc1",
+        "checksumUrl": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.3.0/HOLO-Studio-Setup.exe.sha256"
       },
       {
         "name": "HOLO-Studio-Windows-x64-offline.zip",
-        "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.2.0/HOLO-Studio-Windows-x64-offline.zip",
-        "size": 1663442,
+        "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.3.0/HOLO-Studio-Windows-x64-offline.zip",
+        "size": 12804408,
         "ruleId": "studio-zip",
         "platform": "windows",
         "arch": "x64",
         "kind": "portable",
-        "sha256": "8f619913d15d89b65870bd0add49069f6aea73b6f026d50bfedd918129532aa8",
-        "checksumUrl": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.2.0/HOLO-Studio-Windows-x64-offline.zip.sha256"
+        "sha256": "f8e36bb7ecb14070c0c2f744de9497c97ddb1159262c6342b3ca3b220f4a09b6",
+        "checksumUrl": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.3.0/HOLO-Studio-Windows-x64-offline.zip.sha256"
       },
       {
         "name": "holo-windows-candidate.zip",
-        "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.2.0/holo-windows-candidate.zip",
-        "size": 1448429,
+        "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.3.0/holo-windows-candidate.zip",
+        "size": 1678109,
         "ruleId": "cli-windows",
         "platform": "windows",
         "arch": "x64",
         "kind": "cli",
-        "sha256": "8e92822a08e45082a1c4fb0f7dd8f5b226e7abda44f3cc92c720dbe233cb5def",
-        "checksumUrl": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.2.0/holo-windows-candidate.zip.sha256"
+        "sha256": "e956adda77b1d6033ce51e8f5acf5de986a22a124845a8dade473491a04d9383",
+        "checksumUrl": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.3.0/holo-windows-candidate.zip.sha256"
       },
       {
         "name": "holo-macos-arm-candidate.tar.gz",
-        "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.2.0/holo-macos-arm-candidate.tar.gz",
-        "size": 1441908,
+        "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.3.0/holo-macos-arm-candidate.tar.gz",
+        "size": 1597440,
         "ruleId": "cli-macos-arm",
         "platform": "macos",
         "arch": "Apple Silicon",
         "kind": "cli",
-        "sha256": "c6d4f069b91e747ceac4251e3182428474f486247e75a9ce7550e9d8df308b25",
-        "checksumUrl": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.2.0/holo-macos-arm-candidate.tar.gz.sha256"
+        "sha256": "4c5d8cfc6ea3527983a3950e9cfd22ab6e7bdf0a18e3823b1053743b01999b70",
+        "checksumUrl": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.3.0/holo-macos-arm-candidate.tar.gz.sha256"
       },
       {
         "name": "holo-linux-candidate.tar.gz",
-        "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.2.0/holo-linux-candidate.tar.gz",
-        "size": 1886116,
+        "url": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.3.0/holo-linux-candidate.tar.gz",
+        "size": 2065688,
         "ruleId": "cli-linux",
         "platform": "linux",
         "arch": "x64",
         "kind": "cli",
-        "sha256": "f072f51523fb27f53d02fde05dce975e2de44ae4ba606a78e417f3a321ec6036",
-        "checksumUrl": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.2.0/holo-linux-candidate.tar.gz.sha256"
+        "sha256": "2143aa660d5759a001ba7e7d419b438f19e12fe1693da276df2f6c3fc2373e6e",
+        "checksumUrl": "https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/download/v1.3.0/holo-linux-candidate.tar.gz.sha256"
       }
     ]
   },
