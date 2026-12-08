@@ -116,6 +116,8 @@ pub fn matching<'a>(preferences: impl IntoIterator<Item = &'a str>) -> Option<&'
 }
 
 /// The tag of the language for a recompiled game menu: the one given, or the active language.
+/// Only the Windows x64 game export uses it.
+#[cfg_attr(not(all(windows, target_arch = "x86_64")), allow(dead_code))]
 pub fn menu_tag(given: Option<&str>) -> io::Result<&'static str> {
     match given {
         Some(tag) => matching([tag]).map(|language| language.tag).ok_or_else(|| {

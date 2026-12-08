@@ -1,5 +1,5 @@
 use std::ffi::OsString;
-use std::io::{self, ErrorKind, Read, Write};
+use std::io::{self, ErrorKind, Read};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -145,6 +145,7 @@ fn export(
     progress: bool,
     cancelled: &AtomicBool,
 ) -> io::Result<()> {
+    use std::io::Write;
     let settings = n64::BuildSettings {
         runtime: options.runtime,
         core: options.core,
