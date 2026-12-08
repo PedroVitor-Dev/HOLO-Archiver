@@ -105,6 +105,19 @@ namespace HoloStudio
             });
             Command("Refresh", "MenuRefresh", null, null, Reload);
             Command("Docs", "MenuDocs", null, null, () => { OpenManual(); return Done; });
+            Command("GitHub", "MenuGitHub", null, null, () => { Shell.OpenDocument(Updater.Project); return Done; });
+            Command("Updates", "MenuUpdates", null, null, () => CheckForUpdates(true));
+            Command("AutoUpdates", "MenuAutoUpdates", null, null, () => {
+                settings.CheckUpdates = !settings.CheckUpdates;
+                Check("AutoUpdates", settings.CheckUpdates);
+                settings.Save();
+                return Done;
+            });
+            Check("AutoUpdates", settings.CheckUpdates);
+            Find<System.Windows.Documents.Hyperlink>("WelcomeGitHub").RequestNavigate += (sender, args) => {
+                Shell.OpenDocument(args.Uri.AbsoluteUri);
+                args.Handled = true;
+            };
             Command("About", "MenuAbout", "G.Circle", "G.InfoMark", About);
         }
 
@@ -705,11 +718,20 @@ namespace HoloStudio
                 await Operate("Consultando o motor…", async () => {
                     engineVersion = (await engine.Read("--version")).Trim();
                 }, true);
-            Prompt.Show(Window, PromptKind.Brand, "HOLO Studio " + Program.Version,
-                "Arquivador offline com compactação sem perdas, prévia, busca e recuperação de danos.",
-                "Studio " + Program.Version + "\nMotor: " + engineVersion + "\nProtocolo do Studio: 2"
-                + "\nGrava o formato 0.7, com proteção escolhida na compactação; lê também 0.2 a 0.6."
-                + "\nLicença AGPL-3.0-only.", "OK");
+            int choice = Prompt.Show(Window, PromptKind.Brand, "HOLO Studio " + Program.Version,
+                "Arquivador com compactação sem perdas, prévia, busca e recuperação de danos. Criado por PedroVitor-Dev "
+                + "e colaboradores, como software livre.",
+                "Studio " + Program.Version + "\nMotor: " + engineVersion + "\nProtocolo do Studio: 3"
+                + "\nLicença: GNU AGPL-3.0-only"
+                + "\nCódigo, versões e relatos de problemas: github.com/PedroVitor-Dev/HOLO-Archiver"
+                + "\nUsa projetos de código aberto como RaptorQ, Zstandard, BLAKE3, FastCDC, libarchive e WinFsp;"
+                + " a lista completa e as licenças estão em components.md, no repositório."
+                + "\nO HOLO só usa a internet para procurar atualizações no GitHub e capas de jogos; o resto funciona sem conexão.",
+                "Abrir no GitHub", "Procurar atualizações", "OK");
+            if (choice == 0)
+                Shell.OpenDocument(Updater.Project);
+            else if (choice == 1)
+                await CheckForUpdates(true);
         }
 
         private void OpenManual()

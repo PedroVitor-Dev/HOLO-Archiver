@@ -7,7 +7,7 @@
 
 # HOLO Archiver
 
-**Um arquivador aberto que compacta, abre como pasta e se recupera de danos. Funciona 100% offline.**
+**Um arquivador aberto que compacta, abre como pasta e se recupera de danos. Funciona sem internet.**
 
 [![Versão](https://img.shields.io/github/v/release/PedroVitor-Dev/HOLO-Archiver?label=vers%C3%A3o&color=2f6feb)](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest)
 [![Licença AGPL-3.0](https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-blue)](LICENSE)
@@ -37,7 +37,7 @@ Um `.holo` não é só uma caixa fechada. Você navega pelo conteúdo, pesquisa 
 | 🪟 **Integrado ao Windows** | O submenu **HOLO** do Explorador tem **Adicionar para o arquivo…** e **Adicionar para .holo**. O menu também oferece **Extrair aqui** e **Extrair para nova pasta**. O instalador funciona por usuário. |
 | 📦 **Arquivos de outros compactadores** | Abra, navegue, teste e extraia ZIP, 7z, RAR e TAR.GZ no Studio. A CLI também exporta ZIP e 7z, inclusive em volumes. [Formatos e requisitos](docs/compatibilidade.md) |
 | 🗂️ **Histórico no mesmo .holo** | Adicione snapshots incrementais e restaure uma versão anterior sem manter uma cópia completa de cada pasta. [Snapshots](docs/snapshots.md) |
-| 🔒 **Seu, offline e aberto** | Compactação, montagem e recompilação rodam no computador. O código é aberto sob AGPL-3.0 e a busca online de capas é opcional. |
+| 🔒 **Seu, offline e aberto** | Compactação, montagem e recompilação rodam no computador, e seus arquivos nunca são enviados. O código é aberto sob AGPL-3.0. A internet só é usada, de forma opcional, para procurar atualizações no GitHub e capas de jogos. |
 
 > [!NOTE]
 > **Transparência sobre o tamanho.** Hoje o RAR ainda gera arquivos menores na maioria das famílias que medimos. A meta é ficar pelo menos 25% abaixo dele em texto, código e logs, sem desligar a proteção. Os números, o protocolo e os casos em que perdemos ficam públicos em [Desempenho contra o RAR](docs/desempenho-contra-rar.md). Quer ajudar a virar esse jogo? Veja [Como ajudar](#como-ajudar).

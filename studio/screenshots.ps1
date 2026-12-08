@@ -88,6 +88,7 @@ Cada lote passa por verificação de integridade antes de ir para o armazenament
     Invoke-Capture 'studio-escuro.png' @('--theme', 'dark', '--archive', $indexed, '--search', 'backup e restauração', '--semantic', '--select', 'documentos/relatorio-anual.md')
     Invoke-Capture 'studio-verificacao.png' @('--theme', 'dark', '--archive', $damaged, '--verify')
     Invoke-Capture 'studio-inicio.png' @('--theme', 'light')
+    Invoke-Capture 'studio-atualizacao.png' @('--theme', 'light', '--dialog', 'PromptDialog', '--update')
 
     Invoke-Capture 'explorer-progresso.png' @('--theme', 'light', '--task-progress', '0.62')
 

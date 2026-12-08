@@ -13,6 +13,7 @@ O roadmap registra o que queremos entregar. Esta página explica as decisões qu
 | ADR-007 | Regiões separadas, metadados em duas cópias, grupos de até 2 MiB e delta limitado no próximo contêiner | Implementada no formato 0.7, na 1.1.0 | [Formato 0.7](format-v0.7.md) |
 | ADR-008 | Formato estável da 1.0: contêiner 0.5 com índice opcional 0.6 | Aceita | [Contrato de compatibilidade](release-format.md) |
 | ADR-009 | Proteção normal, cerca de 10%, como padrão do 0.7 | Aceita | [Entrega 4](desempenho-contra-rar.md#entrega-4--contêiner-07-na-cli) |
+| ADR-010 | Atualizações do Studio pelas versões publicadas no GitHub | Aceita | [Atualizações](studio.md#atualizações) |
 
 ## ADR-001 · Núcleo Rust e execução offline
 
@@ -49,6 +50,10 @@ A 1.0.0 congela o contêiner 0.5 gravado pelo `pack` e a cópia 0.6 com índice 
 ## ADR-009 · Proteção normal como padrão do 0.7
 
 Na 1.0, todo arquivo recebia ceil(K/3) + 4 símbolos de reparo por grupo, e vídeos, fotos e outros dados já comprimidos cresciam cerca de 47%. O 0.7 deixa o nível ser escolhido: nenhum, normal com ceil(K/10) + 2 ou alto com ceil(K/3) + 4. O padrão passou a ser o normal, perto do orçamento do registro de recuperação de 10% do RAR. Com ele, dados incompressíveis crescem cerca de 12% e um dano concentrado menor que um décimo de cada grupo continua reparável. A alternativa de manter o nível alto como padrão preservaria a resistência da 1.0, mas manteria a mídia bem acima do RAR. A de não proteger por padrão chegaria ao menor tamanho, mas tiraria do HOLO o reparo, que é a razão de existir do formato. Quem precisa da resistência anterior escolhe `--protection high`, ou a opção Alta no Studio. Revise depois de comparar a recuperação do HOLO e do RAR com o mesmo orçamento de reparo.
+
+## ADR-010 · Atualizações pelo GitHub
+
+Quem instalava o HOLO Studio só descobria uma versão nova visitando o GitHub, e muitos ficavam em versões com defeitos já corrigidos. Agora, o Studio consulta a API de versões do GitHub ao abrir, no máximo uma vez por dia, e oferece a atualização. O instalador baixado é conferido pelo SHA-256 que o workflow de release publica junto com ele e pela versão gravada no executável. Depois, o próprio instalador, que espera o Studio fechar, faz a troca dos arquivos. A consulta pode ser desligada em **Ajuda** e não envia dados do usuário além da versão do Studio, no User-Agent. A alternativa de só avisar, sem baixar, deixaria o trabalho de conferir o download com o usuário. A de instalar em silêncio, sem perguntar, trocaria o programa enquanto ele está em uso. O SHA-256 vem do mesmo lugar que o instalador, então protege contra downloads corrompidos e trocados no caminho, mas não contra uma conta do GitHub comprometida. Revise quando o instalador do Windows passar a ter assinatura de código, para conferir também o autor.
 
 ## Como registrar uma revisão
 

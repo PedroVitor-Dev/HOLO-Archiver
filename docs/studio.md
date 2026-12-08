@@ -1,6 +1,6 @@
 # HOLO Studio
 
-O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e pastas, navega pelo conteúdo de um `.holo` como se fosse uma pasta, mostra prévias de texto, busca no conteúdo e extrai o arquivo inteiro ou só a seleção. **Verificar**, **Reparar** e **Resgatar** cuidam de arquivos danificados. Tudo funciona sem conexão.
+O HOLO Studio é o aplicativo do HOLO para Windows x64. Ele compacta arquivos e pastas, navega pelo conteúdo de um `.holo` como se fosse uma pasta, mostra prévias de texto, busca no conteúdo e extrai o arquivo inteiro ou só a seleção. **Verificar**, **Reparar** e **Resgatar** cuidam de arquivos danificados. Tudo funciona sem conexão; a internet só é usada para procurar atualizações e capas de jogos, e as duas podem ser desligadas.
 
 ![HOLO Studio no tema claro, com a pasta documentos aberta e a prévia de um relatório](images/studio-claro.png)
 
@@ -97,6 +97,19 @@ Abra o .holo do projeto e solte a pasta atualizada sobre a janela. Escolha **Adi
 - **Dicionários** inspeciona e importa pacotes `.hdict` para o cache do usuário. Quem extrai um arquivo que depende de um dicionário precisa do mesmo pacote.
 
 ![Selo de verificação de um arquivo danificado e recuperável](images/studio-verificacao.png)
+
+## Atualizações
+
+O Studio procura uma versão nova na [página de versões do projeto no GitHub](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases) ao abrir, no máximo uma vez por dia. Quando há uma, ele pergunta uma única vez e mostra as novidades. Depois disso, o botão **Atualizar para…** fica na barra de status até você atualizar.
+
+- **Atualizar agora** baixa o `HOLO-Studio-Setup.exe` da versão e confere o arquivo pelo SHA-256 publicado junto com ele e pela versão gravada no executável. Se algo não bater, nada é instalado. O Studio então fecha, e o instalador conclui a atualização, mantendo os arquivos, as preferências e as opções do Explorador. No fim, ele oferece abrir o Studio de novo.
+- **Ajuda > Procurar atualizações…** faz a consulta na hora. **Ajuda > Procurar atualizações ao abrir** liga e desliga a consulta automática.
+- A consulta envia ao GitHub apenas o pedido da última versão, com o nome e a versão do Studio. O Studio só aceita endereços HTTPS do GitHub e dos servidores de arquivos dele.
+- Uma cópia que não foi instalada pelo instalador, como a do ZIP offline ou um build local, não se atualiza sozinha: o Studio abre a página da versão para o download.
+
+**Ajuda > Sobre o HOLO Studio** mostra a versão, os créditos, a licença e o link do projeto no GitHub. A tela inicial também traz os créditos e o link **Código no GitHub**.
+
+![Aviso de uma versão nova do HOLO Studio, com as novidades e os botões Atualizar agora, Ver novidades e Depois](images/studio-atualizacao.png)
 
 ## Instalar
 

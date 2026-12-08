@@ -336,6 +336,11 @@ namespace HoloStudio
         internal bool ShowTree = true;
         internal bool ShowDetails = true;
         internal bool MountOnOpen;
+        /// <summary>Look for a new release on GitHub when the Studio opens, at most once a day.</summary>
+        internal bool CheckUpdates = true;
+        internal long LastUpdateCheck;
+        /// <summary>The release already announced, so the question appears once per version.</summary>
+        internal string NotifiedUpdate = "";
         internal bool Maximized;
         internal double Width, Height;
         internal readonly List<string> Recent = new List<string>();
@@ -365,6 +370,13 @@ namespace HoloStudio
                         case "tree": settings.ShowTree = value != "0"; break;
                         case "details": settings.ShowDetails = value != "0"; break;
                         case "mountOnOpen": settings.MountOnOpen = value == "1"; break;
+                        case "checkUpdates": settings.CheckUpdates = value != "0"; break;
+                        case "lastUpdateCheck":
+                            long ticks;
+                            if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ticks))
+                                settings.LastUpdateCheck = ticks;
+                            break;
+                        case "notifiedUpdate": settings.NotifiedUpdate = value; break;
                         case "maximized": settings.Maximized = value == "1"; break;
                         case "width":
                             if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out number))
@@ -394,6 +406,9 @@ namespace HoloStudio
                 "tree=" + (ShowTree ? "1" : "0"),
                 "details=" + (ShowDetails ? "1" : "0"),
                 "mountOnOpen=" + (MountOnOpen ? "1" : "0"),
+                "checkUpdates=" + (CheckUpdates ? "1" : "0"),
+                "lastUpdateCheck=" + LastUpdateCheck.ToString(CultureInfo.InvariantCulture),
+                "notifiedUpdate=" + NotifiedUpdate,
                 "maximized=" + (Maximized ? "1" : "0"),
                 "width=" + Width.ToString(CultureInfo.InvariantCulture),
                 "height=" + Height.ToString(CultureInfo.InvariantCulture)

@@ -371,6 +371,8 @@ namespace HoloStudio
                         await studio.OpenExtractDialog();
                     else if (dialog == "PromptDialog" && options.TryGetValue("--conflict", out source))
                         await studio.ExtractTo(Path.GetFullPath(source), null, false, null);
+                    else if (dialog == "PromptDialog" && options.ContainsKey("--update"))
+                        await studio.OfferUpdateSample();
                     else if (dialog == "PromptDialog")
                         await studio.OpenAbout();
                     string menu;

@@ -127,6 +127,7 @@ namespace HoloStudio
 
             WireTools();
             WireMenu();
+            WireUpdates();
             WireList();
             WireInput();
             WireMedia();
@@ -225,7 +226,10 @@ namespace HoloStudio
                 if (showingResults && query.Text.Trim().Length > 0)
                     await Search();
             };
-            cancel.Click += (sender, args) => engine.Cancel();
+            cancel.Click += (sender, args) => {
+                engine.Cancel();
+                CancelDownload();
+            };
             Window.PreviewKeyDown += async (sender, args) => await OnKey(args);
             Window.DragEnter += (sender, args) => OnDrag(args);
             Window.DragOver += (sender, args) => OnDrag(args);
@@ -254,8 +258,10 @@ namespace HoloStudio
                 if (busy) {
                     args.Cancel = true;
                     closeRequested = true;
-                    if (!writes)
+                    if (!writes) {
                         engine.Cancel();
+                        CancelDownload();
+                    }
                     SetStatus("Aguardando a operação terminar para fechar a janela.", Tone.Busy);
                     return;
                 }
@@ -273,6 +279,7 @@ namespace HoloStudio
             if (key == Key.Escape && busy && !writes) {
                 args.Handled = true;
                 engine.Cancel();
+                CancelDownload();
             } else if (key == Key.Escape && showingResults && !typing) {
                 args.Handled = true;
                 Navigate(folder, null);
