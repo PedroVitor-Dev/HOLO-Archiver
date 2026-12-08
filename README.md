@@ -16,7 +16,9 @@
 ![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20macOS-555)
 ![Feito em Rust](https://img.shields.io/badge/motor-Rust-b7410e)
 
-[Site](https://pedrovitor-dev.github.io/HOLO-Archiver/) · [Baixar](#baixar) · [Recompilar jogos](#recompilar-jogos-no-windows) · [Recursos](#por-que-o-holo) · [Como funciona](#como-funciona) · [Documentação](#documentação) · [Como ajudar](#como-ajudar) · [English](README.en.md)
+[Site](https://pedrovitor-dev.github.io/HOLO-Archiver/) · [Baixar](#baixar) · [Recompilar jogos](#recompilar-jogos-no-windows) · [Recursos](#por-que-o-holo) · [Como funciona](#como-funciona) · [Documentação](#documentação) · [Como ajudar](#como-ajudar)
+
+[English](README.en.md) · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [العربية](README.ar.md) · [Français](README.fr.md) · [বাংলা](README.bn.md) · **Português**
 
 <img src="docs/images/studio-claro.png" alt="HOLO Studio no tema claro, com a lista de arquivos e a prévia de um documento" width="860">
 
@@ -120,6 +122,8 @@ O arquivo é gravado num temporário, sincronizado com o disco e só então reno
 - [Snapshots incrementais](docs/snapshots.md): como capturar, listar e restaurar versões de uma pasta no mesmo arquivo.
 - [Compatibilidade com arquivos externos](docs/compatibilidade.md): formatos, exportação, senhas e volumes.
 - [Histórico de mudanças](CHANGELOG.md): o que mudou em cada versão.
+- [Idiomas](docs/i18n.md): os oito idiomas do site e da CLI, como o idioma é escolhido e como revisar uma tradução.
+- [Índice da documentação](docs/README.md), com um resumo em cada idioma.
 
 **Para entender o formato**
 - [Arquitetura](docs/architecture.md) e [registro de decisões](docs/decisions.md).
@@ -145,7 +149,7 @@ O HOLO é feito em público, e há espaço para quem programa e para quem não p
 | **Achar defeitos** | [Relate um problema](https://github.com/PedroVitor-Dev/HOLO-Archiver/issues/new?template=defeito.yml) com os passos para reproduzir. Um `.holo` que não abre é ouro. |
 | **Rust** | Codecs, roteamento, desempenho de pack e unpack, recuperação e portabilidade. |
 | **C# e WPF** | HOLO Studio, acessibilidade, prévia de mais formatos e integração com o Explorador. |
-| **Escrever** | Documentação, tutoriais, tradução para o inglês e revisão de textos. |
+| **Escrever** | Documentação, tutoriais e revisão de textos. Se você é falante nativo de inglês, chinês, hindi, espanhol, árabe, francês ou bengali, revise as [traduções automáticas](docs/i18n.md). |
 | **Design** | Ícones, telas, temas, o [site](site/README.md) e a experiência de primeiro uso. |
 
 Leia o [guia de contribuição](CONTRIBUTING.md) para preparar o ambiente e abrir o primeiro pull request. Procure as issues marcadas como [`good first issue`](https://github.com/PedroVitor-Dev/HOLO-Archiver/labels/good%20first%20issue). Antes de participar, leia o [código de conduta](CODE_OF_CONDUCT.md). Para falhas de segurança, siga a [política de segurança](SECURITY.md) e não abra uma issue pública.

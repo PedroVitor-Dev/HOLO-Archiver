@@ -13,11 +13,13 @@
 [![License AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-555)
 
-[Português](README.md) · [Website](https://pedrovitor-dev.github.io/HOLO-Archiver/) · [Download](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest) · [Contributing](CONTRIBUTING.md)
+**English** · [简体中文](README.zh-Hans.md) · [हिन्दी](README.hi.md) · [Español](README.es.md) · [العربية](README.ar.md) · [Français](README.fr.md) · [বাংলা](README.bn.md) · [Português](README.md)
+
+[Website](https://pedrovitor-dev.github.io/HOLO-Archiver/en/) · [Download](https://github.com/PedroVitor-Dev/HOLO-Archiver/releases/latest) · [Documentation](docs/README.md#english) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
-> The project is developed in Brazilian Portuguese: the documentation, the Studio and the issue templates are in Portuguese. Code, commit messages and pull requests in English are welcome, and issues in English are answered.
+> The project is developed in Brazilian Portuguese. The website and the command line speak English and seven other languages; the technical documentation, the Studio and the issue templates are in Portuguese. Code, commit messages and pull requests in English are welcome, and issues in English are answered. [Languages](docs/i18n.md)
 
 ## What it does
 
@@ -45,6 +47,7 @@ holo verify documents.holo                # check integrity
 holo heal documents.holo repaired.holo    # write a repaired copy
 holo compat test received.zip             # test an external archive
 holo compat export zip Documents docs.zip # create an interoperable archive
+holo language set en                      # CLI messages in English
 ```
 
 To build from source, install [Rust](https://rustup.rs) and run `cargo build --locked --release`.
@@ -57,7 +60,7 @@ On Windows x64, the **Recompile** wizard creates offline executables for **Game 
 
 ## Contributing
 
-Testing with your own folders and reporting size and speed is as valuable as code. Rust (engine), C#/WPF (Studio), documentation, translation and design are all welcome. Start with the [contribution guide](CONTRIBUTING.md) and the [`good first issue`](https://github.com/PedroVitor-Dev/HOLO-Archiver/labels/good%20first%20issue) label, and follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in the [security policy](SECURITY.md).
+Testing with your own folders and reporting size and speed is as valuable as code. Rust (engine), C#/WPF (Studio), documentation, translation and design are all welcome. Native speakers can review the [machine translations](docs/i18n.md). Start with the [contribution guide](CONTRIBUTING.md) and the [`good first issue`](https://github.com/PedroVitor-Dev/HOLO-Archiver/labels/good%20first%20issue) label, and follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in the [security policy](SECURITY.md).
 
 ## License
 

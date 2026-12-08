@@ -131,6 +131,12 @@ jobs:
           $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
           $docs = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/$env:TAG/docs/"
           $body = $section.Groups[1].Value.Trim().Replace('](docs/', "]($docs")
+          # A short line in each HOLO language points to the translated README and site.
+          $readme = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/blob/$env:TAG/README"
+          if (Test-Path .github/release-notes-languages.md) {
+            $languages = (Get-Content .github/release-notes-languages.md -Raw -Encoding utf8).Replace("`r`n", "`n").Trim()
+            $body += "`n`n" + $languages.Replace('](README', "]($readme")
+          }
           [IO.File]::WriteAllText($notes, $body + "`n")
           $assets = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'assets') -File | ForEach-Object FullName)
           # Three CLI packages and the offline ZIP, each with its .sha256; tags from 1.0.1 on also carry the installer.
