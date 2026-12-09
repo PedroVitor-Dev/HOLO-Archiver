@@ -4,6 +4,8 @@ param(
     [string]$Name = 'PedroVitor.HoloStudio',
     [string]$Publisher = 'CN=HOLO Archiver',
     [string]$PublisherDisplayName = 'HOLO Archiver',
+    # The app name reserved in Partner Center; the Store rejects any other Package/Properties/DisplayName.
+    [string]$DisplayName = 'HOLO Studio',
     # The extracted HOLO-Studio-Windows-x64-offline.zip of the release being published. Its engine, Explorer
     # extension, game components and documents go into the package as they were released.
     [Parameter(Mandatory)][string]$Release,
@@ -57,6 +59,9 @@ $package.Identity.Name = $Name
 $package.Identity.Publisher = $Publisher
 $package.Identity.Version = $version
 $package.Properties.PublisherDisplayName = $PublisherDisplayName
+$package.Properties.DisplayName = $DisplayName
+$visual = $package.GetElementsByTagName('VisualElements', 'http://schemas.microsoft.com/appx/manifest/uap/windows10')[0]
+$visual.SetAttribute('DisplayName', $DisplayName)
 $resources = $package.GetElementsByTagName('Resources')[0]
 foreach ($language in $Languages) {
     $element = $manifest.CreateElement('Resource', $package.NamespaceURI)

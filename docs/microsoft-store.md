@@ -11,6 +11,7 @@ Antes do primeiro envio, reserve o nome do aplicativo no Partner Center. Em **Ge
 | `Package/Identity/Name` | `-Name` |
 | `Package/Identity/Publisher` | `-Publisher`, no formato `CN=…` |
 | `Package/Properties/PublisherDisplayName` | `-PublisherDisplayName` |
+| Nome reservado do aplicativo | `-DisplayName` |
 
 Sem esses valores, o script usa uma identidade local, que serve para conferir o pacote mas é recusada pela Store.
 
@@ -21,7 +22,7 @@ Requer o Windows SDK, que traz o `MakeAppx.exe` e o `MakePri.exe`. Extraia o `HO
 ```powershell
 .\studio\store\package.ps1 -Release .\HOLO-Studio-Windows-x64-offline `
     -Name 'NOME.DO.PARTNER.CENTER' -Publisher 'CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX' `
-    -PublisherDisplayName 'Nome do editor'
+    -PublisherDisplayName 'Nome do editor' -DisplayName 'Nome reservado do aplicativo'
 ```
 
 O resultado fica em `target\store\HOLO-Studio-<versão>.0-x64.msix`. A versão vem do `Cargo.toml`, com o quarto número em zero, que a Store reserva. Cada envio precisa de uma versão maior que a anterior. O parâmetro `-Languages` define os idiomas declarados, que por padrão são os oito do Studio. O Partner Center pede uma descrição da loja para cada um.
