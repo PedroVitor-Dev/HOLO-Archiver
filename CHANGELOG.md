@@ -2,6 +2,10 @@
 
 A 1.0.0 é a primeira versão estável. A série 1.x lê e recupera os contêineres 0.5 e 0.6 como estão especificados. As versões anteriores são marcos experimentais registrados no repositório. [Contrato de compatibilidade](docs/release-format.md)
 
+## Em desenvolvimento
+
+- **Pacote para a Microsoft Store.** O `studio/store/package.ps1` gera um MSIX com os arquivos da versão publicada, a associação de `.holo`, os comandos do Explorador e o menu do Windows 11. Instalado pela Store, o Studio não procura atualizações no GitHub. [Pacote da Store](docs/microsoft-store.md)
+
 ## 1.4.0
 
 - **HOLO em oito idiomas.** O site, a CLI, o HOLO Studio, o instalador, o menu do Explorador e os menus dos jogos recompilados falam inglês, chinês simplificado, hindi, espanhol, árabe, francês, bengali e português. O idioma segue o sistema, com o português como reserva, e pode ser trocado em **Exibir > Idioma**, com `holo language set` ou no seletor do site. O árabe aparece da direita para a esquerda. As traduções feitas por máquina aguardam a revisão de falantes nativos. [Idiomas](docs/i18n.md)

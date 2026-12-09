@@ -180,7 +180,7 @@
         <MenuItem Header="Aj_uda">
           <MenuItem Name="MenuDocs" Header="_Manual do HOLO Studio"/>
           <MenuItem Name="MenuGitHub" Header="Projeto no _GitHub"/>
-          <Separator/>
+          <Separator Name="UpdatesSeparator"/>
           <MenuItem Name="MenuUpdates" Header="Procurar a_tualizações…"/>
           <MenuItem Name="MenuAutoUpdates" Header="Procurar atualizações ao _abrir"/>
           <Separator/>

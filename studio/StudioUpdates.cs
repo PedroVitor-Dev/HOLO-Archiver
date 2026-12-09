@@ -24,7 +24,7 @@ namespace HoloStudio
                     await OfferUpdate(update);
             };
             Window.Loaded += async (sender, args) => {
-                if (!settings.Persist || Unattended || !settings.CheckUpdates || Updater.Current == null)
+                if (!settings.Persist || Unattended || !settings.CheckUpdates || Updater.Current == null || Updater.Packaged)
                     return;
                 if (DateTime.UtcNow - new DateTime(settings.LastUpdateCheck, DateTimeKind.Utc) < TimeSpan.FromHours(20))
                     return;

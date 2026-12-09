@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Security.Authentication;
@@ -56,6 +57,27 @@ namespace HoloStudio
             get {
                 Version version;
                 return Version.TryParse(Program.Version, out version) ? version : null;
+            }
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder name);
+
+        private const int NoPackage = 15700;
+
+        /// <summary>
+        /// Whether this copy runs from an MSIX package, as a Microsoft Store installation does. The Store delivers
+        /// its updates and the package folder is read-only, so such a copy never looks for releases on GitHub.
+        /// </summary>
+        internal static bool Packaged
+        {
+            get {
+                int length = 0;
+                try {
+                    return GetCurrentPackageFullName(ref length, null) != NoPackage;
+                } catch (EntryPointNotFoundException) {
+                    return false;
+                }
             }
         }
 

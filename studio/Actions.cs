@@ -116,6 +116,11 @@ namespace HoloStudio
                 return Done;
             });
             Check("AutoUpdates", settings.CheckUpdates);
+            if (Updater.Packaged) {
+                // The Microsoft Store updates a packaged copy; GitHub updates would not apply to it.
+                foreach (string name in new[] { "MenuUpdates", "MenuAutoUpdates", "UpdatesSeparator" })
+                    Find<FrameworkElement>(name).Visibility = Visibility.Collapsed;
+            }
             Find<System.Windows.Documents.Hyperlink>("WelcomeGitHub").RequestNavigate += (sender, args) => {
                 Shell.OpenDocument(args.Uri.AbsoluteUri);
                 args.Handled = true;

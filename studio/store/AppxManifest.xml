@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIX manifest of HOLO Studio for the Microsoft Store. package.ps1 fills Identity, PublisherDisplayName,
+  the version and the languages; Name and Publisher must be the values Partner Center shows under
+  Product identity, or the Store rejects the upload.
+-->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap2="http://schemas.microsoft.com/appx/manifest/uap/windows10/2"
+         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+         xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+         xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+         xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap2 uap3 com desktop4 desktop5 rescap">
+  <Identity Name="NAME" Publisher="PUBLISHER" Version="0.0.0.0" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>HOLO Studio</DisplayName>
+    <PublisherDisplayName>PUBLISHER_DISPLAY_NAME</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources/>
+  <Applications>
+    <Application Id="HoloStudio" Executable="HoloStudio.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="HOLO Studio"
+                          Description="Compacta, explora, verifica e recupera arquivos .holo, e abre RAR, ZIP, 7Z e TAR.GZ."
+                          BackgroundColor="#1C212F" Square150x150Logo="Assets\Square150x150Logo.png"
+                          Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\SmallTile.png"
+                         ShortName="HOLO"/>
+      </uap:VisualElements>
+      <Extensions>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="holo">
+            <uap:SupportedFileTypes>
+              <uap:FileType>.holo</uap:FileType>
+            </uap:SupportedFileTypes>
+            <uap:DisplayName>Arquivo HOLO</uap:DisplayName>
+            <uap:Logo>Assets\FileLogo.png</uap:Logo>
+            <uap2:SupportedVerbs>
+              <uap3:Verb Id="ExtractHere" Parameters="--explorer-extract-here &quot;%1&quot;">Extrair aqui</uap3:Verb>
+              <uap3:Verb Id="ExtractTo" Parameters="--explorer-extract-to &quot;%1&quot;">Extrair para nova pasta</uap3:Verb>
+              <uap3:Verb Id="Mount" Parameters="--explorer-mount &quot;%1&quot;">Montar como unidade</uap3:Verb>
+            </uap2:SupportedVerbs>
+          </uap3:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="external">
+            <uap:SupportedFileTypes>
+              <uap:FileType>.rar</uap:FileType>
+              <uap:FileType>.zip</uap:FileType>
+              <uap:FileType>.7z</uap:FileType>
+              <uap:FileType>.gz</uap:FileType>
+            </uap:SupportedFileTypes>
+            <uap:DisplayName>Arquivo compactado</uap:DisplayName>
+            <uap2:SupportedVerbs>
+              <uap3:Verb Id="HoloExtractHere" Parameters="--explorer-extract-here &quot;%1&quot;">Extrair aqui com HOLO</uap3:Verb>
+              <uap3:Verb Id="HoloExtractTo" Parameters="--explorer-extract-to &quot;%1&quot;">Extrair com HOLO para nova pasta</uap3:Verb>
+            </uap2:SupportedVerbs>
+          </uap3:FileTypeAssociation>
+        </uap:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="HOLO">
+              <com:Class Id="8d46c06b-bc34-477a-9f06-1ff7fed7063e" Path="HoloExplorer.dll" ThreadingModel="STA"/>
+              <com:Class Id="7bef9517-8bd2-4b8c-abe4-a5d73f109a7b" Path="HoloExplorer.dll" ThreadingModel="STA"/>
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="HoloAddToArchive" Clsid="8d46c06b-bc34-477a-9f06-1ff7fed7063e"/>
+              <desktop5:Verb Id="HoloQuickArchive" Clsid="7bef9517-8bd2-4b8c-abe4-a5d73f109a7b"/>
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="HoloAddToArchive" Clsid="8d46c06b-bc34-477a-9f06-1ff7fed7063e"/>
+              <desktop5:Verb Id="HoloQuickArchive" Clsid="7bef9517-8bd2-4b8c-abe4-a5d73f109a7b"/>
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+</Package>

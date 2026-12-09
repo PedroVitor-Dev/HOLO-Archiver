@@ -123,6 +123,8 @@ Para desinstalar, use a lista de aplicativos do Windows. A desinstalação remov
 
 Para automações, `HOLO-Studio-Setup.exe --quiet` instala sem janelas, e `--no-associate` ou `--no-explorer-menu` deixam de fora a associação ou os comandos. `--uninstall --quiet` desinstala. O código de saída é 0 em caso de sucesso, e os erros ficam em `%TEMP%\HOLO-Studio-Setup.log`.
 
+Uma versão para a Microsoft Store pode ser gerada como pacote MSIX. Nela, as atualizações vêm da Store. [Pacote da Store](microsoft-store.md)
+
 O ZIP offline continua disponível. Extraia o arquivo e execute, numa sessão de PowerShell na pasta extraída, `.\setup.ps1 -Associate -ExplorerMenu`. Os parâmetros equivalem às opções do assistente, e `setup.ps1 -Uninstall`, na pasta de instalação, desinstala.
 
 ## Usar pelo Explorador de Arquivos
