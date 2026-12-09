@@ -7,16 +7,20 @@ import { localeHref, localeInfo, locales, storageKey } from '../i18n/locales.ts'
 
 interface Props {
   locale: string;
+  /** Subpágina aberta. As âncoras da navegação então levam à página inicial do idioma. */
+  slug?: string;
 }
 
 const current = localeInfo(Astro.props.locale);
 const m = messages(current.code);
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const slug = Astro.props.slug ? `${Astro.props.slug}/` : '';
+const home = slug ? localeHref(base, current.code) : '';
 ---
 
 <header class="site-header">
   <div class="wrap header-inner">
-    <a class="brand" href="#topo">
+    <a class="brand" href={`${home}#topo`}>
       <Logo height={30} />
       <span class="brand-name">HOLO Archiver</span>
     </a>
@@ -32,7 +36,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
             locales.map((item) => (
               <li>
                 <a
-                  href={localeHref(base, item.code)}
+                  href={localeHref(base, item.code) + slug}
                   hreflang={item.code}
                   lang={item.code}
                   data-lang={item.code}
@@ -67,7 +71,7 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
           {
             nav.filter((item) => !item.only || item.only === current.code).map((item) => (
               <li>
-                <a href={item.href} data-demo-start={item.key === 'demo' ? '' : undefined}>{m.nav[item.key]}</a>
+                <a href={home + item.href} data-demo-start={item.key === 'demo' ? '' : undefined}>{m.nav[item.key]}</a>
               </li>
             ))
           }

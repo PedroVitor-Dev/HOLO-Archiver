@@ -421,6 +421,68 @@
     "text": "基于 {license} 的自由软件。你可以使用、研究、修改和再分发本程序；提供修改版本的人也必须公开其源代码。",
     "demos": "演示使用的是虚构文件。HOLO Studio 的截图是真实的。",
     "fonts": "字体：Archivo 和 Martian Mono，采用 SIL Open Font License 1.1。",
-    "docsNote": "完整的技术文档为葡萄牙语。"
+    "docsNote": "完整的技术文档为葡萄牙语。",
+    "privacy": "隐私政策"
+  },
+  "privacy": {
+    "title": "隐私政策",
+    "description": "HOLO Archiver 如何对待你的数据：无需账户，没有遥测，你的文件留在你的电脑上。",
+    "updated": "更新于 2026 年 12 月 9 日。",
+    "intro": "本政策适用于 HOLO Archiver：holo 命令行工具、通过安装程序、ZIP 或 Microsoft Store 安装的 HOLO Studio，以及本网站。",
+    "sections": [
+      {
+        "heading": "概述",
+        "paragraphs": [
+          "HOLO Archiver 不收集个人数据。它不要求账户或注册，不发送遥测或使用统计，不显示广告，也不跟踪你。"
+        ]
+      },
+      {
+        "heading": "你的文件",
+        "paragraphs": [
+          "压缩、解压、校验、修复、搜索、挂载和重编译都在你的电脑上完成。文件内容永远不会被发送出去。",
+          "偏好设置、词典和封面缓存以及重编译游戏的存档保存在你的 Windows 用户数据文件夹 %LOCALAPPDATA% 中。你可以随时删除它们。"
+        ]
+      },
+      {
+        "heading": "程序何时连接互联网",
+        "paragraphs": [
+          "更新：通过安装程序或 ZIP 安装的 HOLO Studio 会在启动时查询 GitHub API，每天最多一次，以了解是否有新版本。你可以在“帮助”中关闭此功能。只有在你同意后，才会从 GitHub 下载新版安装程序。Microsoft Store 版本不会进行此查询，因为更新由 Store 提供。",
+          "游戏封面：只有在你开启封面查找时，Studio 才会把游戏的代码或标题发送到 github.com、raw.githubusercontent.com 和 art.gametdb.com 以下载图片。封面保存在你的电脑上。",
+          "在这些连接中，服务方会收到任何网络访问都会带有的技术数据，例如 IP 地址和程序标识。它们对这些数据的使用遵循各自的隐私政策。程序中的链接会在你的浏览器中打开。"
+        ]
+      },
+      {
+        "heading": "Microsoft Store",
+        "paragraphs": [
+          "如果你通过 Microsoft Store 安装，Microsoft 会按照其隐私政策处理你的账户、购买和安装数据。Microsoft 只与开发者共享汇总报告，例如安装和崩溃次数，这些报告不会识别你的身份。"
+        ]
+      },
+      {
+        "heading": "本网站",
+        "paragraphs": [
+          "本网站托管在 GitHub Pages 上。它不使用 Cookie、分析工具或第三方内容：字体、图片和视频都由网站本身提供。你的浏览器只在本地存储中保存你选择的语言。GitHub 可能会按照其隐私政策记录访问的技术数据，例如 IP 地址。"
+        ]
+      },
+      {
+        "heading": "儿童",
+        "paragraphs": [
+          "由于我们不收集任何人的个人数据，因此也不会收集儿童的数据。"
+        ]
+      },
+      {
+        "heading": "本政策的变更",
+        "paragraphs": [
+          "如果 HOLO Archiver 将来以不同方式处理数据，会事先更新本页面，并在顶部注明新的日期。"
+        ]
+      },
+      {
+        "heading": "联系方式",
+        "paragraphs": [
+          "有关隐私的问题可以在项目的 GitHub 仓库中提交 issue。安全问题请遵循项目的安全政策。"
+        ]
+      }
+    ],
+    "github": "在 GitHub 上提交 issue",
+    "home": "返回首页"
   }
 }

@@ -1,0 +1,100 @@
+---
+// A política de privacidade num idioma. A raiz publica em /privacy/; src/pages/[lang]/privacy.astro, nas outras rotas.
+import Base from '../layouts/Base.astro';
+import Footer from './Footer.astro';
+import Header from './Header.astro';
+import { links } from '../data/site.ts';
+import { messages } from '../i18n/index.ts';
+import { localeHref, localeInfo } from '../i18n/locales.ts';
+
+interface Props {
+  locale: string;
+}
+
+const locale = localeInfo(Astro.props.locale).code;
+const p = messages(locale).privacy;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<Base locale={locale} slug="privacy" title={`${p.title} · HOLO Archiver`} description={p.description}>
+  <Header locale={locale} slug="privacy" />
+  <main id="conteudo" class="privacy">
+    <article class="wrap privacy-body">
+      <h1 class="privacy-title">{p.title}</h1>
+      <p class="privacy-updated">{p.updated}</p>
+      <p class="privacy-intro">{p.intro}</p>
+      {
+        p.sections.map((section) => (
+          <section>
+            <h2>{section.heading}</h2>
+            {section.paragraphs.map((paragraph) => (
+              <p>{paragraph}</p>
+            ))}
+          </section>
+        ))
+      }
+      <p class="privacy-links">
+        <a href={`${links.github}/issues`}>{p.github}</a>
+        <a href={localeHref(base, locale)}>{p.home}</a>
+      </p>
+    </article>
+  </main>
+  <Footer locale={locale} />
+</Base>
+
+<style>
+  .privacy {
+    padding-block: 140px 96px;
+  }
+
+  .privacy-body {
+    max-width: 72ch;
+  }
+
+  .privacy-title {
+    color: var(--white);
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-stretch: 108%;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .privacy-updated {
+    margin-top: 12px;
+    color: var(--smoke);
+    font-size: var(--text-sm);
+  }
+
+  .privacy-intro {
+    margin-top: 28px;
+    color: var(--bone);
+    font-size: 1.125rem;
+  }
+
+  .privacy section {
+    margin-top: 40px;
+  }
+
+  .privacy h2 {
+    color: var(--white);
+    font-size: 1.25rem;
+    font-weight: 650;
+  }
+
+  .privacy section p {
+    margin-top: 12px;
+    color: var(--bone);
+    line-height: 1.7;
+  }
+
+  .privacy-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 28px;
+    margin-top: 48px;
+  }
+
+  .privacy-links a {
+    color: var(--white);
+  }
+</style>

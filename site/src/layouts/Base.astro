@@ -7,10 +7,17 @@ import { shareImageFile } from '../lib/share.ts';
 
 interface Props {
   locale: string;
+  /** Subpágina, como `privacy`. Sem ela, a página é a inicial de cada idioma. */
+  slug?: string;
+  title?: string;
+  description?: string;
 }
 
 const locale = localeInfo(Astro.props.locale);
 const m = messages(locale.code);
+const slug = Astro.props.slug ? `${Astro.props.slug}/` : '';
+const title = Astro.props.title ?? m.meta.title;
+const description = Astro.props.description ?? m.meta.description;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const asset = (file: string) => `${base}${file}`;
 const absolute = (file: string) => (Astro.site ? new URL(file, Astro.site).href : file);
@@ -21,7 +28,7 @@ const client = JSON.stringify(clientMessages(locale.code)).replace(/</g, '\\u003
 // Só a raiz, em português, escolhe o idioma sozinha: primeiro a escolha salva do visitante,
 // depois o idioma do navegador. As outras rotas respeitam o endereço aberto.
 const isDefault = locale.code === defaultLocale;
-const routes = Object.fromEntries(locales.map((item) => [item.code, localeHref(base, item.code)]));
+const routes = Object.fromEntries(locales.map((item) => [item.code, localeHref(base, item.code) + slug]));
 ---
 
 <!doctype html>
@@ -61,8 +68,8 @@ const routes = Object.fromEntries(locales.map((item) => [item.code, localeHref(b
         </script>
       )
     }
-    <title>{m.meta.title}</title>
-    <meta name="description" content={m.meta.description} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
     <meta name="theme-color" content={meta.themeColor} />
     <meta name="color-scheme" content="dark" />
     <script is:inline>document.documentElement.classList.add('js');</script>
@@ -70,10 +77,10 @@ const routes = Object.fromEntries(locales.map((item) => [item.code, localeHref(b
     {
       Astro.site &&
         locales.map((item) => (
-          <link rel="alternate" hreflang={item.code} href={new URL(localeHref(base, item.code), Astro.site).href} />
+          <link rel="alternate" hreflang={item.code} href={new URL(localeHref(base, item.code) + slug, Astro.site).href} />
         ))
     }
-    {Astro.site && <link rel="alternate" hreflang="x-default" href={new URL(base, Astro.site).href} />}
+    {Astro.site && <link rel="alternate" hreflang="x-default" href={new URL(base + slug, Astro.site).href} />}
 
     <link rel="icon" type="image/png" sizes="32x32" href={asset('favicon-32.png')} />
     <link rel="icon" type="image/png" sizes="64x64" href={asset('favicon-64.png')} />
@@ -83,16 +90,16 @@ const routes = Object.fromEntries(locales.map((item) => [item.code, localeHref(b
     <meta property="og:locale" content={locale.og} />
     {locales.filter((item) => item.code !== locale.code).map((item) => <meta property="og:locale:alternate" content={item.og} />)}
     <meta property="og:site_name" content="HOLO Archiver" />
-    <meta property="og:title" content={m.meta.title} />
-    <meta property="og:description" content={m.meta.description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
     <meta property="og:image" content={absolute(shareImage)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={m.meta.ogAlt} />
     {canonical && <meta property="og:url" content={canonical} />}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={m.meta.title} />
-    <meta name="twitter:description" content={m.meta.description} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={absolute(shareImage)} />
     <script type="application/json" id="holo-i18n" set:html={client} />
   </head>

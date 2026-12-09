@@ -421,6 +421,68 @@
     "text": "Software libre bajo la {license}. Puedes usar, estudiar, modificar y redistribuir el programa, y quien ofrezca una versión modificada también debe publicar su código.",
     "demos": "Las demostraciones usan archivos ficticios. Las capturas de HOLO Studio son reales.",
     "fonts": "Tipografía: Archivo y Martian Mono, bajo la SIL Open Font License 1.1.",
-    "docsNote": "La documentación técnica completa está en portugués."
+    "docsNote": "La documentación técnica completa está en portugués.",
+    "privacy": "Política de privacidad"
+  },
+  "privacy": {
+    "title": "Política de privacidad",
+    "description": "Cómo HOLO Archiver trata tus datos: sin cuenta, sin telemetría y con tus archivos en tu computadora.",
+    "updated": "Actualizada el 9 de diciembre de 2026.",
+    "intro": "Esta política se aplica a HOLO Archiver: la línea de comandos holo, HOLO Studio instalado con el instalador, el ZIP o la Microsoft Store, y este sitio web.",
+    "sections": [
+      {
+        "heading": "Resumen",
+        "paragraphs": [
+          "HOLO Archiver no recopila datos personales. No pide cuenta ni registro, no envía telemetría ni estadísticas de uso, no muestra anuncios y no te rastrea."
+        ]
+      },
+      {
+        "heading": "Tus archivos",
+        "paragraphs": [
+          "Comprimir, extraer, verificar, reparar, buscar, montar y recompilar ocurren en tu computadora. El contenido de tus archivos nunca se envía fuera de ella.",
+          "Las preferencias, la caché de diccionarios y de portadas y las partidas guardadas de los juegos recompilados quedan en la carpeta de datos de tu usuario de Windows, %LOCALAPPDATA%. Puedes borrarlos cuando quieras."
+        ]
+      },
+      {
+        "heading": "Cuándo el programa se conecta a internet",
+        "paragraphs": [
+          "Actualizaciones: HOLO Studio instalado con el instalador o el ZIP consulta la API de GitHub al abrirse, como máximo una vez al día, para saber si hay una versión nueva. Puedes desactivarlo en Ayuda. El instalador nuevo solo se descarga de GitHub cuando aceptas. La versión de la Microsoft Store no hace esta consulta, porque la Store entrega las actualizaciones.",
+          "Portadas de juegos: solo si activas la búsqueda de portadas, el Studio envía el código o el título del juego a github.com, raw.githubusercontent.com y art.gametdb.com para descargar la imagen. Las portadas se guardan en tu computadora.",
+          "En estas conexiones, los servicios reciben los datos técnicos de cualquier acceso a internet, como la dirección IP y la identificación del programa. Su uso sigue la política de privacidad de cada servicio. Los enlaces del programa se abren en tu navegador."
+        ]
+      },
+      {
+        "heading": "Microsoft Store",
+        "paragraphs": [
+          "Si instalas desde la Microsoft Store, Microsoft trata los datos de tu cuenta, compra e instalación según su propia política de privacidad. Microsoft comparte con el desarrollador solo informes agregados, como el número de instalaciones y de fallos, que no te identifican."
+        ]
+      },
+      {
+        "heading": "Este sitio web",
+        "paragraphs": [
+          "El sitio está alojado en GitHub Pages. No usa cookies, herramientas de análisis ni contenido de terceros: las fuentes, imágenes y el video salen del propio sitio. Tu navegador guarda solo tu elección de idioma, en el almacenamiento local. GitHub puede registrar datos técnicos de acceso, como la dirección IP, según su política de privacidad."
+        ]
+      },
+      {
+        "heading": "Niños",
+        "paragraphs": [
+          "Como no recopilamos datos personales de nadie, tampoco recopilamos datos de niños."
+        ]
+      },
+      {
+        "heading": "Cambios en esta política",
+        "paragraphs": [
+          "Si HOLO Archiver llega a tratar los datos de otra forma, esta página se actualizará antes, con la nueva fecha arriba."
+        ]
+      },
+      {
+        "heading": "Contacto",
+        "paragraphs": [
+          "Las dudas sobre privacidad pueden enviarse como issue en el repositorio del proyecto en GitHub. Los problemas de seguridad siguen la política de seguridad del proyecto."
+        ]
+      }
+    ],
+    "github": "Abrir un issue en GitHub",
+    "home": "Volver a la página de inicio"
   }
 }

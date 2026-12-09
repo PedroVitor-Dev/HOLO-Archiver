@@ -421,6 +421,68 @@
     "text": "Free software under the {license}. You may use, study, modify and redistribute the program, and anyone who offers a modified version must also release its source code.",
     "demos": "The demos use fictional files. The HOLO Studio screenshots are real.",
     "fonts": "Typefaces: Archivo and Martian Mono, under the SIL Open Font License 1.1.",
-    "docsNote": "The full technical documentation is in Portuguese."
+    "docsNote": "The full technical documentation is in Portuguese.",
+    "privacy": "Privacy policy"
+  },
+  "privacy": {
+    "title": "Privacy policy",
+    "description": "How HOLO Archiver treats your data: no account, no telemetry, and your files stay on your computer.",
+    "updated": "Updated December 9, 2026.",
+    "intro": "This policy covers HOLO Archiver: the holo command line, HOLO Studio installed with the installer, the ZIP or the Microsoft Store, and this website.",
+    "sections": [
+      {
+        "heading": "Summary",
+        "paragraphs": [
+          "HOLO Archiver does not collect personal data. It asks for no account or sign-up, sends no telemetry or usage statistics, shows no ads and does not track you."
+        ]
+      },
+      {
+        "heading": "Your files",
+        "paragraphs": [
+          "Compressing, extracting, verifying, repairing, searching, mounting and recompiling happen on your computer. The contents of your files are never sent anywhere.",
+          "Preferences, the dictionary and cover caches and the saves of recompiled games stay in your Windows user data folder, %LOCALAPPDATA%. You can delete them at any time."
+        ]
+      },
+      {
+        "heading": "When the program connects to the internet",
+        "paragraphs": [
+          "Updates: HOLO Studio installed with the installer or the ZIP checks the GitHub API when it opens, at most once a day, to see whether a new version exists. You can turn this off under Help. The new installer is downloaded from GitHub only when you accept. The Microsoft Store version makes no such check, because the Store delivers updates.",
+          "Game covers: only if you turn on cover lookup, the Studio sends the game's code or title to github.com, raw.githubusercontent.com and art.gametdb.com to download the image. Covers are stored on your computer.",
+          "In these connections, the services receive the technical data of any internet request, such as your IP address and the program's identification. Their use of it follows each service's privacy policy. Links in the program open in your browser."
+        ]
+      },
+      {
+        "heading": "Microsoft Store",
+        "paragraphs": [
+          "If you install from the Microsoft Store, Microsoft handles your account, purchase and installation data under its own privacy policy. Microsoft shares only aggregate reports with the developer, such as the number of installs and crashes, which do not identify you."
+        ]
+      },
+      {
+        "heading": "This website",
+        "paragraphs": [
+          "The website is hosted on GitHub Pages. It uses no cookies, analytics or third-party content: fonts, images and video are served by the site itself. Your browser stores only your language choice, in local storage. GitHub may log technical access data, such as your IP address, under its own privacy policy."
+        ]
+      },
+      {
+        "heading": "Children",
+        "paragraphs": [
+          "Since we collect no personal data from anyone, we collect none from children either."
+        ]
+      },
+      {
+        "heading": "Changes to this policy",
+        "paragraphs": [
+          "If HOLO Archiver ever handles data differently, this page will be updated beforehand, with the new date at the top."
+        ]
+      },
+      {
+        "heading": "Contact",
+        "paragraphs": [
+          "Privacy questions can be sent as an issue in the project's GitHub repository. Security problems follow the project's security policy."
+        ]
+      }
+    ],
+    "github": "Open an issue on GitHub",
+    "home": "Back to the home page"
   }
 }

@@ -36,6 +36,10 @@ O resultado fica em `target\store\HOLO-Studio-<versão>.0-x64.msix`. A versão v
 - Montar como unidade continua exigindo o WinFsp, instalado à parte.
 - O pacote declara a capacidade restrita `runFullTrust`, comum a aplicativos Win32. O Partner Center pede uma justificativa, por exemplo: o HOLO Studio é um aplicativo desktop Win32 que lê e grava arquivos escolhidos pelo usuário e executa o próprio motor de linha de comando.
 
+## Política de privacidade
+
+O Partner Center pede o endereço da política de privacidade. Use <https://pedrovitor-dev.github.io/HOLO-Archiver/privacy/>, publicada pelo site nos oito idiomas. Ela descreve o que o programa acessa na internet: a consulta de atualizações ao GitHub, que a versão da Store não faz, e a busca opcional de capas de jogos. Atualize a página antes de mudar qualquer uma dessas conexões.
+
 ## Antes de enviar
 
 O pacote passa na validação de manifesto do `MakeAppx`, mas ainda não foi instalado nem passou pelo Windows App Certification Kit. Os dois testes instalam o pacote. Por isso, rode o kit numa máquina virtual ou num perfil de testes, e não no perfil em que o HOLO Studio já está instalado. Lá, confira a abertura de um `.holo`, os comandos do Explorador, a extração e a recompilação de jogos.

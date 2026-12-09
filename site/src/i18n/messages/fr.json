@@ -421,6 +421,68 @@
     "text": "Logiciel libre sous {license}. Vous pouvez utiliser, étudier, modifier et redistribuer le programme, et quiconque propose une version modifiée doit aussi en publier le code.",
     "demos": "Les démonstrations utilisent des fichiers fictifs. Les captures de HOLO Studio sont réelles.",
     "fonts": "Typographie : Archivo et Martian Mono, sous SIL Open Font License 1.1.",
-    "docsNote": "La documentation technique complète est en portugais."
+    "docsNote": "La documentation technique complète est en portugais.",
+    "privacy": "Politique de confidentialité"
+  },
+  "privacy": {
+    "title": "Politique de confidentialité",
+    "description": "Comment HOLO Archiver traite vos données : sans compte, sans télémétrie, et vos fichiers restent sur votre ordinateur.",
+    "updated": "Mise à jour le 9 décembre 2026.",
+    "intro": "Cette politique s'applique à HOLO Archiver : la ligne de commande holo, HOLO Studio installé avec l'installateur, le ZIP ou le Microsoft Store, et ce site web.",
+    "sections": [
+      {
+        "heading": "En bref",
+        "paragraphs": [
+          "HOLO Archiver ne collecte aucune donnée personnelle. Il ne demande ni compte ni inscription, n'envoie ni télémétrie ni statistiques d'utilisation, n'affiche pas de publicité et ne vous suit pas."
+        ]
+      },
+      {
+        "heading": "Vos fichiers",
+        "paragraphs": [
+          "La compression, l'extraction, la vérification, la réparation, la recherche, le montage et la recompilation se font sur votre ordinateur. Le contenu de vos fichiers n'est jamais envoyé ailleurs.",
+          "Les préférences, le cache des dictionnaires et des jaquettes et les sauvegardes des jeux recompilés restent dans le dossier de données de votre utilisateur Windows, %LOCALAPPDATA%. Vous pouvez les supprimer à tout moment."
+        ]
+      },
+      {
+        "heading": "Quand le programme se connecte à internet",
+        "paragraphs": [
+          "Mises à jour : HOLO Studio installé avec l'installateur ou le ZIP interroge l'API de GitHub à l'ouverture, au plus une fois par jour, pour savoir s'il existe une nouvelle version. Vous pouvez désactiver cela dans Aide. Le nouvel installateur n'est téléchargé depuis GitHub que si vous acceptez. La version du Microsoft Store ne fait pas cette vérification, car le Store fournit les mises à jour.",
+          "Jaquettes de jeux : uniquement si vous activez la recherche de jaquettes, le Studio envoie le code ou le titre du jeu à github.com, raw.githubusercontent.com et art.gametdb.com pour télécharger l'image. Les jaquettes sont conservées sur votre ordinateur.",
+          "Lors de ces connexions, les services reçoivent les données techniques de tout accès à internet, comme l'adresse IP et l'identification du programme. Leur usage suit la politique de confidentialité de chaque service. Les liens du programme s'ouvrent dans votre navigateur."
+        ]
+      },
+      {
+        "heading": "Microsoft Store",
+        "paragraphs": [
+          "Si vous installez depuis le Microsoft Store, Microsoft traite les données de votre compte, de l'achat et de l'installation selon sa propre politique de confidentialité. Microsoft ne partage avec le développeur que des rapports agrégés, comme le nombre d'installations et de plantages, qui ne vous identifient pas."
+        ]
+      },
+      {
+        "heading": "Ce site web",
+        "paragraphs": [
+          "Le site est hébergé par GitHub Pages. Il n'utilise ni cookies, ni outils d'analyse, ni contenu tiers : les polices, les images et la vidéo proviennent du site lui-même. Votre navigateur conserve seulement votre choix de langue, dans le stockage local. GitHub peut enregistrer des données techniques d'accès, comme l'adresse IP, selon sa propre politique de confidentialité."
+        ]
+      },
+      {
+        "heading": "Enfants",
+        "paragraphs": [
+          "Comme nous ne collectons aucune donnée personnelle de personne, nous n'en collectons pas non plus auprès des enfants."
+        ]
+      },
+      {
+        "heading": "Modifications de cette politique",
+        "paragraphs": [
+          "Si HOLO Archiver venait à traiter les données autrement, cette page serait mise à jour au préalable, avec la nouvelle date en haut."
+        ]
+      },
+      {
+        "heading": "Contact",
+        "paragraphs": [
+          "Les questions sur la confidentialité peuvent être envoyées sous forme d'issue dans le dépôt GitHub du projet. Les problèmes de sécurité suivent la politique de sécurité du projet."
+        ]
+      }
+    ],
+    "github": "Ouvrir une issue sur GitHub",
+    "home": "Retour à la page d'accueil"
   }
 }
